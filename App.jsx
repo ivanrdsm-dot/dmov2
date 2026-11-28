@@ -2241,7 +2241,7 @@ async function exportCotizadorXLSX({modo,cliente,notas,ciudades,veh,total,vehLab
     ws["J"+row]={...s(tarifa+xPts),s:{numFmt:"$#,##0.00",alignment:{horizontal:"right"},font:{bold:true,color:{rgb:"D97706"}}}};
     row++;
   }
-  ws["A"+row]={...s("🛣️ Casetas y peajes: INCLUIDOS (TAG DMovimiento) · 🏨 Hotel $1,100/unidad/noche · 🍽️ Comida $700/persona/día"),s:{font:{italic:true,sz:9,color:{rgb:"16A34A"}}}};
+  ws["A"+row]={...s("🛣️ Casetas y peajes: INCLUIDOS (TAG D Movimiento) · 🏨 Hotel $1,100/unidad/noche · 🍽️ Comida $700/persona/día"),s:{font:{italic:true,sz:9,color:{rgb:"16A34A"}}}};
   row+=2;
   ws["I"+row]={...s("TOTAL CON IVA"),s:{font:{bold:true}}};
   ws["J"+row]={...s(total),s:{numFmt:"$#,##0.00",font:{bold:true,color:{rgb:"D97706"}},fill:{fgColor:{rgb:"FFF7ED"}}}};
@@ -4629,7 +4629,7 @@ function Cotizador({onSaved,usuario}){
         fRes&&{label:"🛡️ Resguardo 1 día",value:"+"+fmt(fXR),color:GREEN},
         fXC>0&&{label:"🍽️ Comida · "+fPersonas+" persona(s) × "+fDias+" día(s) × "+fmt(fComida),value:"+"+fmt(fXC),color:AMBER},
         fXH>0&&{label:"🏨 Hotel · "+fNoches+" noche(s) × "+fmt(fHotel)+" por unidad",value:"+"+fmt(fXH),color:BLUE},
-        {label:"🛣️ Casetas y peajes — TAG DMovimiento",value:"Incluido",color:GREEN},
+        {label:"🛣️ Casetas y peajes — TAG D Movimiento",value:"Incluido",color:GREEN},
         {label:"Subtotal",value:fmt(fSub)},{label:"IVA 16%",value:fmt(fIva),color:MUTED},
         {label:"TOTAL CON IVA",value:fmt(fTot),bold:true,color:A},
       ].filter(Boolean)};
@@ -5096,7 +5096,7 @@ function Cotizador({onSaved,usuario}){
               {fMaxKm>0&&<div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:"9px 12px",background:AMBER+"08",border:"1px solid "+AMBER+"25",borderRadius:10,marginBottom:13,fontSize:11}}>
                 <span>🍽️ <strong style={{fontFamily:MONO}}>{fmt(fComida)}</strong> × {fPersonas}p × {fDias}d = <strong style={{fontFamily:MONO,color:AMBER}}>{fmt(fXC)}</strong></span>
                 <span>🏨 <strong style={{fontFamily:MONO}}>{fmt(fHotel)}</strong> × {fNoches} noche(s) = <strong style={{fontFamily:MONO,color:BLUE}}>{fmt(fXH)}</strong></span>
-                <span style={{color:GREEN,fontWeight:700}}>🛣️ Casetas: incluidas (TAG DMovimiento)</span>
+                <span style={{color:GREEN,fontWeight:700}}>🛣️ Casetas: incluidas (TAG D Movimiento)</span>
               </div>}
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
                 <Tog checked={fUrg} onChange={setFUrg} label={"⚡ Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
@@ -5212,7 +5212,7 @@ function Cotizador({onSaved,usuario}){
                   <input type="number" value={mHotel} onChange={e=>setMHotel(Number(e.target.value)||0)} style={{width:"100%",background:"#fff",border:"1.5px solid "+BD2,borderRadius:9,padding:"9px 12px",fontFamily:MONO,fontSize:15,fontWeight:700}}/>
                 </div>
               </div>
-              <div style={{fontSize:10,color:MUTED,marginTop:8}}>🏨 El hotel se cobra por unidad (1 o 2 personas comparten habitación) · 🛣️ Casetas incluidas con TAG DMovimiento</div>
+              <div style={{fontSize:10,color:MUTED,marginTop:8}}>🏨 El hotel se cobra por unidad (1 o 2 personas comparten habitación) · 🛣️ Casetas incluidas con TAG D Movimiento</div>
             </S>
           </>}
 

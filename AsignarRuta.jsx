@@ -75,7 +75,7 @@ function AccesoChofer({ chofer, llamar, esAdmin, enlace, setEnlace }){
     catch(e){ setError(mensajeError(e)); }
     setOcupado(false);
   };
-  const texto = `Hola ${String(chofer.nombre || "").split(" ")[0]}, esta es tu entrada a la app de DMovimiento:\n1) Abre este enlace y pon una contraseña: ${enlace}\n2) Abre ${URL_CHOFER} y ANTES de entrar agrégala a tu pantalla de inicio (menú del navegador → Agregar a pantalla de inicio).\n3) Entra SIEMPRE desde ese ícono, con tu celular ${tel} y tu contraseña.`;
+  const texto = `Hola ${String(chofer.nombre || "").split(" ")[0]}, esta es tu entrada a la app de D Movimiento:\n1) Abre este enlace y pon una contraseña: ${enlace}\n2) Abre ${URL_CHOFER} y ANTES de entrar agrégala a tu pantalla de inicio (menú del navegador → Agregar a pantalla de inicio).\n3) Entra SIEMPRE desde ese ícono, con tu celular ${tel} y tu contraseña.`;
   return (
     <div style={{ background: AMBER + "12", border: "1px solid " + AMBER + "55", borderRadius: 12, padding: 12, marginTop: 8, fontSize: 14 }}>
       {!enlace ? <>

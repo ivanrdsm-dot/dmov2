@@ -857,7 +857,7 @@ export default function ChoferWeb({ db, auth, app }){
 
   useEffect(() => {
     const l = document.querySelector('link[rel="manifest"]'); if(l) l.href = "/manifest-chofer.json";
-    document.title = "DMovimiento · Choferes";
+    document.title = "D Movimiento · Choferes";
     let tema = document.querySelector('meta[name="theme-color"]');
     if(!tema){ tema = document.createElement("meta"); tema.name = "theme-color"; document.head.appendChild(tema); }
     tema.content = AZUL;
@@ -1067,7 +1067,7 @@ export default function ChoferWeb({ db, auth, app }){
   return (
     <div className="dm"><Estilos/>
       <div className="dm-hdr">
-        <div className="dm-top"><span className="dm-marca">DMovimiento</span>
+        <div className="dm-top"><span className="dm-marca">D Movimiento</span>
           <button className="dm-sos" onClick={() => setPidiendoSos(true)} aria-label="Emergencia">SOS</button>
           <button className="dm-salir" onClick={() => signOut(auth)}>Salir</button></div>
         <div className="dm-hola">Hola, {nombre.charAt(0) + nombre.slice(1).toLowerCase()}</div>
