@@ -4,7 +4,7 @@
    Usa las MISMAS funciones del servidor que la app nativa: el servidor valida todo
    (equipo, check-in, geocerca, evidencia). Límite honesto: el navegador solo manda la
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, onSnapshot, query, where, orderBy } from "firebase/firestore";
@@ -54,10 +54,10 @@ function dispositivoId(){
     return d;
   } catch { return "web-" + navigator.userAgent.length + "-" + screen.width + "x" + screen.height; }
 }
-export const posicionAhora = (timeout = 15000) => new Promise((ok, mal) => {
+export const posicionAhora = (timeout = 15000, maximumAge = 0) => new Promise((ok, mal) => {
   if(!navigator.geolocation) return mal(new Error("Este celular no da ubicación"));
   navigator.geolocation.getCurrentPosition(p => ok(p), e => mal(new Error(e.code === 1 ? "Permite la ubicación para esta página (candado junto a la dirección)." : "No se pudo leer tu ubicación. Sal a cielo abierto.")),
-    { enableHighAccuracy: true, timeout, maximumAge: 0 });
+    { enableHighAccuracy: true, timeout, maximumAge });
 });
 const aPunto = (p, bateria) => ({ lat: p.coords.latitude, lng: p.coords.longitude, tMs: Math.round(p.timestamp || Date.now()), precisionM: p.coords.accuracy,
   velocidadMs: p.coords.speed ?? null, bateria, simulada: false });
@@ -77,7 +77,7 @@ export async function comprimir(file, maximo = 1600, calidad = 0.8){
 
 /* Sello visible en las fotos de check-in/out: quién, cuándo y dónde. El servidor además guarda la hora real
    de subida y la huella del archivo: la foto no se puede cambiar después. */
-const FOTO_VIGENTE_MIN = 20;
+const FOTO_VIGENTE_MIN = 14;   // el servidor acepta fotos subidas hace menos de 15 min
 const horaLocal = ms => new Date(ms).toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 /* Carga la foto para dibujar el sello: primero createImageBitmap y, si el celular no lo soporta, con <img>. */
 async function cargarImagen(file){
@@ -88,16 +88,14 @@ async function cargarImagen(file){
 }
 /* Imprime en la foto quién, cuándo y DÓNDE (dirección y coordenadas). La foto regresa marcada:
    foto.selloImpreso = true/false (si falla, el servidor lo registra como duda). */
-export async function conSello(file, lineas, maximo = 1600){
+export async function conSello(file, lineas, maximo = 1280){
+  if(file?.selloImpreso === true) return file;   // ya salió sellada de la cámara: no se vuelve a procesar
   try {
     const img = await cargarImagen(file);
     const k = Math.min(1, maximo / Math.max(img.width, img.height));
     const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
-    const t = Math.max(14, Math.round(c.width / 38)), alto = Math.round(t * 1.45 * lineas.length + t * 0.8);
-    g.fillStyle = "rgba(4,37,82,.78)"; g.fillRect(0, c.height - alto, c.width, alto);
-    g.fillStyle = "#fff"; g.font = `700 ${t}px system-ui, sans-serif`; g.textBaseline = "top";
-    lineas.forEach((l, i) => g.fillText(l, Math.round(t * 0.6), c.height - alto + Math.round(t * 0.4) + i * Math.round(t * 1.45), c.width - t));
+    dibujarSello(g, c, lineas);
     const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
     if(b){ b.selloImpreso = true; b.enVivo = file?.enVivo === true; return b; }
   } catch {}
@@ -163,6 +161,12 @@ button.dm-foto{padding:0;font:inherit;color:inherit;width:100%;-webkit-appearanc
 .dm-foto span{font-size:30px}.dm-foto small{font-size:12px;font-weight:800;color:${GRIS};text-align:center;padding:0 4px;line-height:1.15}
 .dm-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .dm-foto.lista{border:3px solid ${VERDE}}
+.dm-subiendo{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;border:3px solid rgba(255,255,255,.6);border-top-color:${NARANJA};animation:dmGira .8s linear infinite;z-index:1;background:rgba(4,37,82,.35)}
+@keyframes dmGira{to{transform:rotate(360deg)}}
+.dm-pasos-envio{display:grid;gap:8px;margin-top:14px}
+.dm-pasos-envio div{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;color:${GRIS}}
+.dm-pasos-envio div.ok{color:${VERDE}}.dm-pasos-envio div.ya{color:${AZUL}}
+.dm-gps{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:800}
 .dm-foto .ok{position:absolute;right:6px;top:6px;background:${VERDE};color:#fff;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:900;z-index:1}
 .dm-seg{display:grid;grid-template-columns:repeat(5,1fr);background:#eef2f9;border-radius:14px;padding:4px;gap:4px}
 .dm-seg button{border:0;background:transparent;border-radius:11px;padding:12px 2px;font-weight:800;font-size:14px;color:${GRIS};font-family:inherit;cursor:pointer;transition:all .2s}
@@ -199,26 +203,40 @@ button.dm-foto{padding:0;font:inherit;color:inherit;width:100%;-webkit-appearanc
 @keyframes dmFlota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.dm *{animation:none!important;transition:none!important}}
 `;
-const Estilos = () => <style>{CSS}</style>;
+export const Estilos = () => <style>{CSS}</style>;
 const Falla = ({ children }) => children ? <div style={{ background: "#fef2f2", color: ROJO, borderRadius: 12, padding: "10px 12px", fontWeight: 700, marginTop: 12, fontSize: 15 }}>{children}</div> : null;
 const hoyTexto = () => new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
 
 /* ── Cámara EN VIVO dentro de la app ──────────────────────────────────────
    Todas las fotos del chofer (check-in, check-out, tickets y entregas) se toman aquí, del video de la
    cámara en este momento. No existe forma de elegir una foto de la galería. La foto sale marcada
-   (foto.enVivo = true) y el servidor revisa esa marca. */
-export function CamaraEnVivo({ frente = false, titulo, onFoto, onCerrar }){
-  const video = useRef(null), flujo = useRef(null);
-  const [usarFrente, setUsarFrente] = useState(frente), [error, setError] = useState(""), [lista, setLista] = useState(false);
+   (foto.enVivo = true) y el servidor revisa esa marca.
+   Rápida: abre a 1280 px, y si se le pasa `sello`, la foto sale YA sellada (un solo proceso, sin volver a comprimir).
+   Con `pasos` toma varias seguidas sin cerrar la cámara (p. ej. tú → placas → tablero). */
+export const MAX_FOTO = 1280;
+export function dibujarSello(g, c, lineas){
+  const t = Math.max(14, Math.round(c.width / 38)), alto = Math.round(t * 1.45 * lineas.length + t * 0.8);
+  g.fillStyle = "rgba(4,37,82,.78)"; g.fillRect(0, c.height - alto, c.width, alto);
+  g.fillStyle = "#fff"; g.font = `700 ${t}px system-ui, sans-serif`; g.textBaseline = "top";
+  lineas.forEach((l, i) => g.fillText(l, Math.round(t * 0.6), c.height - alto + Math.round(t * 0.4) + i * Math.round(t * 1.45), c.width - t));
+}
+export function CamaraEnVivo({ frente = false, titulo, onFoto, onCerrar, pasos = null, sello = null, onListo = null }){
+  const [lista] = useState(() => pasos && pasos.length ? pasos : [{ clave: "", titulo, frente }]);   // fija desde que se abre (no cambia a medio camino)
+  const [i, setI] = useState(0);
+  const paso = lista[Math.min(i, lista.length - 1)];
+  const video = useRef(null), flujo = useRef(null), modo = useRef(null), ocupado = useRef(false), urls = useRef([]);
+  const [usarFrente, setUsarFrente] = useState(!!paso.frente), [error, setError] = useState(""), [lista2, setLista] = useState(false), [flash, setFlash] = useState(false), [minis, setMinis] = useState([]);
+  useEffect(() => { setUsarFrente(!!lista[Math.min(i, lista.length - 1)].frente); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let vivo = true;
     (async () => {
+      if(flujo.current && modo.current === usarFrente){ setLista(true); return; }   // misma cámara: no se vuelve a abrir
       setLista(false); setError("");
       try {
         flujo.current?.getTracks().forEach(t => t.stop());
-        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: usarFrente ? "user" : { ideal: "environment" }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false });
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: usarFrente ? "user" : { ideal: "environment" }, width: { ideal: MAX_FOTO }, height: { ideal: 960 } }, audio: false });
         if(!vivo){ s.getTracks().forEach(t => t.stop()); return; }
-        flujo.current = s;
+        flujo.current = s; modo.current = usarFrente;
         if(video.current){ video.current.srcObject = s; await video.current.play().catch(() => {}); setLista(true); }
       } catch(e){
         setError(e?.name === "NotAllowedError" ? "Permite la cámara: toca el candado junto a la dirección → Cámara → Permitir, y vuelve a intentar."
@@ -227,49 +245,70 @@ export function CamaraEnVivo({ frente = false, titulo, onFoto, onCerrar }){
     })();
     return () => { vivo = false; };
   }, [usarFrente]);
-  useEffect(() => () => flujo.current?.getTracks().forEach(t => t.stop()), []);
+  useEffect(() => () => { flujo.current?.getTracks().forEach(t => t.stop()); urls.current.forEach(u => URL.revokeObjectURL(u)); }, []);
+  const cerrar = () => { flujo.current?.getTracks().forEach(t => t.stop()); flujo.current = null; onCerrar(); };
   const tomar = async () => {
     const v = video.current;
-    if(!v || !v.videoWidth) return;
-    const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+    if(!v || !v.videoWidth || ocupado.current) return;
+    ocupado.current = true;
+    try { navigator.vibrate?.(25); } catch {}
+    setFlash(true); setTimeout(() => setFlash(false), 150);
+    const tomadaMs = Date.now();
+    const k = Math.min(1, MAX_FOTO / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
     const g = c.getContext("2d");
-    if(usarFrente){ g.translate(c.width, 0); g.scale(-1, 1); }   // la selfie se ve como en un espejo
-    g.drawImage(v, 0, 0, c.width, c.height);
-    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    if(usarFrente){ g.save(); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, c.width, c.height); g.restore(); }   // la selfie se ve como en un espejo
+    else g.drawImage(v, 0, 0, c.width, c.height);
+    const lineas = sello ? sello(paso.clave, tomadaMs) : null;
+    if(lineas) dibujarSello(g, c, lineas);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+    ocupado.current = false;
     if(!b) return;
-    const f = new File([b], "foto.jpg", { type: "image/jpeg", lastModified: Date.now() });
-    try { f.enVivo = true; } catch {}
-    flujo.current?.getTracks().forEach(t => t.stop());
-    onFoto(f);
+    const f = new File([b], "foto.jpg", { type: "image/jpeg", lastModified: tomadaMs });
+    try { f.enVivo = true; f.selloImpreso = !!lineas; f.lineas = lineas || null; } catch {}
+    const ultimo = i >= lista.length - 1;
+    if(ultimo){ flujo.current?.getTracks().forEach(t => t.stop()); flujo.current = null; }
+    if(lista.length > 1){ const u = URL.createObjectURL(b); urls.current.push(u); setMinis(m => [...m, u]); }
+    onFoto(f, paso.clave);
+    if(ultimo) onListo?.();
+    else { if(!!lista[i + 1].frente !== usarFrente) setLista(false); setI(i + 1); }   // cambia de cámara: no se puede disparar hasta que abra la otra
   };
   /* Encima de toda la pantalla (fuera de las tarjetas animadas, que atraparían el "fixed"). */
-  return createPortal(<div role="dialog" aria-label={titulo} style={{ position: "fixed", inset: 0, zIndex: 95, background: "#000", display: "flex", flexDirection: "column", fontFamily: LETRA }}>
-    <div style={{ color: "#fff", fontWeight: 900, fontSize: 17, padding: "calc(12px + env(safe-area-inset-top)) 16px 10px", display: "flex", alignItems: "center", gap: 10 }}>
-      <span style={{ flex: 1 }}>📷 {titulo}</span>
-      <button onClick={() => { flujo.current?.getTracks().forEach(t => t.stop()); onCerrar(); }} style={{ background: "rgba(255,255,255,.15)", color: "#fff", border: 0, borderRadius: 999, padding: "8px 14px", fontWeight: 800, fontSize: 15 }}>Cancelar</button>
+  return createPortal(<div role="dialog" aria-label={paso.titulo || titulo} style={{ position: "fixed", inset: 0, zIndex: 95, background: "#000", display: "flex", flexDirection: "column", fontFamily: LETRA }}>
+    <div style={{ color: "#fff", fontWeight: 900, fontSize: 18, padding: "calc(12px + env(safe-area-inset-top)) 16px 10px", display: "flex", alignItems: "center", gap: 10 }}>
+      <span style={{ flex: 1 }}>{lista.length > 1 ? <span style={{ background: NARANJA, borderRadius: 999, padding: "3px 10px", fontSize: 14, marginRight: 8 }}>{i + 1} de {lista.length}</span> : "📷 "}{paso.titulo || titulo}</span>
+      <button onClick={cerrar} style={{ background: "rgba(255,255,255,.15)", color: "#fff", border: 0, borderRadius: 999, padding: "8px 14px", fontWeight: 800, fontSize: 15 }}>{minis.length ? "Listo" : "Cancelar"}</button>
     </div>
     <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
       <video ref={video} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: usarFrente ? "scaleX(-1)" : "none" }}/>
-      {!lista && !error && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700 }}>Abriendo la cámara…</div>}
+      {flash && <div style={{ position: "absolute", inset: 0, background: "#fff", opacity: .75 }}/>}
+      {!lista2 && !error && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700 }}>Abriendo la cámara…</div>}
       {error && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 24 }}><div style={{ background: "#fff", color: ROJO, borderRadius: 16, padding: 16, fontWeight: 800, fontSize: 16, textAlign: "center" }}>{error}</div></div>}
+      {minis.length > 0 && <div style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 8 }}>
+        {minis.map((u, n) => <img key={u} src={u} alt={"Foto " + (n + 1)} style={{ width: 54, height: 54, objectFit: "cover", borderRadius: 12, border: "3px solid " + VERDE }}/>)}</div>}
     </div>
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", padding: "16px 16px calc(20px + env(safe-area-inset-bottom))" }}>
-      <button onClick={() => setUsarFrente(x => !x)} aria-label="Cambiar de cámara" style={{ width: 54, height: 54, borderRadius: 999, border: 0, background: "rgba(255,255,255,.18)", color: "#fff", fontSize: 22 }}>🔄</button>
-      <button onClick={tomar} disabled={!lista} aria-label="Tomar foto" style={{ width: 78, height: 78, borderRadius: 999, border: "5px solid #fff", background: lista ? NARANJA : "#555" }}/>
+      <button onClick={() => { modo.current = null; setUsarFrente(x => !x); }} aria-label="Cambiar de cámara" style={{ width: 54, height: 54, borderRadius: 999, border: 0, background: "rgba(255,255,255,.18)", color: "#fff", fontSize: 22 }}>🔄</button>
+      <button onClick={tomar} disabled={!lista2} aria-label="Tomar foto" style={{ width: 80, height: 80, borderRadius: 999, border: "5px solid #fff", background: lista2 ? NARANJA : "#555", boxShadow: "0 0 0 4px rgba(242,123,19,.35)" }}/>
       <span style={{ width: 54 }}/>
     </div>
   </div>, document.body);
 }
 
-function Foto({ titulo, icono, archivo, onCambio, camara = "", onError }){
-  const url = archivo ? URL.createObjectURL(archivo) : "";
+/* Cuadro de foto: muestra la foto y cómo va (subiendo, lista o con error para volver a tomarla). */
+function Foto({ titulo, icono, archivo, onCambio, camara = "", onError, estado = "", sello = null, clave = "" }){
+  const url = useMemo(() => archivo ? URL.createObjectURL(archivo) : "", [archivo]);
   useEffect(() => () => url && URL.revokeObjectURL(url), [url]);
   const [abierta, setAbierta] = useState(false);
+  const color = estado === "error" ? ROJO : estado === "subiendo" ? NARANJA : VERDE;
   return (<>
-    <button type="button" className={"dm-foto" + (archivo ? " lista" : "")} onClick={() => setAbierta(true)} aria-label={`Tomar foto: ${titulo}`}>
-      {archivo ? <><img src={url} alt=""/><i className="ok">✓</i></> : <><span>{icono}</span><small>{titulo}</small></>}
+    <button type="button" className={"dm-foto" + (archivo ? " lista" : "")} style={archivo ? { borderColor: color } : undefined} onClick={() => setAbierta(true)} aria-label={`Tomar foto: ${titulo}`}>
+      {archivo ? <><img src={url} alt=""/>
+        {estado === "subiendo" ? <i className="dm-subiendo" aria-label="Subiendo"/> : estado === "error" ? <i className="ok" style={{ background: ROJO }}>!</i> : <i className="ok">✓</i>}
+        <small style={{ position: "absolute", left: 0, right: 0, bottom: 0, background: "rgba(4,37,82,.7)", color: "#fff", padding: "3px 0", fontSize: 11 }}>{estado === "error" ? "Toca para repetir" : estado === "subiendo" ? "Guardando…" : titulo}</small></>
+        : <><span>{icono}</span><small>{titulo}</small></>}
     </button>
-    {abierta && <CamaraEnVivo frente={camara === "user"} titulo={titulo} onCerrar={() => setAbierta(false)}
+    {abierta && <CamaraEnVivo frente={camara === "user"} titulo={titulo} onCerrar={() => setAbierta(false)} sello={sello} pasos={sello ? [{ clave, titulo, frente: camara === "user" }] : null}
       onFoto={f => { setAbierta(false); onError?.(""); onCambio(f); }}/>}
   </>);
 }
@@ -361,55 +400,124 @@ function Activar({ auth, app, token }){
   );
 }
 
-/* ── Empezar el día (check-in) ───────────────────────────────────────────── */
-function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
-  const [selfie, setSelfie] = useState(null), [placas, setPlacas] = useState(null), [tablero, setTablero] = useState(null);
+/* ── Empezar el día (check-in) ─────────────────────────────────────────────
+   Rápido: el GPS y la dirección se buscan desde que se abre la pantalla; las 3 fotos se toman seguidas
+   (la cámara no se cierra), salen ya selladas y se suben en ese momento. Al tocar "Listo" solo falta registrar. */
+const FOTOS_DIA = [{ clave: "selfie", titulo: "Tu cara", corto: "Tú", icono: "🤳", frente: true, archivo: "selfie.jpg" },
+  { clave: "placas", titulo: "Placas de la camioneta", corto: "Placas", icono: "🚚", frente: false, archivo: "placas.jpg" },
+  { clave: "tablero", titulo: "Tablero (kilómetros)", corto: "Tablero", icono: "⏱️", frente: false, archivo: "odometro.jpg" }];
+/** GPS desde que se abre la pantalla: guarda la última lectura y pide la dirección una vez. */
+function useGpsListo(llamar){
+  const fix = useRef(null), lugar = useRef(""), pidio = useRef(false);
+  const [estado, setEstado] = useState("buscando");   // buscando · listo · permiso · error
+  useEffect(() => {
+    if(!navigator.geolocation){ setEstado("error"); return; }
+    const w = navigator.geolocation.watchPosition(p => {
+      fix.current = p; setEstado("listo");
+      if(!pidio.current){ pidio.current = true; lugarDe(llamar, p).then(l => { lugar.current = l; }); }
+    }, e => setEstado(e.code === 1 ? "permiso" : fix.current ? "listo" : "error"), { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+    return () => navigator.geolocation.clearWatch(w);
+  }, [llamar]);
+  /** La lectura si es de hace menos de 2 min; si no, una nueva. */
+  const ahora = async () => fix.current && Date.now() - (fix.current.timestamp || 0) < 120000 ? fix.current : (fix.current = await posicionAhora());
+  return { fix, lugar, estado, ahora };
+}
+const ChipGps = ({ estado }) => estado === "listo" ? <span className="dm-gps" style={{ background: "#ecfdf5", color: VERDE }}>📍 Ubicación lista</span>
+  : estado === "permiso" ? <span className="dm-gps" style={{ background: "#fef2f2", color: ROJO }}>📍 Permite la ubicación</span>
+  : <span className="dm-gps" style={{ background: "#fff7ed", color: NARANJA }}>📍 Buscando señal…</span>;
+/** Una foto que se sella al tomarla y se sube en ese momento (gastos, salida). */
+function useFotoSubida({ gps, titulo, rutaDe, subir }){
+  const [f, setF] = useState(null), pr = useRef(null);
+  const sello = (k, t) => gps.fix.current ? lineasSello(titulo(), t, gps.lugar.current, gps.fix.current) : null;
+  const tomar = archivo => {
+    const t = archivo.lastModified || Date.now();
+    setF({ archivo, t, estado: "subiendo", ruta: "" });
+    const p = (async () => {
+      let foto = archivo, lineas = archivo.lineas;
+      if(!archivo.selloImpreso){ const pos = await gps.ahora(); lineas = lineasSello(titulo(), t, gps.lugar.current, pos); foto = await conSello(archivo, lineas); }
+      const ruta = await subir(rutaDe(t), foto, metaSello(lineas, t, foto));
+      setF(x => x?.t === t ? { ...x, estado: "lista", ruta } : x);
+      return ruta;
+    })();
+    p.catch(() => setF(x => x?.t === t ? { ...x, estado: "error" } : x));
+    pr.current = p;
+  };
+  return { f, tomar, sello, subida: () => pr.current || Promise.reject(new Error("Falta la foto")) };
+}
+const miniDataURL = async b => { try { return await blobADataURL(await comprimir(b, 240, 0.6)); } catch { return ""; } };
+
+export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
+  const gps = useGpsListo(llamar);
+  const [fotos, setFotos] = useState({});   // clave → { archivo, t, estado: subiendo|lista|error, ruta, mini }
+  const subidas = useRef({});               // clave → promesa de la subida (ruta)
   const [placa, setPlaca] = useState(placaSugerida || ""), [km, setKm] = useState(""), [gas, setGas] = useState("");
-  const [error, setError] = useState(""), [paso, setPaso] = useState("");
-  const tomadas = useRef({});   // hora en que se tomó cada foto (se guarda también en el borrador)
-  const tomar = (k, set) => f => { tomadas.current = { ...tomadas.current, [k]: f.lastModified || Date.now() }; setError(""); set(f); };
+  const [error, setError] = useState(""), [paso, setPaso] = useState(""), [guiada, setGuiada] = useState(false);
   useEffect(() => { if(placaSugerida && !placa) setPlaca(placaSugerida); }, [placaSugerida]);   // eslint-disable-line react-hooks/exhaustive-deps
-  /* Borrador: se recupera si el celular recargó la página, y se guarda en cada cambio. */
+  const titulo = `D MOVIMIENTO · CHECK-IN · ${chofer.nombre || ""}`;
+  const sello = (k, t) => gps.fix.current ? lineasSello(titulo, t, gps.lugar.current, gps.fix.current) : null;
+  /* Cada foto se sube en cuanto se toma (en segundo plano). Si se tomó sin GPS todavía, se sella al llegar la señal. */
+  const guardarFoto = (archivo, k) => {
+    const d = FOTOS_DIA.find(x => x.clave === k); if(!d) return;
+    const t = archivo.lastModified || Date.now();
+    setError("");
+    setFotos(x => ({ ...x, [k]: { archivo, t, estado: "subiendo", ruta: "", mini: "" } }));
+    const pr = (async () => {
+      let foto = archivo, lineas = archivo.lineas;
+      if(!archivo.selloImpreso){ const p = await gps.ahora(); lineas = lineasSello(titulo, t, gps.lugar.current, p); foto = await conSello(archivo, lineas); }
+      const ruta = await subir(`jornadas/${chofer.id}/${fechaCDMX()}_${t}_${d.archivo}`, foto, metaSello(lineas, t, foto));
+      const mini = await miniDataURL(foto);
+      setFotos(x => x[k]?.t === t ? { ...x, [k]: { ...x[k], estado: "lista", ruta, mini } } : x);
+      return ruta;
+    })();
+    pr.catch(() => setFotos(x => x[k]?.t === t ? { ...x, [k]: { ...x[k], estado: "error" } } : x));
+    subidas.current[k] = pr;
+  };
+  /* Borrador ligero: si el celular recarga la página, se recuperan las fotos YA subidas (ruta + miniatura) y los datos.
+     Solo cambia cuando cambia algo de verdad (antes se volvían a procesar las 3 fotos en cada tecla). */
   const listoBorr = useRef(false);
   useEffect(() => { (async () => { const b = leerBorrador(BORR_DIA);
-    if(b && b.choferId === chofer.id){ setSelfie(await deDataURL(b.selfie)); setPlacas(await deDataURL(b.placas)); setTablero(await deDataURL(b.tablero));
-      if(b.placa) setPlaca(b.placa); setKm(b.km || ""); setGas(b.gas || ""); tomadas.current = b.t || {}; }
+    if(b && b.choferId === chofer.id){
+      const rec = {};
+      for(const d of FOTOS_DIA){ const f = b.fotos?.[d.clave];
+        if(f?.ruta && Date.now() - f.t < FOTO_VIGENTE_MIN * 60000){ rec[d.clave] = { archivo: await deDataURL(f.mini), t: f.t, estado: "lista", ruta: f.ruta, mini: f.mini }; subidas.current[d.clave] = Promise.resolve(f.ruta); } }
+      setFotos(rec); if(b.placa) setPlaca(b.placa); setKm(b.km || ""); setGas(b.gas || ""); }
     listoBorr.current = true; })(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const turno = useRef(0);   // solo se guarda el borrador más reciente (las fotos tardan en convertirse)
-  useEffect(() => { if(!listoBorr.current) return; const n = ++turno.current; (async () => { const v = { choferId: chofer.id, selfie: await aDataURL(selfie), placas: await aDataURL(placas),
-    tablero: await aDataURL(tablero), placa, km, gas, t: tomadas.current }; if(n === turno.current) guardarBorrador(BORR_DIA, v); })(); }, [selfie, placas, tablero, placa, km, gas]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const faltan = [!selfie && "tu foto", !placas && "foto de placas", !tablero && "foto del tablero", !placa.trim() && "placas", km === "" && "kilómetros", gas === "" && "gasolina"].filter(Boolean);
+  const resumen = JSON.stringify(Object.fromEntries(Object.entries(fotos).filter(([, f]) => f.estado === "lista").map(([k, f]) => [k, { ruta: f.ruta, t: f.t, mini: f.mini }])));
+  useEffect(() => { if(listoBorr.current) guardarBorrador(BORR_DIA, { choferId: chofer.id, fotos: JSON.parse(resumen), placa, km, gas }); }, [resumen, placa, km, gas]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const faltan = [...FOTOS_DIA.filter(d => !fotos[d.clave]).map(d => "foto: " + d.corto.toLowerCase()), !placa.trim() && "placas", km === "" && "kilómetros", gas === "" && "gasolina"].filter(Boolean);
+  const subiendo = FOTOS_DIA.filter(d => fotos[d.clave]?.estado === "subiendo").length;
+  const listas = FOTOS_DIA.filter(d => fotos[d.clave]?.estado === "lista").length;
   const enviar = async () => {
     if(faltan.length){ setError("Falta: " + faltan.join(", ") + "."); return; }
-    const viejas = ["selfie", "placas", "tablero"].filter(k => !(Date.now() - (tomadas.current[k] || 0) < FOTO_VIGENTE_MIN * 60000));
-    if(viejas.length){ setError("Vuelve a tomar las fotos: deben ser de este momento (menos de " + FOTO_VIGENTE_MIN + " min)."); return; }
+    const viejas = FOTOS_DIA.filter(d => !(Date.now() - (fotos[d.clave]?.t || 0) < FOTO_VIGENTE_MIN * 60000));
+    if(viejas.length){ setError("Vuelve a tomar: " + viejas.map(d => d.corto).join(", ") + " (deben ser de este momento)."); return; }
     setError("");
     try {
-      setPaso("Leyendo tu ubicación…"); const p = await posicionAhora();
-      const lugar = await lugarDe(llamar, p);
-      setPaso("Subiendo fotos…");
-      const f = fechaCDMX(), t = Date.now(), base = `jornadas/${chofer.id}/${f}_${t}_`;
-      const con = async (k, nombre, archivo) => { const tm = tomadas.current[k], lineas = lineasSello(`D MOVIMIENTO · CHECK-IN · ${chofer.nombre || ""}`, tm, lugar, p);
-        const foto = await conSello(archivo, lineas); return subir(base + nombre, foto, metaSello(lineas, tm, foto)); };
-      const [s, pl, od] = await Promise.all([con("selfie", "selfie.jpg", selfie), con("placas", "placas.jpg", placas), con("tablero", "odometro.jpg", tablero)]);
-      setPaso("Registrando…");
-      await llamar("choferCheckIn", { appVersion: VERSION_APP, selfieRuta: s, fotoPlacasRuta: pl, fotoOdometroRuta: od, unidadPlaca: placa.trim().toUpperCase(),
+      setPaso("ubicacion"); const p = await gps.ahora();
+      setPaso("fotos");
+      const rutas = await Promise.all(FOTOS_DIA.map(d => subidas.current[d.clave] || Promise.reject(new Error("Falta la foto: " + d.corto))))
+        .catch(() => { throw new Error("Una foto no se pudo guardar (marcada en rojo). Tócala para tomarla otra vez."); });
+      setPaso("registrando");
+      await llamar("choferCheckIn", { appVersion: VERSION_APP, selfieRuta: rutas[0], fotoPlacasRuta: rutas[1], fotoOdometroRuta: rutas[2], unidadPlaca: placa.trim().toUpperCase(),
         odometroKm: Number(km), combustiblePct: Number(gas), lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()), simulada: false });
-      guardarBorrador(BORR_DIA, null);
-      onListo();
+      setPaso("listo"); guardarBorrador(BORR_DIA, null);
+      setTimeout(onListo, 700);
+      return;
     } catch(e){ setError(mensaje(e)); }
     setPaso("");
   };
+  const etapa = ["ubicacion", "fotos", "registrando", "listo"].indexOf(paso);
   return (
     <div className="dm-card">
-      <h2 className="dm-titulo">☀️ Empieza tu día</h2>
-      <p className="dm-sub">Toca cada cuadro y toma la foto con la cámara en este momento. Se guarda con tu ubicación y la hora.</p>
-      <div className="dm-et">Fotos</div>
-      <div className="dm-fotos">
-        <Foto titulo="Tú" icono="🤳" archivo={selfie} onCambio={tomar("selfie", setSelfie)} camara="user" onError={setError}/>
-        <Foto titulo="Placas" icono="🚚" archivo={placas} onCambio={tomar("placas", setPlacas)} camara="environment" onError={setError}/>
-        <Foto titulo="Tablero" icono="⏱️" archivo={tablero} onCambio={tomar("tablero", setTablero)} camara="environment" onError={setError}/>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}>☀️ Empieza tu día</h2><ChipGps estado={gps.estado}/></div>
+      <p className="dm-sub">Toma las 3 fotos seguidas. Se guardan solas con tu ubicación y la hora.</p>
+      {listas + subiendo < 3 && <button type="button" onClick={() => setGuiada(true)} className="dm-btn dm-naranja" style={{ marginTop: 14 }}>📷 {Object.keys(fotos).length ? "Tomar las que faltan" : "Tomar las 3 fotos"}</button>}
+      <div className="dm-fotos" style={{ marginTop: 12 }}>
+        {FOTOS_DIA.map(d => <Foto key={d.clave} titulo={d.corto} icono={d.icono} archivo={fotos[d.clave]?.archivo} estado={fotos[d.clave]?.estado}
+          onCambio={f => guardarFoto(f, d.clave)} camara={d.frente ? "user" : "environment"} onError={setError} sello={sello} clave={d.clave}/>)}
       </div>
+      {subiendo > 0 && <p className="dm-sub" style={{ fontSize: 13, marginTop: 8 }}>Guardando {subiendo} foto{subiendo > 1 ? "s" : ""}… puedes seguir llenando.</p>}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <div><div className="dm-et">Placas</div><input className="dm-in" value={placa} onChange={e => setPlaca(e.target.value.toUpperCase())} placeholder="ABC1234" autoCapitalize="characters"/></div>
         <div><div className="dm-et">Kilómetros</div><input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85230"/></div>
@@ -420,8 +528,15 @@ function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
           <button key={v} type="button" className={gas === String(v) ? "si" : ""} onClick={() => setGas(String(v))}>{l}</button>))}
       </div>
       <Falla>{error}</Falla>
-      <button onClick={enviar} disabled={!!paso} className={"dm-btn " + (faltan.length ? "dm-gris" : "dm-verde")} style={{ marginTop: 18 }}>
-        {paso || (faltan.length ? `Faltan ${faltan.length} cosas` : "✓ Listo, empezar mi día")}</button>
+      {paso ? <div className="dm-pasos-envio" role="status">
+          {[["📍 Ubicación", 0], [`📷 Fotos (${listas}/3)`, 1], ["✅ Registrando tu entrada", 2]].map(([t, n]) =>
+            <div key={n} className={etapa > n ? "ok" : etapa === n ? "ya" : ""}>{etapa > n ? "✓" : etapa === n ? <i className="dm-subiendo" style={{ position: "static" }}/> : "○"} {t}</div>)}
+          {paso === "listo" && <div className="ok" style={{ fontSize: 18 }}>🎉 ¡Listo! Buen día.</div>}
+        </div>
+        : <button onClick={enviar} className={"dm-btn " + (faltan.length ? "dm-gris" : "dm-verde")} style={{ marginTop: 18 }}>
+          {faltan.length ? `Faltan ${faltan.length} cosa${faltan.length > 1 ? "s" : ""}` : "✓ Listo, empezar mi día"}</button>}
+      {guiada && <CamaraEnVivo pasos={FOTOS_DIA.filter(d => !fotos[d.clave] || fotos[d.clave].estado === "error").map(d => ({ clave: d.clave, titulo: d.titulo, frente: d.frente }))}
+        sello={sello} onFoto={guardarFoto} onListo={() => setGuiada(false)} onCerrar={() => setGuiada(false)}/>}
     </div>
   );
 }
@@ -431,14 +546,28 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
   const [foto, setFoto] = useState(null), [foto2, setFoto2] = useState(null), [recibe, setRecibe] = useState(""), [notas, setNotas] = useState("");
   const [problema, setProblema] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState(""), [firma, setFirma] = useState(null), [hayProblema, setHayProblema] = useState(false);
   const carga = parada.tipo === "carga";
-  const listoBorr = useRef(false);
+  /* Cada foto se sube en cuanto se toma (en segundo plano). Si no hay señal, al mandar se guarda en el celular como antes. */
+  const subidas = useRef({}), [estados, setEstados] = useState({});
+  const tomarFoto = (n, set) => f => {
+    set(f); setError("");
+    const t = Date.now(), ruta = `evidencias/${chofer.id}/${servicio.id}/${parada.id}_${t}_${n}.jpg`;
+    setEstados(x => ({ ...x, [n]: "subiendo" }));
+    const pr = subir(ruta, f);
+    pr.then(() => setEstados(x => ({ ...x, [n]: "lista" })), () => setEstados(x => ({ ...x, [n]: "error" })));
+    subidas.current[n] = pr;
+  };
+  /* Borrador: la foto se convierte UNA vez al tomarla (antes se volvía a convertir en cada tecla). */
+  const datos = useRef({ foto: "", foto2: "" });
+  const listoBorr = useRef(false), cerrada = useRef(false);
+  const guardarB = () => { if(listoBorr.current && !cerrada.current) guardarBorrador(BORR_ENTREGA, { servicioId: servicio.id, paradaId: parada.id, ...datos.current, recibe, notas, problema, hayProblema }); };
   useEffect(() => { (async () => { const b = leerBorrador(BORR_ENTREGA);
     if(b && b.servicioId === servicio.id && b.paradaId === parada.id){ setFoto(await deDataURL(b.foto)); setFoto2(await deDataURL(b.foto2));
+      datos.current = { foto: b.foto || "", foto2: b.foto2 || "" };
       setRecibe(b.recibe || ""); setNotas(b.notas || ""); setProblema(b.problema || ""); setHayProblema(!!b.hayProblema); }
     listoBorr.current = true; })(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const turno = useRef(0), cerrada = useRef(false);   // solo el borrador más reciente; nada después de cerrar
-  useEffect(() => { if(!listoBorr.current) return; const n = ++turno.current; (async () => { const v = { servicioId: servicio.id, paradaId: parada.id,
-    foto: await aDataURL(foto), foto2: await aDataURL(foto2), recibe, notas, problema, hayProblema }; if(n === turno.current && !cerrada.current) guardarBorrador(BORR_ENTREGA, v); })(); }, [foto, foto2, recibe, notas, problema, hayProblema]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let vivo = true; aDataURL(foto).then(d => { if(vivo){ datos.current.foto = d; guardarB(); } }); return () => { vivo = false; }; }, [foto]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let vivo = true; aDataURL(foto2).then(d => { if(vivo){ datos.current.foto2 = d; guardarB(); } }); return () => { vivo = false; }; }, [foto2]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { guardarB(); }, [recibe, notas, problema, hayProblema]);   // eslint-disable-line react-hooks/exhaustive-deps
   const cerrar = ok => { cerrada.current = true; guardarBorrador(BORR_ENTREGA, null); onCerrar(ok); };
   const enviar = async () => {
     if(hayProblema && !problema){ setError("Elige qué problema hubo."); return; }
@@ -447,12 +576,12 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
     setError("");
     const cerradaMs = Date.now();   // la hora real de la entrega (aunque se mande después)
     try {
-      setPaso("Confirmando que estás en el lugar…"); await mandarAhora();
-      setPaso("Subiendo fotos…");
+      setPaso("Guardando la entrega…");
       const base = `evidencias/${chofer.id}/${servicio.id}/${parada.id}_${Date.now()}_`;
-      const fotos = [await subir(base + "1.jpg", foto)];
-      if(foto2) fotos.push(await subir(base + "2.jpg", foto2));
-      const firmaRuta = firma ? await subir(base + "firma.png", firma) : "";
+      /* Ubicación, fotos y firma al mismo tiempo (las fotos normalmente ya se subieron al tomarlas). */
+      const subida = (n, f) => subidas.current[n] ? subidas.current[n].catch(() => subir(base + n + ".jpg", f)) : subir(base + n + ".jpg", f);
+      const [, f1, f2, firmaRuta] = await Promise.all([mandarAhora(), subida("1", foto), foto2 ? subida("2", foto2) : "", firma ? subir(base + "firma.png", firma) : ""]);
+      const fotos = [f1, ...(f2 ? [f2] : [])];
       setPaso("Cerrando la parada…");
       await llamar("choferCerrarParada", { servicioId: servicio.id, paradaId: parada.id, evidencia: { fotos, firmaRuta, receptor: recibe.trim(), notas: notas.trim(), incidencia: problema } });
       cerrar(true);
@@ -485,8 +614,8 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
         <option value="">— ¿Qué pasó? —</option>{INCIDENCIAS.map(x => <option key={x} value={x}>{x}</option>)}</select>}
       <div className="dm-et">{problema ? "Foto del lugar" : carga ? "Foto de la carga" : "Foto de la entrega"}</div>
       <div className="dm-fotos">
-        <Foto titulo="Foto" icono="📷" archivo={foto} onCambio={setFoto}/>
-        {foto && <Foto titulo="Otra (opcional)" icono="➕" archivo={foto2} onCambio={setFoto2}/>}
+        <Foto titulo="Foto" icono="📷" archivo={foto} estado={estados["1"]} onCambio={tomarFoto("1", setFoto)}/>
+        {foto && <Foto titulo="Otra (opcional)" icono="➕" archivo={foto2} estado={estados["2"]} onCambio={tomarFoto("2", setFoto2)}/>}
       </div>
       <div className="dm-et">{problema ? "¿Quién te atendió? (si hubo alguien)" : carga ? "¿Quién te entregó?" : "¿Quién recibió?"}</div>
       <input className="dm-in" value={recibe} onChange={e => setRecibe(e.target.value)} placeholder="Nombre de la persona"/>
@@ -615,21 +744,21 @@ function Servicio({ db, chofer, servicio, jornadaAbierta, llamar, subir, mandarA
       El servidor calcula precio por litro y rendimiento, y avisa a la oficina si algo no cuadra. ── */
 const TIPOS = [["gasolina", "⛽ Gasolina"], ["caseta", "🛣️ Caseta"], ["comida", "🍽️ Comida"], ["hotel", "🏨 Hotel"], ["refaccion", "🔧 Refacción"], ["otro", "📄 Otro"]];
 function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
-  const [tipo, setTipo] = useState("gasolina"), [ticket, setTicket] = useState(null), [monto, setMonto] = useState(""), [litros, setLitros] = useState(""), [km, setKm] = useState("");
+  const [tipo, setTipo] = useState("gasolina"), [monto, setMonto] = useState(""), [litros, setLitros] = useState(""), [km, setKm] = useState("");
   const [lleno, setLleno] = useState(true), [nota, setNota] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState("");
-  const tomada = useRef(0), gas = tipo === "gasolina";
+  const gas = tipo === "gasolina", tipoRef = useRef(tipo); tipoRef.current = tipo;
+  const gps = useGpsListo(llamar);
+  const foto = useFotoSubida({ gps, subir, titulo: () => `D MOVIMIENTO · ${tipoRef.current.toUpperCase()} · ${chofer.nombre || ""}`, rutaDe: t => `jornadas/${chofer.id}/${fechaCDMX()}_${t}_ticket_${tipoRef.current}.jpg` });
+  const ticket = foto.f?.archivo || null, setTicket = foto.tomar;
   const enviar = async () => {
     const faltan = [!ticket && "foto del ticket", !(Number(monto) > 0) && "cuánto pagaste", gas && !(Number(litros) > 0) && "litros", gas && !(Number(km) > 0) && "km del tablero"].filter(Boolean);
     if(faltan.length){ setError("Falta: " + faltan.join(", ") + "."); return; }
-    if(Date.now() - tomada.current > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto del ticket: debe ser de este momento."); return; }
+    if(Date.now() - (foto.f?.t || 0) > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto del ticket: debe ser de este momento."); return; }
     setError("");
     try {
-      setPaso("Leyendo tu ubicación…"); const p = await posicionAhora();
-      const lugar = await lugarDe(llamar, p);
-      setPaso("Subiendo el ticket…");
-      const lineas = lineasSello(`D MOVIMIENTO · ${tipo.toUpperCase()} · ${chofer.nombre || ""}`, tomada.current, lugar, p);
-      const foto = await conSello(ticket, lineas);
-      const ruta = await subir(`jornadas/${chofer.id}/${fechaCDMX()}_${Date.now()}_ticket_${tipo}.jpg`, foto, metaSello(lineas, tomada.current, foto));
+      setPaso("Leyendo tu ubicación…"); const p = await gps.ahora();
+      setPaso("Guardando el ticket…");
+      const ruta = await foto.subida().catch(() => { throw new Error("La foto no se pudo guardar. Tócala para tomarla otra vez."); });
       setPaso("Registrando…");
       const r = await llamar("choferRegistrarGasto", { tipo, monto: Number(monto), litros: gas ? Number(litros) : null, odometroKm: gas ? Number(km) : null, tanqueLleno: lleno,
         nota: nota.trim(), fotoTicketRuta: ruta, lat: p.coords.latitude, lng: p.coords.longitude });
@@ -641,14 +770,14 @@ function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
     <div className="dm-velo" onClick={() => !paso && onCerrar()}/>
     <div className="dm-hoja" role="dialog" aria-label="Registrar gasto">
       <div className="dm-asa"/>
-      <h2 className="dm-titulo">⛽ Gasolina o gasto</h2>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}>⛽ Gasolina o gasto</h2><ChipGps estado={gps.estado}/></div>
       <p className="dm-sub">Toma la foto del ticket con la cámara. Se guarda con tu ubicación y la hora.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
         {TIPOS.map(([k, t]) => <button key={k} type="button" onClick={() => setTipo(k)} className="dm-btn" aria-pressed={tipo === k}
           style={{ width: "auto", flex: "1 1 30%", padding: "10px 8px", fontSize: 15, background: tipo === k ? AZUL : "#fff", color: tipo === k ? "#fff" : AZUL, border: "2px solid " + AZUL }}>{t}</button>)}
       </div>
       <div className="dm-fotos" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <Foto titulo="Foto del ticket" icono="🧾" archivo={ticket} onCambio={f => { tomada.current = f.lastModified || Date.now(); setError(""); setTicket(f); }} camara="environment" onError={setError}/>
+        <Foto titulo="Foto del ticket" icono="🧾" archivo={ticket} estado={foto.f?.estado} sello={foto.sello} clave="ticket" onCambio={f => { setError(""); setTicket(f); }} camara="environment" onError={setError}/>
       </div>
       <div className="dm-et">¿Cuánto pagaste? ($)</div>
       <input className="dm-in" inputMode="decimal" value={monto} onChange={e => setMonto(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ej. 1200"/>
@@ -671,20 +800,19 @@ function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
 
 /* ── Terminar el día (check-out): foto del tablero en este momento, kilómetros y ubicación ── */
 function TerminarDia({ chofer, llamar, subir, onCerrar, onListo }){
-  const [tablero, setTablero] = useState(null), [km, setKm] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState("");
-  const tomada = useRef(0);
+  const [km, setKm] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState("");
+  const gps = useGpsListo(llamar);
+  const foto = useFotoSubida({ gps, subir, titulo: () => `D MOVIMIENTO · CHECK-OUT · ${chofer.nombre || ""}`, rutaDe: t => `jornadas/${chofer.id}/${fechaCDMX()}_${t}_odometro_salida.jpg` });
+  const tablero = foto.f?.archivo || null;
   const enviar = async () => {
     if(!tablero){ setError("Toma la foto del tablero."); return; }
     if(!km){ setError("Escribe los kilómetros que marca el tablero."); return; }
-    if(Date.now() - tomada.current > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto: debe ser de este momento."); return; }
+    if(Date.now() - (foto.f?.t || 0) > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto: debe ser de este momento."); return; }
     setError("");
     try {
-      setPaso("Leyendo tu ubicación…"); const p = await posicionAhora();
-      const lugar = await lugarDe(llamar, p);
-      setPaso("Subiendo la foto…");
-      const lineas = lineasSello(`D MOVIMIENTO · CHECK-OUT · ${chofer.nombre || ""}`, tomada.current, lugar, p);
-      const foto = await conSello(tablero, lineas);
-      const ruta = await subir(`jornadas/${chofer.id}/${fechaCDMX()}_${Date.now()}_odometro_salida.jpg`, foto, metaSello(lineas, tomada.current, foto));
+      setPaso("Leyendo tu ubicación…"); const p = await gps.ahora();
+      setPaso("Guardando la foto…");
+      const ruta = await foto.subida().catch(() => { throw new Error("La foto no se pudo guardar. Tócala para tomarla otra vez."); });
       setPaso("Cerrando tu día…");
       await llamar("choferTerminarJornada", { lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, odometroKm: Number(km), fotoOdometroRuta: ruta });
       onListo();
@@ -695,10 +823,10 @@ function TerminarDia({ chofer, llamar, subir, onCerrar, onListo }){
     <div className="dm-velo" onClick={() => !paso && onCerrar()}/>
     <div className="dm-hoja" role="dialog" aria-label="Terminar mi día">
       <div className="dm-asa"/>
-      <h2 className="dm-titulo">🏁 Terminar mi día</h2>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}>🏁 Terminar mi día</h2><ChipGps estado={gps.estado}/></div>
       <p className="dm-sub">Toma la foto del tablero con la cámara y escribe los kilómetros. Se guarda con tu ubicación y la hora.</p>
       <div className="dm-fotos" style={{ gridTemplateColumns: "1fr" }}>
-        <Foto titulo="Tablero (kilómetros)" icono="⏱️" archivo={tablero} camara="environment" onError={setError} onCambio={f => { tomada.current = f.lastModified || Date.now(); setError(""); setTablero(f); }}/>
+        <Foto titulo="Tablero (kilómetros)" icono="⏱️" archivo={tablero} estado={foto.f?.estado} sello={foto.sello} clave="tablero" camara="environment" onError={setError} onCambio={f => { setError(""); foto.tomar(f); }}/>
       </div>
       <div className="dm-et">Kilómetros</div>
       <input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85412"/>
@@ -733,7 +861,7 @@ export default function ChoferWeb({ db, auth, app }){
   useEffect(() => { const t = setInterval(() => setReloj(x => x + 1), 15000); return () => clearInterval(t); }, []);
 
   const llamar = useCallback((nombre, datos = {}) => httpsCallable(fns.current, nombre)({ dispositivoId: disp.current, ...datos }).then(r => r.data), []);
-  const subir = useCallback(async (ruta, archivo, meta = null) => { const b = meta ? archivo : await comprimir(archivo);
+  const subir = useCallback(async (ruta, archivo, meta = null) => { const b = meta || archivo?.enVivo === true ? archivo : await comprimir(archivo);
     await uploadBytes(refStorage(almacen.current, ruta), b, { contentType: /^image\//.test(b.type) ? b.type : "image/jpeg", ...(meta ? { customMetadata: meta } : {}) }); return ruta; }, []);
   const avisar = (texto, error = false) => { setAviso({ texto, error }); setTimeout(() => setAviso(null), 5000); };
 
@@ -801,7 +929,7 @@ export default function ChoferWeb({ db, auth, app }){
     catch(e){ buffer.current.unshift(...(NATIVO ? lote : lote.slice(-200))); throw e; }   // sin señal: en la app se guarda todo para mandarlo después
   }, [llamar, usuario, app, tokenNativo]);
   const mandarAhora = useCallback(async (servicioId) => {
-    const p = await posicionAhora();
+    const p = await posicionAhora(15000, 20000);
     buffer.current.push(aPunto(p, bateria.current));
     await enviar(servicioId || enRuta?.id);
   }, [enviar, enRuta]);
