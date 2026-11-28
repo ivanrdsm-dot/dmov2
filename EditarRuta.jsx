@@ -20,7 +20,7 @@ export default function EditarRuta({ db, usuario, servicio, lugares, token, llam
   const sacar = clave => setNuevas(ps => ps.filter(p => p.clave !== clave));
   const alternar = id => setQuitar(q => q.includes(id) ? q.filter(x => x !== id) : [...q, id]);
   const cambios = quitar.length + nuevas.length;
-  /* ⛔ Detener / reanudar una entrega: al chofer le sale "NO ENTREGAR" y el servidor no le deja cerrarla. */
+  /* Detener / reanudar una entrega: al chofer le sale "NO ENTREGAR" y el servidor no le deja cerrarla. */
   /* El motivo se escribe ahí mismo (sin ventanas del navegador); hay motivos rápidos de un toque. */
   const [motivoDe, setMotivoDe] = useState(""), [motivo, setMotivo] = useState("");
   const detener = async (p, detenerla) => {
@@ -29,7 +29,7 @@ export default function EditarRuta({ db, usuario, servicio, lugares, token, llam
     setMotivoDe("");
     setError(""); setOcupado(detenerla ? "Deteniendo…" : "Reanudando…");
     try { await llamar("oficinaDetenerParada", { servicioId: servicio.id, paradaId: p.id, detener: detenerla, motivo: (motivo || "").trim() });
-      setHecho(detenerla ? `⛔ Entrega detenida en ${p.nombre}. El chofer tiene que confirmar con "Enterado".` : `✅ ${p.nombre} reanudada. El chofer tiene que confirmar con "Enterado".`); }
+      setHecho(detenerla ? `Entrega detenida en ${p.nombre}. El chofer tiene que confirmar con "Enterado".` : `${p.nombre} reanudada. El chofer tiene que confirmar con "Enterado".`); }
     catch(e){ setError(mensajeError(e)); }
     setOcupado("");
   };
@@ -46,7 +46,7 @@ export default function EditarRuta({ db, usuario, servicio, lugares, token, llam
       const r = await llamar("oficinaEditarRuta", { servicioId: servicio.id, quitar,
         agregar: conId.map(p => ({ puntoId: p.puntoId, nombre: String(p.nombre).trim(), direccion: p.direccion || "", tipo: p.tipo, contacto: p.contacto || "", telefono: p.telefono || "", horaPactada: p.horaPactada || "" })) });
       setQuitar([]); setNuevas([]);
-      setHecho(`✓ Listo: ${[r.agregadas && `${r.agregadas} agregada${r.agregadas === 1 ? "" : "s"}`, r.quitadas && `${r.quitadas} quitada${r.quitadas === 1 ? "" : "s"}`].filter(Boolean).join(" y ")}. ${servicio.choferNombre || "El chofer"} ya lo ve en su celular.`);
+      setHecho(`Listo: ${[r.agregadas && `${r.agregadas} agregada${r.agregadas === 1 ? "" : "s"}`, r.quitadas && `${r.quitadas} quitada${r.quitadas === 1 ? "" : "s"}`].filter(Boolean).join(" y ")}. ${servicio.choferNombre || "El chofer"} ya lo ve en su celular.`);
     } catch(e){ setError(mensajeError(e)); }
     setOcupado("");
   };
@@ -55,16 +55,16 @@ export default function EditarRuta({ db, usuario, servicio, lugares, token, llam
     <div style={{ borderTop: "1px solid " + BORDER, marginTop: 10, paddingTop: 10 }}>
       {cp && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, padding: "8px 10px", borderRadius: 10,
         background: cp.enteradoMs ? GREEN + "14" : AMBER + "18", color: cp.enteradoMs ? GREEN : AMBER }}>
-        {cp.enteradoMs ? `✓ El chofer confirmó el último cambio a las ${horaDe(cp.enteradoMs)}` : `⏳ Cambio enviado a las ${horaDe(cp.enMs)}: esperando que el chofer toque "Enterado". Si no lo hace en 5 min, te llega alerta.`}
+        {cp.enteradoMs ? `El chofer confirmó el último cambio a las ${horaDe(cp.enteradoMs)}` : `⏳ Cambio enviado a las ${horaDe(cp.enMs)}: esperando que el chofer toque "Enterado". Si no lo hace en 5 min, te llega alerta.`}
         <div style={{ fontWeight: 400, color: TEXT, marginTop: 2 }}>{(cp.lineas || []).join(" · ")}</div></div>}
-      <div style={{ fontSize: 13, color: MUTED, marginBottom: 8 }}>Toca <b>Quitar</b> en lo que ya no va, <b>⛔ Detener</b> si no se debe entregar, o agrega lugares abajo.</div>
+      <div style={{ fontSize: 13, color: MUTED, marginBottom: 8 }}>Toca <b>Quitar</b> en lo que ya no va, <b>Detener</b> si no se debe entregar, o agrega lugares abajo.</div>
       {actuales.map(p => {
         const marcada = quitar.includes(p.id), pendiente = p.estado === "Pendiente";
         return <div key={p.id} style={{ borderBottom: "1px dashed " + BORDER }}><div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 0", opacity: p.estado === "Quitada" ? .55 : 1 }}>
           <b style={{ fontFamily: MONO, minWidth: 22 }}>{p.orden}.</b>
           <span style={{ flex: 1, color: TEXT, textDecoration: marcada || p.estado === "Quitada" ? "line-through" : "none" }}>{p.tipo === "carga" ? "Recoger" : "Entregar"} · {p.nombre}</span>
-          {pendiente && p.detenida?.activa && <Chip color={ROSE}>⛔ Detenida</Chip>}
-          {pendiente && <button disabled={!!ocupado} onClick={() => detener(p, !p.detenida?.activa)} style={{ ...boton(p.detenida?.activa ? GREEN : ROSE, false), padding: "4px 10px", minHeight: 28, fontSize: 12 }}>{p.detenida?.activa ? "Reanudar" : "⛔ Detener"}</button>}
+          {pendiente && p.detenida?.activa && <Chip color={ROSE}>Detenida</Chip>}
+          {pendiente && <button disabled={!!ocupado} onClick={() => detener(p, !p.detenida?.activa)} style={{ ...boton(p.detenida?.activa ? GREEN : ROSE, false), padding: "4px 10px", minHeight: 28, fontSize: 12 }}>{p.detenida?.activa ? "Reanudar" : "Detener"}</button>}
           {pendiente
             ? <button onClick={() => alternar(p.id)} style={{ ...boton(marcada ? MUTED : ROSE, false), padding: "4px 10px", minHeight: 28, fontSize: 12 }}>{marcada ? "Dejarla" : "Quitar"}</button>
             : <Chip color={p.estado === "Entregada" ? GREEN : p.estado === "Incidencia" ? AMBER : MUTED}>{p.estado === "Quitada" ? "Quitada" : p.estado}</Chip>}
@@ -77,7 +77,7 @@ export default function EditarRuta({ db, usuario, servicio, lugares, token, llam
           <input value={motivo} onChange={e => setMotivo(e.target.value)} onKeyDown={e => e.key === "Enter" && detener(p, true)} placeholder="O escribe el motivo"
             style={{ width: "100%", boxSizing: "border-box", border: "1.5px solid " + BORDER, borderRadius: 10, padding: "9px 12px", fontSize: 15 }}/>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button disabled={!!ocupado} onClick={() => detener(p, true)} style={{ ...boton(ROSE), flex: 1 }}>⛔ Detener entrega</button>
+            <button disabled={!!ocupado} onClick={() => detener(p, true)} style={{ ...boton(ROSE), flex: 1 }}>Detener entrega</button>
             <button onClick={() => setMotivoDe("")} style={{ ...boton(MUTED, false), flex: 1 }}>Cancelar</button></div>
         </div>}</div>;
       })}

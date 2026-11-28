@@ -38,6 +38,7 @@ export const TIPOS_ALERTA_CHOFER = {
   chofer_sin_ruta: "Chofer trabajando sin ruta",
   salida_con_ruta_pendiente: "Cerró su día con la ruta sin terminar",
   oficina_sin_salida: "Oficina sin registrar su salida",
+  plan_pendiente: "Choferes sin ruta en el plan del día",
 };
 /* Por qué un chofer no sale a ruta hoy (lo registra la oficina en el plan del día). "Espera pedido" vale 2 horas. */
 export const MOTIVOS_SIN_RUTA = { sin_servicio: "Sin servicio para él hoy", espera_pedido: "Espera pedido (se asigna más tarde)", taller: "Taller o mantenimiento", descanso: "Descanso o permiso", bodega: "Apoyo en bodega u oficina", otro: "Otro" };
@@ -111,7 +112,22 @@ export function alertasOficina({ asistencias = [], salida = "17:00" }, ahoraMs, 
   if(ahoraMs < limite) return [];
   return asistencias.filter(a => a.fecha === hoy && a.estado === "Abierta").map(a => ({
     id: `ofi-salida-${a.uid}-${hoy}`, type: "oficina_sin_salida", folio: "", choferId: "", choferNombre: a.nombre || "", servicioId: "", ref: { coleccion: "asistencia_oficina", id: `${a.uid}_${hoy}` },
-    message: `${a.nombre || "Oficina"}: ya pasó tu hora de salida (${salida}). Registra tu salida en Operación → 🏁 Terminar mi día; si no, no se cuentan tus horas.` }));
+    message: `${a.nombre || "Oficina"}: ya pasó tu hora de salida (${salida}). Registra tu salida en Operación → Terminar mi día; si no, no se cuentan tus horas.` }));
+}
+/** Plan del día pendiente: 15 min después de la entrada de operaciones, si algún chofer activo no tiene ruta
+ *  ni motivo vigente, avisa con sus nombres (una sola alerta al día; se cierra sola al completar el plan). */
+export const PLAN_AVISO_MIN = 15;
+export function alertaPlanPendiente({ asistencias = [], choferes = [], conRutaHoy = [], enRuta = [], sinRuta = [], salida = "17:00" }, ahoraMs){
+  const hoy = fechaCDMX(ahoraMs);
+  const entradas = asistencias.filter(a => a.fecha === hoy && a.estado === "Abierta" && Number(a.checkInMs) > 0).map(a => Number(a.checkInMs));
+  if(!entradas.length || ahoraMs - Math.min(...entradas) < PLAN_AVISO_MIN * 60000 || ahoraMs >= msDeHora(hoy, salida)) return [];
+  const conRuta = new Set([...conRutaHoy, ...enRuta].map(s => s.choferId).filter(Boolean));
+  const faltan = choferes.filter(c => !c.baja && c.activo !== false && c.status !== "Inactivo" && !c.prueba)
+    .filter(c => !conRuta.has(c.id) && !justificacionVigente(sinRuta.find(x => x.choferId === c.id && x.fecha === hoy), ahoraMs))
+    .map(c => String(c.nombre || c.id)).sort((a, b) => a.localeCompare(b));
+  if(!faltan.length) return [];
+  return [{ id: `ofi-plan-${hoy}`, type: "plan_pendiente", folio: "", choferId: "", choferNombre: "", servicioId: "", ref: { coleccion: "dia_sin_ruta", id: hoy },
+    message: `${faltan.length === 1 ? "Falta 1 chofer" : `Faltan ${faltan.length} choferes`} por ruta hoy: ${faltan.join(", ")}. Asígnales ruta o di por qué no salen en el Plan del día.` }];
 }
 export function alertasChoferes({ ubicaciones = {}, enRuta = [], conRutaHoy = [], jornadas = [], sinRuta = [] }, ahoraMs, U = UMBRALES_CHOFER){
   const out = [];

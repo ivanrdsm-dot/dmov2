@@ -96,7 +96,7 @@ function AvisosCelular({ app }){
     } catch(e){ setEstado("No se pudo: " + String(e?.message || e).slice(0, 120)); }
   };
   return <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-    <button onClick={activar} style={boton(A, false)}>🔔 Recibir alertas en este celular</button>
+    <button onClick={activar} style={boton(A, false)}>Recibir alertas en este celular</button>
     {estado && estado !== "listo?" && <span style={{ fontSize: 12, color: estado.startsWith("✓") ? GREEN : MUTED }}>{estado}</span>}</span>;
 }
 
@@ -169,9 +169,9 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
   const r = resumenOperacion({ choferes: activos, jornadas, servicios: servicios.filter(x => x.choferId), ubicaciones: ubic, alertas, dia, ahoraMs: Date.now() });
   const gastosSemana = gastos.filter(g => Date.now() - ms(g.fechaTs || g.createdAt) < 7 * 86400000);
 
-  const P = [["tablero", "📺 Tablero"], ...(esAdmin ? [["reporte", "📋 Reporte del día"]] : []), ["ahora", "👀 Ahora"], ["asignar", "🚚 Asignar ruta"], ["rutas", "🗺️ Rutas y paradas"], ["mapa", "📍 Mapa en vivo"], ["asistencia", "🕘 Asistencia"],
-    ["alertas", `🚨 Alertas${alertas.length ? " (" + alertas.length + ")" : ""}`], ["choferes", "👤 Choferes"], ...(esAdmin ? [["gastos", "💵 Gastos"]] : []), ["historial", "📚 Historial"],
-    ...(esAdmin ? [["desempeno", "🏆 Desempeño"], ["auditoria", "🔎 Auditoría"]] : [])];   // incentivos y auditoría: solo el director
+  const P = [["tablero", "Tablero"], ...(esAdmin ? [["reporte", "Reporte del día"]] : []), ["ahora", "Ahora"], ["asignar", "Asignar ruta"], ["rutas", "Rutas y paradas"], ["mapa", "Mapa en vivo"], ["asistencia", "Asistencia"],
+    ["alertas", `Alertas${alertas.length ? " (" + alertas.length + ")" : ""}`], ["choferes", "Choferes"], ...(esAdmin ? [["gastos", "Gastos"]] : []), ["historial", "Historial"],
+    ...(esAdmin ? [["desempeno", "Desempeño"], ["auditoria", "Auditoría"]] : [])];   // incentivos y auditoría: solo el director
   /* Al ir de una pestaña a otra desde dentro de un módulo (p. ej. Asignar ruta → "En vivo"). */
   const irA = v => ({ despacho: "mapa", choferes: "choferes", operacion: "ahora", historialRutas: "historial" }[v] ? setPestana({ despacho: "mapa", choferes: "choferes", operacion: "ahora", historialRutas: "historial" }[v]) : onVer?.(v));
   const embebida = pestana === "asignar" ? <Suspense fallback={<Cargando/>}><AsignarRuta db={db} app={app} usuario={usuario} mapboxToken={mapboxToken} onVer={irA}/></Suspense>
@@ -190,9 +190,9 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
             <h1 style={{ fontFamily: DISP, fontWeight: 800, fontSize: 24, color: TEXT, margin: 0 }}>Operación</h1>
             <span style={{ fontSize: 13, color: MUTED }}>{esAdmin ? "Todo lo de choferes y rutas en un solo lugar." : "Asigna rutas y revisa todo; los cambios a registros los hace el director."}</span>
             <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              {onTerminarDia && <button onClick={onTerminarDia} style={boton(TEXT, false)}>🏁 Terminar mi día</button>}
+              {onTerminarDia && <button onClick={onTerminarDia} style={boton(TEXT, false)}>Terminar mi día</button>}
               {NATIVO ? <span style={{ fontSize: 12, color: MUTED }}>Los avisos al celular llegan por Chrome</span> : <AvisosCelular app={app}/>}
-              {!NATIVO && <button onClick={() => setClaveApp(true)} style={{ ...boton(BLUE, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>📱 Activar la app en mi celular</button>}</span>
+              {!NATIVO && <button onClick={() => setClaveApp(true)} style={{ ...boton(BLUE, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Activar la app en mi celular</button>}</span>
           </div>
           <div style={{ display: "flex", gap: 4, overflowX: "auto", marginTop: 10, scrollbarWidth: "none" }}>
             {P.map(([k, l]) => <button key={k} onClick={() => { setPestana(k); setVerFichas(""); }} style={{ background: "none", border: "none", borderBottom: "3px solid " + (pestana === k ? A : "transparent"),
