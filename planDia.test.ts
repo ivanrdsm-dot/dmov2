@@ -59,3 +59,17 @@ describe("aviso a operaciones: chofer trabajando sin ruta", () => {
     expect(avisoDeAlerta({ id: "z", type: "chofer_sin_ruta", choferNombre: "Israel", message: "Israel hizo check-in…" })).toMatchObject({ title: "🚚 Chofer sin ruta: regístrala", soloDirector: false });
   });
 });
+
+import { alertasOficina } from "./functions/lib/vigilancia.js";
+describe("recordatorio de salida de la oficina", () => {
+  const hoy = "2026-11-26", t = (x: string) => Date.parse(`${hoy}T${x}:00-06:00`);
+  const a = [{ uid: "ilse", nombre: "Ilse", fecha: hoy, estado: "Abierta" }, { uid: "otra", nombre: "Otra", fecha: hoy, estado: "Cerrada" }];
+  it("a las 17:30 sin salida le recuerda (una sola alerta por día); antes no", () => {
+    expect(alertasOficina({ asistencias: a }, t("17:20"))).toHaveLength(0);
+    const r = alertasOficina({ asistencias: a }, t("17:31"));
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ id: "ofi-salida-ilse-2026-11-26", type: "oficina_sin_salida", choferNombre: "Ilse" });
+    expect(coleccionDeAlertaTipo("oficina_sin_salida")).toBe("alertas");
+  });
+});
+import { coleccionDeAlerta as coleccionDeAlertaTipo } from "./functions/lib/avisosOficina.js";

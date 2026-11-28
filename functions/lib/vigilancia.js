@@ -37,9 +37,10 @@ export const TIPOS_ALERTA_CHOFER = {
   unidad_no_coincide: "El chofer usa otra camioneta",
   chofer_sin_ruta: "Chofer trabajando sin ruta",
   salida_con_ruta_pendiente: "Cerró su día con la ruta sin terminar",
+  oficina_sin_salida: "Oficina sin registrar su salida",
 };
 /* Por qué un chofer no sale a ruta hoy (lo registra la oficina en el plan del día). "Espera pedido" vale 2 horas. */
-export const MOTIVOS_SIN_RUTA = { espera_pedido: "Espera pedido (se asigna más tarde)", taller: "Taller o mantenimiento", descanso: "Descanso o permiso", bodega: "Apoyo en bodega u oficina", otro: "Otro" };
+export const MOTIVOS_SIN_RUTA = { sin_servicio: "Sin servicio para él hoy", espera_pedido: "Espera pedido (se asigna más tarde)", taller: "Taller o mantenimiento", descanso: "Descanso o permiso", bodega: "Apoyo en bodega u oficina", otro: "Otro" };
 export const ESPERA_PEDIDO_MIN = 120;
 /** ¿El motivo registrado sigue cubriendo al chofer? */
 export const justificacionVigente = (j, ahoraMs) => !!j && (j.motivo !== "espera_pedido" || ahoraMs - Number(j.enMs || 0) < ESPERA_PEDIDO_MIN * 60000);
@@ -104,6 +105,14 @@ const fechaCDMX = ms => new Date(ms - 6 * 3600000).toISOString().slice(0, 10);
  * conRutaHoy: servicios de hoy ya asignados [{ id, folio, choferId, choferNombre, fechaServicio, estado }]
  * jornadas: [{ id, choferId, choferNombre, fecha, estado, checkInMs }]
  */
+/** Oficina (Ilse): a su hora de salida + 30 min sigue con el día abierto → recordatorio para que registre su salida. */
+export function alertasOficina({ asistencias = [], salida = "17:00" }, ahoraMs, U = UMBRALES_CHOFER){
+  const hoy = fechaCDMX(ahoraMs), limite = msDeHora(hoy, salida) + U.toleranciaSalidaMin * 60000;
+  if(ahoraMs < limite) return [];
+  return asistencias.filter(a => a.fecha === hoy && a.estado === "Abierta").map(a => ({
+    id: `ofi-salida-${a.uid}-${hoy}`, type: "oficina_sin_salida", folio: "", choferId: "", choferNombre: a.nombre || "", servicioId: "", ref: { coleccion: "asistencia_oficina", id: `${a.uid}_${hoy}` },
+    message: `${a.nombre || "Oficina"}: ya pasó tu hora de salida (${salida}). Registra tu salida en Operación → 🏁 Terminar mi día; si no, no se cuentan tus horas.` }));
+}
 export function alertasChoferes({ ubicaciones = {}, enRuta = [], conRutaHoy = [], jornadas = [], sinRuta = [] }, ahoraMs, U = UMBRALES_CHOFER){
   const out = [];
   const add = (id, type, s, message, extra = {}) => out.push({ id, type, folio: s?.folio || "", choferId: s?.choferId || extra.choferId || "", choferNombre: s?.choferNombre || extra.choferNombre || "",
