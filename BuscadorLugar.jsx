@@ -92,10 +92,10 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
       {cargando && <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>{link ? "Leyendo el link…" : "Buscando…"}</div>}
       {aviso && <div style={{ fontSize: 13, color: AMBER, marginTop: 6 }}>{aviso}</div>}
       {hay && <div style={{ border: "1px solid " + BORDER, borderRadius: 12, marginTop: 6, overflow: "hidden", boxShadow: "0 6px 20px rgba(0,0,0,.08)" }}>
-        {coord && <button onClick={elegirCoordenada} style={opcion}>📍 <b>Usar esta ubicación</b> <span style={{ color: MUTED, fontFamily: MONO }}>{coord.lat}, {coord.lng}</span></button>}
+        {coord && <button onClick={elegirCoordenada} style={opcion}><b>Usar esta ubicación</b> <span style={{ color: MUTED, fontFamily: MONO }}>{coord.lat}, {coord.lng}</span></button>}
         {delCatalogo.map(l => <button key={l.id} onClick={() => { if(!Number.isFinite(Number(l.lat)) || !Number.isFinite(Number(l.lng)) || (Number(l.lat) === 0 && Number(l.lng) === 0)){ setAviso(`"${l.nombre}" está guardado sin ubicación. Búscalo por su dirección o pega el link de Google Maps.`); return; } onElegir({ nombre: l.nombre || "", direccion: l.direccion || "", lat: Number(l.lat), lng: Number(l.lng), puntoId: l.id,
             confirmada: l.pinConfirmado === true, contacto: l.contacto || "", telefono: l.telefono || "" }); limpiar(); }} style={opcion}>
-          ⭐ <b>{l.nombre}</b> <span style={{ color: MUTED }}>· {l.direccion}</span> <span style={{ color: GREEN, fontSize: 12 }}>· ya guardado</span></button>)}
+          <b>{l.nombre}</b> <span style={{ color: MUTED }}>· {l.direccion}</span> <span style={{ color: GREEN, fontSize: 12 }}>· ya guardado</span></button>)}
         {sug.map(s => <button key={s.id} onClick={() => elegir(s)} style={opcion}><b>{s.nombre}</b> <span style={{ color: MUTED }}>· {s.detalle}</span></button>)}
         {sug.length > 0 && <div style={{ fontSize: 10, color: MUTED, padding: "4px 12px", textAlign: "right" }}>{fuente === "google" ? "Resultados de Google" : "Resultados de Mapbox"}</div>}
       </div>}
@@ -168,9 +168,9 @@ export function PegarLista({ token, lugares, onAgregar, llamar }){
       catch { noHallados.push(l); }
     }
     setTexto(noHallados.join("\n"));
-    setEstado(noHallados.length ? `No encontré ${noHallados.length}: se quedaron en el cuadro. Búscalos uno por uno arriba.` : "✓ Listo. Revisa cada mapa abajo y confirma.");
+    setEstado(noHallados.length ? `No encontré ${noHallados.length}: se quedaron en el cuadro. Búscalos uno por uno arriba.` : "Listo. Revisa cada mapa abajo y confirma.");
   };
-  if(!abierto) return <button onClick={() => setAbierto(true)} style={{ ...boton(BLUE, false), marginTop: 8 }}>📋 Pegar lista de direcciones</button>;
+  if(!abierto) return <button onClick={() => setAbierto(true)} style={{ ...boton(BLUE, false), marginTop: 8 }}>Pegar lista de direcciones</button>;
   return (
     <div style={{ border: "1px dashed " + BLUE, borderRadius: 12, padding: 12, marginTop: 8 }}>
       <div style={{ fontSize: 13, color: MUTED, marginBottom: 6 }}>Pega un lugar por renglón (nombre de tienda guardada, dirección o ubicación de Google Maps).</div>
@@ -197,9 +197,9 @@ export function TarjetaParada({ p, i, token, cambiar, quitar }){
               <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>{p.direccion}</div>
               {!p.confirmada && token && <div style={{ marginTop: 8 }}>
                 <MapaAjustable token={token} lat={Number(p.lat)} lng={Number(p.lng)} onMover={c => cambiar(p.clave, { ...c, ajustadaAMano: true })}/>
-                <div style={{ fontSize: 13, color: TEXT, marginTop: 6, fontWeight: 700 }}>👆 Arrastra la marca naranja a la puerta exacta (o toca el lugar en el mapa){p.ajustadaAMano ? " · ✓ ajustada" : ""}.</div>
+                <div style={{ fontSize: 13, color: TEXT, marginTop: 6, fontWeight: 700 }}>Arrastra la marca naranja a la puerta exacta (o toca el lugar en el mapa){p.ajustadaAMano ? " · ajustada" : ""}.</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                  <button onClick={() => cambiar(p.clave, { confirmada: true })} style={{ ...boton(GREEN), flex: 1 }}>✓ Sí, es aquí</button>
+                  <button onClick={() => cambiar(p.clave, { confirmada: true })} style={{ ...boton(GREEN), flex: 1 }}>Sí, es aquí</button>
                   <button onClick={() => quitar(p.clave)} style={{ ...boton(MUTED, false), flex: 1 }}>No, buscar otro</button>
                 </div>
 

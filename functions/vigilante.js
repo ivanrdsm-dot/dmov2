@@ -7,7 +7,7 @@ import { logger } from "firebase-functions";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { alertasEsperadas, planVigilante, TIPOS_ALERTA } from "./lib/vigilante.js";
 import { enHorarioLaboral } from "./lib/solicitudes.js";
-import { alertasChoferes, alertasOficina, TIPOS_ALERTA_CHOFER } from "./lib/vigilancia.js";
+import { alertasChoferes, alertasOficina, alertaPlanPendiente, TIPOS_ALERTA_CHOFER } from "./lib/vigilancia.js";
 
 const TITULOS = { ...TIPOS_ALERTA, ...TIPOS_ALERTA_CHOFER };
 const fechaCDMX = (t = Date.now()) => new Date(t - 6 * 3600000).toISOString().slice(0, 10);
@@ -32,7 +32,7 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
   ]);
   /* Choferes: quién va en ruta, quién tiene ruta hoy, sus jornadas y su última ubicación. */
   const hoy = fechaCDMX(ahora);
-  const [enRutaQ, hoyQ, ubiQ, jorAbQ, jorHoyQ, sinRutaQ, ofiQ, empQ] = await Promise.all([
+  const [enRutaQ, hoyQ, ubiQ, jorAbQ, jorHoyQ, sinRutaQ, ofiQ, empQ, chofQ] = await Promise.all([
     db.collection("servicios").where("estado", "==", "En ruta").limit(200).get(),
     db.collection("servicios").where("fechaServicio", "==", hoy).limit(300).get(),
     db.collection("ubicaciones").limit(500).get(),
@@ -41,6 +41,7 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
     db.collection("dia_sin_ruta").where("fecha", "==", hoy).limit(300).get(),
     db.collection("asistencia_oficina").where("fecha", "==", hoy).limit(50).get(),
     db.collection("sistema").doc("empresa").get(),
+    db.collection("choferes").limit(300).get(),
   ]);
   const enRuta = await Promise.all(enRutaQ.docs.map(async d => {
     const x = d.data(), ps = (await d.ref.collection("paradas").get()).docs.map(p => p.data()).filter(p => p.estado === "Pendiente");
@@ -56,7 +57,9 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
   const sinRuta = sinRutaQ.docs.map(d => ({ ...d.data(), enMs: ms(d.data().en) }));
   const salidaOficina = /^\d{2}:\d{2}$/.test(empQ.data()?.horaSalidaOficina || "") ? empQ.data().horaSalidaOficina : "17:00";
   const deChoferes = alertasChoferes({ ubicaciones, enRuta, conRutaHoy, jornadas, sinRuta }, ahora)
-    .concat(alertasOficina({ asistencias: ofiQ.docs.map(d => d.data()), salida: salidaOficina }, ahora));
+    .concat(alertasOficina({ asistencias: ofiQ.docs.map(d => d.data()), salida: salidaOficina }, ahora))
+    .concat(alertaPlanPendiente({ asistencias: ofiQ.docs.map(d => ({ ...d.data(), checkInMs: ms(d.data().checkInEn) })), choferes: chofQ.docs.map(d => ({ id: d.id, ...d.data() })),
+      conRutaHoy, enRuta, sinRuta, salida: salidaOficina }, ahora));
   const conectores = {};
   for(const [k, v] of Object.entries(con.exists ? con.data() : {})) conectores[k] = { ...v, ultimoLatido: ms(v?.ultimoLatido) };
   const esperadas = alertasEsperadas({

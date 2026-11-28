@@ -73,3 +73,29 @@ describe("recordatorio de salida de la oficina", () => {
   });
 });
 import { coleccionDeAlerta as coleccionDeAlertaTipo } from "./functions/lib/avisosOficina.js";
+
+import { alertaPlanPendiente } from "./functions/lib/vigilancia.js";
+import { avisoDeAlerta as avisoPlan } from "./functions/lib/avisosOficina.js";
+describe("aviso del plan del día a operaciones", () => {
+  const hoy = "2026-11-30", t = (x: string) => Date.parse(`${hoy}T${x}:00-06:00`);
+  const asistencias = [{ uid: "ilse", nombre: "Ilse", fecha: hoy, estado: "Abierta", checkInMs: t("07:05") }];
+  const choferes = [{ id: "a", nombre: "Israel" }, { id: "b", nombre: "Elías" }, { id: "c", nombre: "Enrique" }, { id: "d", nombre: "Baja", baja: true }, { id: "p", nombre: "Prueba", prueba: true }];
+  const base = { asistencias, choferes, conRutaHoy: [{ choferId: "a" }], enRuta: [], sinRuta: [] };
+  it("15 min después de su entrada avisa con los nombres de los que faltan", () => {
+    expect(alertaPlanPendiente(base, t("07:15"))).toHaveLength(0);
+    const r = alertaPlanPendiente(base, t("07:21"));
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ id: "ofi-plan-2026-11-30", type: "plan_pendiente" });
+    expect(r[0].message).toBe("Faltan 2 choferes por ruta hoy: Elías, Enrique. Asígnales ruta o di por qué no salen en el Plan del día.");
+  });
+  it("con motivo vigente o plan completo no avisa; sin entrada de oficina tampoco", () => {
+    const sinRuta = [{ choferId: "b", fecha: hoy, motivo: "taller", enMs: t("07:10") }, { choferId: "c", fecha: hoy, motivo: "descanso", enMs: t("07:10") }];
+    expect(alertaPlanPendiente({ ...base, sinRuta }, t("08:00"))).toHaveLength(0);
+    expect(alertaPlanPendiente({ ...base, asistencias: [] }, t("08:00"))).toHaveLength(0);
+    expect(alertaPlanPendiente({ ...base, sinRuta: [sinRuta[0]] }, t("08:00"))[0].message).toContain("Falta 1 chofer por ruta hoy: Enrique");
+  });
+  it("le llega al celular de operaciones", () => {
+    expect(coleccionDeAlertaTipo("plan_pendiente")).toBe("alertas");
+    expect(avisoPlan({ id: "z", type: "plan_pendiente", message: "Faltan 2…" })).toMatchObject({ title: "Plan del día: faltan choferes", soloDirector: false });
+  });
+});

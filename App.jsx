@@ -32,6 +32,7 @@ import { useAsistenciaOficina, useUbicacionJornada } from "./asistenciaOficina.j
 const CheckOficinaVista = lazy(() => import("./CheckOficina.jsx"));
 const DiaCerradoVista = lazy(() => import("./CheckOficina.jsx").then(m => ({ default: m.DiaCerrado })));
 const PlanDelDiaVista = lazy(() => import("./PlanDelDia.jsx"));
+const AvisoPlanVista = lazy(() => import("./PlanDelDia.jsx").then(m => ({ default: m.AvisoPlan })));
 import { faltantesCapacidad } from "./dimensionamiento.ts";
 import { crearSolicitudesStore } from "./solicitudesStore.js";
 const SolicitudesVista = lazy(()=>import("./Solicitudes.jsx"));
@@ -15037,7 +15038,10 @@ export default function App(){
   // plano una vez dentro del panel — para cuando alguien exporte, ya están.
   // Chofer y tracking nunca pasan por aquí → nunca las descargan.
   useEffect(()=>{
-    if(userProfile) ensureOfficeLibs().catch(()=>{});
+    if(!userProfile) return;
+    /* Operaciones (Ilse): primero su plan del día; Excel/PDF se bajan después, sin competir con lo que ve. */
+    const t=setTimeout(()=>ensureOfficeLibs().catch(()=>{}),userProfile.rol==="operaciones"?20000:3000);
+    return()=>clearTimeout(t);
   },[userProfile?.uid]);
   const [allProfiles,setAllProfiles]=useState([]);
   const [profileLoading,setProfileLoading]=useState(true);
@@ -15113,7 +15117,7 @@ export default function App(){
   useUbicacionJornada(fbApp,debeAsistencia&&asistenciaHoy?.estado==="Abierta");
   const [saliendoDia,setSaliendoDia]=useState(false);
   /* Operaciones: después de su entrada registra el plan del día (ruta o motivo de cada chofer) antes de usar el sistema. */
-  const [planListo,setPlanListo]=useState(false);
+  const [planListo,setPlanListo]=useState(false),[planForzado,setPlanForzado]=useState(false);
 
   /* ── Auth checks DESPUÉS de todos los hooks ── */
   // Loading inicial (esperando Firebase anónimo)
@@ -15163,7 +15167,7 @@ export default function App(){
   if(debeAsistencia&&asistenciaHoy===null) return <Suspense fallback={<VerificandoPerfil/>}><CheckOficinaVista app={fbApp} usuario={{uid:authUser.uid,nombre:userProfile.nombre||""}} modo="entrada" onSalir={salirDelSistema}/></Suspense>;
   if(debeAsistencia&&asistenciaHoy?.estado==="Cerrada") return <Suspense fallback={<VerificandoPerfil/>}><DiaCerradoVista asistencia={asistenciaHoy} onSalir={salirDelSistema}/></Suspense>;
   if(debeAsistencia&&userProfile.rol==="operaciones"&&asistenciaHoy?.estado==="Abierta"&&!planListo) return <Suspense fallback={<VerificandoPerfil/>}><PlanDelDiaVista db={db} app={fbApp}
-    usuario={usuarioDe(authUser,userProfile)} mapboxToken={MAPBOX_TOKEN} onListo={()=>setPlanListo(true)} onSalir={salirDelSistema}/></Suspense>;
+    usuario={usuarioDe(authUser,userProfile)} mapboxToken={MAPBOX_TOKEN} forzar={planForzado} onListo={()=>{setPlanListo(true);setPlanForzado(false);}} onSalir={salirDelSistema}/></Suspense>;
 
   const rol=userProfile?.rol||"admin";
   const isAdmin=rol==="admin";
@@ -15242,6 +15246,7 @@ export default function App(){
           <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:"100vh",overflow:"hidden"}}>
             <TopBar view={view} setView={setView} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} setSearchOpen={setSearchOpen}/>
             <main style={{flex:1,overflowY:"auto",display:"flex",flexDirection:"column"}}>
+              {isOps&&debeAsistencia&&asistenciaHoy?.estado==="Abierta"&&<Suspense fallback={null}><AvisoPlanVista db={db} onAbrir={()=>{setPlanForzado(true);setPlanListo(false);}}/></Suspense>}
               <BarraPestanas view={view} setView={setView} rol={rol}/>
               {isOps&&!VISTAS_OPERACIONES.includes(view)&&!grupoDeVista(view,rol)?VIEWS.dashboard:(VIEWS[view]||VIEWS.dashboard)}
             </main>

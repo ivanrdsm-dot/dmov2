@@ -11,9 +11,11 @@ import { A, BLUE, GREEN, ROSE, AMBER, MUTED, TEXT, BORDER, DISP, MONO, boton, ca
 import { correoDeChofer, telefono10 } from "./lugares.ts";
 import { BuscadorLugar, PegarLista, TarjetaParada } from "./BuscadorLugar.jsx";
 import EditarRuta from "./EditarRuta.jsx";
+import { guardarBorrador, leerBorrador, quitarBorrador, guardarPendiente, leerPendiente } from "./borradorRuta.js";
+const almacen = () => { try { return window.localStorage; } catch { return null; } };
 
 /* Manda al cliente su link privado de seguimiento (mapa en vivo). Abre WhatsApp con el mensaje listo; la oficina lo envía. */
-function BotonSeguimiento({ servicio, telefono = "", llamar, compacto = false }){
+export function BotonSeguimiento({ servicio, telefono = "", llamar, compacto = false }){
   const [estado, setEstado] = useState("");
   const mandar = async () => {
     setEstado("…");
@@ -21,12 +23,12 @@ function BotonSeguimiento({ servicio, telefono = "", llamar, compacto = false })
       const r = await llamar("oficinaLinkSeguimiento", { servicioId: servicio.id });
       const url = `${window.location.origin}/s/${r.token}`, tel = telefono10(telefono);
       const texto = `Hola, soy de D Movimiento. Aquí puedes ver tu envío ${servicio.folio || ""} en el mapa, en vivo; se actualiza solo y te avisa cada entrega:\n${url}`;
-      if(tel.length === 10){ window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`, "_blank", "noopener"); setEstado("✓ Abrí WhatsApp"); }
-      else { await navigator.clipboard?.writeText(url).catch(() => {}); setEstado("✓ Link copiado: pégalo al cliente"); }
+      if(tel.length === 10){ window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`, "_blank", "noopener"); setEstado("Abrí WhatsApp"); }
+      else { await navigator.clipboard?.writeText(url).catch(() => {}); setEstado("Link copiado: pégalo al cliente"); }
     } catch(e){ setEstado("No se pudo: " + mensajeError(e)); }
   };
   return <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-    <button onClick={mandar} style={{ ...boton(GREEN, !compacto), ...(compacto ? { padding: "5px 10px", minHeight: 30, fontSize: 12 } : {}) }}>📲 {compacto ? "Seguimiento" : "Mandar seguimiento al cliente"}</button>
+    <button onClick={mandar} style={{ ...boton(GREEN, !compacto), ...(compacto ? { padding: "5px 10px", minHeight: 30, fontSize: 12 } : {}) }}>{compacto ? "Seguimiento" : "Mandar seguimiento al cliente"}</button>
     {estado && <span style={{ fontSize: 12, color: estado.startsWith("No") ? ROSE : MUTED }}>{estado}</span>}</span>;
 }
 import { guardarLugares, datosServicio, crearServicioRuta, terminarAsignacion, sinUbicacion } from "./asignarRutaFlujo.js";
@@ -51,10 +53,10 @@ const Paso = ({ n, titulo, children }) => (
 /* Local o foránea (lo calcula el sistema al armar la ruta). En foránea, los días fuera se pueden corregir. */
 function DiasFuera({ s, llamar, editable }){
   const [estado, setEstado] = useState("");
-  if(!s.foraneo) return <Chip color={MUTED}>🏙️ Local</Chip>;
+  if(!s.foraneo) return <Chip color={MUTED}>Local</Chip>;
   const cambiar = async v => { setEstado("…"); try { await llamar("oficinaEditarRuta", { servicioId: s.id, diasFuera: Number(v) }); setEstado(""); } catch(e){ setEstado(mensajeError(e)); } };
   return <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-    <Chip color={A}>🛣️ Foránea{s.kmMaxDesdeBase ? ` · ${s.kmMaxDesdeBase} km` : ""}</Chip>
+    <Chip color={A}>Foránea{s.kmMaxDesdeBase ? ` · ${s.kmMaxDesdeBase} km` : ""}</Chip>
     {editable ? <select value={s.diasFuera || 1} onChange={e => cambiar(e.target.value)} style={{ ...caja, width: "auto", padding: "3px 6px", fontSize: 12 }} title="Días fuera">
       {Array.from({ length: 15 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} {n === 1 ? "día" : "días"} fuera</option>)}</select>
       : <span style={{ fontSize: 12, color: MUTED }}>{s.diasFuera || 1} días</span>}
@@ -66,7 +68,7 @@ function DiasFuera({ s, llamar, editable }){
 function AccesoChofer({ chofer, llamar, esAdmin, enlace, setEnlace }){
   const [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
   const tel = telefono10(chofer.tel);
-  if(!esAdmin) return <div style={{ fontSize: 13, color: AMBER, marginTop: 8 }}>⚠️ {chofer.nombre} todavía no tiene la app. Pídele a un administrador que le dé acceso (aquí mismo).</div>;
+  if(!esAdmin) return <div style={{ fontSize: 13, color: AMBER, marginTop: 8 }}>{chofer.nombre} todavía no tiene la app. Pídele al director que le dé acceso.</div>;
   const crear = async () => {
     const correo = correoDeChofer(tel);
     if(!correo){ setError("Primero captura su celular de 10 dígitos en Choferes."); return; }
@@ -79,18 +81,20 @@ function AccesoChofer({ chofer, llamar, esAdmin, enlace, setEnlace }){
   return (
     <div style={{ background: AMBER + "12", border: "1px solid " + AMBER + "55", borderRadius: 12, padding: 12, marginTop: 8, fontSize: 14 }}>
       {!enlace ? <>
-        <div>⚠️ <b>{chofer.nombre}</b> todavía no tiene la app en su celular.</div>
+        <div><b>{chofer.nombre}</b> todavía no tiene la app en su celular.</div>
         <button onClick={crear} disabled={ocupado} style={{ ...boton(BLUE), marginTop: 8 }}>{ocupado ? "Creando…" : "Darle acceso con su celular " + (tel || "")}</button>
         {error && <div style={{ color: ROSE, marginTop: 6 }}>{error}</div>}
       </> : <>
-        <div>✓ Acceso listo. Mándale este mensaje (se abre tu WhatsApp; tú lo envías):</div>
+        <div>Acceso listo. Mándale este mensaje (se abre tu WhatsApp; tú lo envías):</div>
         <a href={`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer" style={{ ...boton(GREEN), display: "inline-block", marginTop: 8, textDecoration: "none" }}>Mandar por WhatsApp</a>
         <div style={{ color: MUTED, fontSize: 12, marginTop: 6 }}>El enlace sirve una sola vez. Trátalo como una llave.</div>
       </>}
     </div>);
 }
 
-export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
+/** `inicio` = { choferId, repetir }: abre con ese chofer (y su última ruta copiada si `repetir`).
+ *  `onEnviado(listo)`: al mandar la ruta (el plan del día regresa solo). `choferesListos`: lista ya cargada (no se vuelve a pedir). */
+export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inicio = null, onEnviado = null, choferesListos = null }){
   const [choferes, setChoferes] = useState([]), [unidades, setUnidades] = useState([]), [cuentas, setCuentas] = useState([]), [lugares, setLugares] = useState([]);
   const [fecha, setFecha] = useState(hoyCDMX()), [hora, setHora] = useState(""), [choferId, setChoferId] = useState(""), [placa, setPlaca] = useState("");
   const [segundoId, setSegundoId] = useState("");   // segundo chofer (opcional): hasta 2 por ruta
@@ -98,16 +102,23 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
   const [ocupado, setOcupado] = useState(""), [error, setError] = useState(""), [listo, setListo] = useState(null), [delDia, setDelDia] = useState([]);
   const [diaLista, setDiaLista] = useState(hoyCDMX()), [lista, setLista] = useState([]), [editando, setEditando] = useState(""), [copiada, setCopiada] = useState("");
   const [enlaces, setEnlaces] = useState({});           // enlace de acceso recién creado, por chofer (sobrevive a que llegue su authUid)
-  const [pendiente, setPendiente] = useState(null);     // servicio ya creado al que le faltó armar la ruta o asignarse (para reintentar sin duplicar)
+  const uid = usuario?.uid || "";
+  /* Servicio ya creado al que le faltó armar la ruta o asignarse (para reintentar sin duplicar). Sobrevive a recargar la página. */
+  const [pendiente, setPendienteEstado] = useState(() => leerPendiente(almacen(), uid));
+  const setPendiente = p => { setPendienteEstado(p); guardarPendiente(almacen(), uid, p); };
+  const [cargado, setCargado] = useState({}), [recuperado, setRecuperado] = useState(false), [nota, setNota] = useState("");
+  const [otroDia, setOtroDia] = useState(false);
   const fns = useMemo(() => getFunctions(app, "us-central1"), [app]);
   const llamar = (n, d) => httpsCallable(fns, n)(d).then(r => r.data);
   const esAdmin = usuario?.rol === "admin";
 
   useEffect(() => {
-    const l = (c, set) => onSnapshot(query(collection(db, c), limit(1000)), s => set(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => set([]));
-    const us = [l("choferes", setChoferes), l("unidades", setUnidades), l("cuentas", setCuentas), l("puntos_entrega", setLugares)];
+    const listo = c => setCargado(x => x[c] ? x : { ...x, [c]: true });
+    const l = (c, set) => onSnapshot(query(collection(db, c), limit(1000)), s => { set(s.docs.map(d => ({ id: d.id, ...d.data() }))); listo(c); }, () => { set([]); listo(c); });
+    const us = [...(choferesListos ? [] : [l("choferes", setChoferes)]), l("unidades", setUnidades), l("cuentas", setCuentas), l("puntos_entrega", setLugares)];
     return () => us.forEach(u => u());
-  }, [db]);
+  }, [db, !!choferesListos]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if(choferesListos){ setChoferes(choferesListos); setCargado(x => x.choferes ? x : { ...x, choferes: true }); } }, [choferesListos]);
   useEffect(() => onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", fecha), limit(200)),
     s => setDelDia(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.choferId)), () => setDelDia([])), [db, fecha]);
 
@@ -133,7 +144,20 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
     window.scrollTo?.({ top: 0, behavior: "smooth" }); document.querySelector("[data-asignar-ruta]")?.scrollTo?.({ top: 0, behavior: "smooth" });
   };
 
-  const activos = choferes.filter(c => c.status !== "Inactivo" && c.activo !== false).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+  /* Última ruta de ese chofer (la que no se canceló), para repetirla de un toque desde el plan del día. */
+  const repetirUltima = async id => {
+    try {
+      const s = await getDocs(query(collection(db, "servicios"), where("choferId", "==", id), limit(40)));
+      const ult = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.estado !== "Cancelada" && !x.eliminado && !x.historico && ((x.destinos || []).length || x.rutaArmadaEn))
+        .sort((a, b) => String(b.fechaServicio || "").localeCompare(String(a.fechaServicio || "")) || String(b.folio || "").localeCompare(String(a.folio || "")))[0];
+      if(ult){ await repetir(ult); setChoferId(id); return; }
+    } catch {}
+    await elegirChofer(id);
+    setNota(`${nombreCorto(choferes.find(c => c.id === id)?.nombre)} no tiene rutas anteriores para copiar. Llénala nueva.`);
+  };
+
+  /* Choferes de prueba: solo los ve el director (Ilse no les asigna rutas reales por error). */
+  const activos = choferes.filter(c => c.status !== "Inactivo" && c.activo !== false && !c.baja && (!c.prueba || esAdmin)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   const camionetas = unidades.filter(u => u.status !== "Baja").map(u => String(u.placa || u.placas || u.id).toUpperCase()).sort();
   const nombresClientes = [...new Set(cuentas.map(c => String(c.nombre || "").trim()).filter(Boolean))].sort();
   const chofer = activos.find(c => c.id === choferId);
@@ -150,6 +174,34 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
       if(pl && camionetas.includes(pl)) setPlaca(pl);
     } catch {}
   };
+  /* Borrador: al abrir se recupera lo que se estaba llenando (de ese chofer, o el más reciente). */
+  const aplicar = b => {
+    setFecha(b.fecha && b.fecha >= hoyCDMX() ? b.fecha : hoyCDMX()); setHora(b.hora || ""); setChoferId(b.choferId || ""); setSegundoId(b.segundoId || "");
+    setPlaca(b.placa || ""); setCliente(b.cliente || ""); setTelCliente(b.telCliente || ""); setIndicaciones(b.indicaciones || "");
+    setParadas(Array.isArray(b.paradas) ? b.paradas : []); setOrdenar(b.ordenar !== false); setRecuperado(true);
+  };
+  const borradorListo = useRef(false), saltarGuardado = useRef(false), arrancado = useRef(false), conBorrador = useRef(false);
+  useEffect(() => {
+    if(!(inicio?.repetir)){ const b = leerBorrador(almacen(), uid, inicio?.choferId || ""); if(b){ aplicar(b); conBorrador.current = true; } }
+    borradorListo.current = true;
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if(!borradorListo.current) return;
+    if(saltarGuardado.current){ saltarGuardado.current = false; return; }
+    guardarBorrador(almacen(), uid, { fecha, hora, choferId, segundoId, placa, cliente, telCliente, indicaciones, paradas, ordenar });
+  }, [fecha, hora, choferId, segundoId, placa, cliente, telCliente, indicaciones, paradas, ordenar]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const empezarDeCero = () => {
+    quitarBorrador(almacen(), uid, choferId); setRecuperado(false); setCopiada(""); setNota("");
+    setParadas([]); setCliente(""); setTelCliente(""); setIndicaciones(""); setHora(""); setSegundoId(""); setFecha(hoyCDMX()); setOtroDia(false);
+  };
+  /* Desde el plan del día: el chofer ya viene elegido (con su camioneta de siempre) o con su última ruta copiada. */
+  useEffect(() => {
+    if(arrancado.current || !inicio?.choferId || !cargado.choferes || !cargado.unidades || !cargado.puntos_entrega) return;
+    arrancado.current = true;
+    if(inicio.repetir) repetirUltima(inicio.choferId);
+    else if(!conBorrador.current) elegirChofer(inicio.choferId);
+  }, [cargado]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const agregar = p => setParadas(ps => [...ps, { tipo: "entrega", contacto: "", telefono: "", ...p, clave: Date.now() + Math.random() }]);
   const cambiar = (clave, cambio) => setParadas(ps => ps.map(p => p.clave === clave ? { ...p, ...cambio } : p));
   const quitar = clave => setParadas(ps => ps.filter(p => p.clave !== clave));
@@ -164,6 +216,7 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
     const malos = sinUbicacion(paradas);
     if(malos.length){ setError("Estos lugares no tienen ubicación en el mapa: " + malos.map(p => p.nombre || p.direccion).join(", ") + ". Quítalos y búscalos otra vez."); return; }
     setError(""); setListo(null);
+    if(!navigator.onLine){ setError("No hay internet. Lo que llenaste está guardado: cuando vuelva la señal toca Mandar otra vez."); return; }
     try {
       setOcupado("Guardando lugares…");
       const conId = await guardarLugares(db, usuario, paradas, lugares);
@@ -180,9 +233,11 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
   const terminar = async p => {
     setOcupado("Mandando la ruta al chofer…");
     const fin = await terminarAsignacion(db, usuario, llamar, p);
-    setPendiente(null);
-    setListo({ folio: p.folio, chofer: p.choferNombre, id: p.id, tel: p.datos?.solicitanteContacto || "", cotizacion: fin?.cotizacionFolio || "" });
+    setPendiente(null); quitarBorrador(almacen(), uid, p.choferId); saltarGuardado.current = true; setRecuperado(false); setNota("");
+    const hecho = { folio: p.folio, chofer: p.choferNombre, id: p.id, tel: p.datos?.solicitanteContacto || "", cotizacion: fin?.cotizacionFolio || "" };
+    setListo(hecho);
     setParadas([]); setIndicaciones(""); setHora("");
+    onEnviado?.(hecho);
   };
   const reintentar = async () => {
     setError("");
@@ -196,11 +251,15 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
         <h1 style={{ fontFamily: DISP, fontWeight: 800, fontSize: 28, color: TEXT, margin: 0 }}>Asignar ruta</h1>
         <p style={{ color: MUTED, fontSize: 14, margin: "4px 0 16px" }}>Llena los 4 pasos y toca <b>Mandar al chofer</b>. Le aparece solo en su celular.</p>
         {copiada && !listo && <div style={{ background: BLUE + "10", border: "1.5px solid " + BLUE, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>
-          ↺ Copié <b style={{ fontFamily: MONO }}>{copiada}</b> para hoy, en el mismo orden. Revisa chofer, camioneta y lugares, y toca <b>Mandar al chofer</b>.
-          <button onClick={() => setCopiada("")} style={{ marginLeft: 8, background: "none", border: "none", color: MUTED, cursor: "pointer" }}>✕</button></div>}
+          Copié <b style={{ fontFamily: MONO }}>{copiada}</b> para hoy, en el mismo orden. Revisa chofer, camioneta y lugares, y toca <b>Mandar al chofer</b>.
+          <button onClick={() => setCopiada("")} aria-label="Cerrar" style={{ marginLeft: 8, background: "none", border: "none", color: MUTED, cursor: "pointer" }}>Cerrar</button></div>}
+        {recuperado && !copiada && !listo && <div style={{ background: "#fff", border: "1.5px solid " + BORDER, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ flex: 1, minWidth: 200 }}>Recuperé lo que estabas llenando. Revisa y toca <b>Mandar al chofer</b>.</span>
+          <button onClick={empezarDeCero} style={{ ...boton(MUTED, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Empezar de cero</button></div>}
+        {nota && !listo && <div style={{ background: AMBER + "12", border: "1.5px solid " + AMBER, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>{nota}</div>}
         {listo && <div style={{ background: GREEN + "12", border: "1.5px solid " + GREEN, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>
-          ✓ Ruta <b style={{ fontFamily: MONO }}>{listo.folio}</b> mandada a <b>{listo.chofer}</b>. Ya la ve en su celular. Síguelo en <button onClick={() => onVer?.("despacho")} style={{ background: "none", border: "none", color: BLUE, fontWeight: 800, cursor: "pointer", fontSize: 15, padding: 0 }}>En vivo</button>.
-          {listo.cotizacion && <div style={{ marginTop: 8, fontSize: 14 }}>📄 Cotización <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> creada y ligada al servicio. El director aprueba el precio.</div>}
+          Ruta <b style={{ fontFamily: MONO }}>{listo.folio}</b> mandada a <b>{listo.chofer}</b>. Ya la ve en su celular. Síguelo en <button onClick={() => onVer?.("despacho")} style={{ background: "none", border: "none", color: BLUE, fontWeight: 800, cursor: "pointer", fontSize: 15, padding: 0 }}>En vivo</button>.
+          {listo.cotizacion && <div style={{ marginTop: 8, fontSize: 14 }}>Cotización <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> creada y ligada al servicio. El director aprueba el precio.</div>}
           <div style={{ marginTop: 10 }}><BotonSeguimiento servicio={{ id: listo.id, folio: listo.folio }} telefono={listo.tel} llamar={llamar}/></div></div>}
 
         <Paso n={1} titulo="¿Quién maneja y en qué camioneta?">
@@ -225,18 +284,22 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
                 <option value="">— Elige la camioneta —</option>
                 {camionetas.map(p => <option key={p} value={p}>{p}</option>)}
               </select></label>
-            <label><span style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>Día</span>
-              <span style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                {[["Hoy", hoyCDMX()], ["Mañana", fechaMas(hoyCDMX(), 1)]].map(([t, f]) => <button key={t} type="button" onClick={() => setFecha(f)}
-                  style={{ ...boton(BLUE, fecha === f), padding: "6px 14px", minHeight: 36, fontSize: 14 }}>{t}</button>)}</span>
-              <input type="date" style={caja} value={fecha} onChange={e => setFecha(e.target.value)}/></label>
+            <div><span style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>Día</span>
+              {/* Un solo control: Hoy, Mañana u Otro día (solo entonces aparece el calendario). */}
+              <span role="radiogroup" aria-label="Día" style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                {[["Hoy", hoyCDMX()], ["Mañana", fechaMas(hoyCDMX(), 1)]].map(([t, f]) => { const sel = !otroDia && fecha === f;
+                  return <button key={t} type="button" role="radio" aria-checked={sel} onClick={() => { setOtroDia(false); setFecha(f); }}
+                    style={{ ...boton(BLUE, sel), padding: "8px 14px", minHeight: 40, fontSize: 14 }}>{t}</button>; })}
+                <button type="button" role="radio" aria-checked={otroDia || ![hoyCDMX(), fechaMas(hoyCDMX(), 1)].includes(fecha)} onClick={() => setOtroDia(true)}
+                  style={{ ...boton(BLUE, otroDia || ![hoyCDMX(), fechaMas(hoyCDMX(), 1)].includes(fecha)), padding: "8px 14px", minHeight: 40, fontSize: 14 }}>Otro día</button></span>
+              {(otroDia || ![hoyCDMX(), fechaMas(hoyCDMX(), 1)].includes(fecha)) && <input type="date" style={{ ...caja, marginTop: 6 }} value={fecha} min={hoyCDMX()} onChange={e => setFecha(e.target.value)}/>}</div>
             <label><span style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>Hora de salida (opcional)</span><input type="time" style={caja} value={hora} onChange={e => setHora(e.target.value)}/></label>
           </div>
           {chofer && (!chofer.authUid || enlaces[chofer.id]) && <AccesoChofer chofer={chofer} llamar={llamar} esAdmin={esAdmin}
             enlace={enlaces[chofer.id] || ""} setEnlace={e => setEnlaces(x => ({ ...x, [chofer.id]: e }))}/>}
           <div style={{ fontSize: 12, color: MUTED, marginTop: 8 }}>{esAdmin
             ? <>¿No está el chofer o la camioneta? Agrégalos en <button onClick={() => onVer?.("choferes")} style={{ background: "none", border: "none", color: BLUE, cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 700 }}>Choferes y unidades</button>.</>
-            : "¿No está el chofer o la camioneta? Pídele a Iván que lo dé de alta."}</div>
+            : "¿No está el chofer o la camioneta? Pídele al director que lo dé de alta."}</div>
         </Paso>
 
         <Paso n={2} titulo="¿Para qué cliente?">
@@ -261,12 +324,14 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
 
         {error && <div style={{ color: ROSE, fontWeight: 700, margin: "0 0 10px" }}>{error}</div>}
         {pendiente && !ocupado && <div style={{ background: AMBER + "12", border: "1.5px solid " + AMBER, borderRadius: 12, padding: 12, marginBottom: 10, fontSize: 14 }}>
-          El servicio <b style={{ fontFamily: MONO }}>{pendiente.folio}</b> ya se creó, pero no se pudo mandar al chofer.
-          <button onClick={reintentar} style={{ ...boton(A), marginLeft: 10 }}>Reintentar (sin crear otro)</button></div>}
+          La ruta <b style={{ fontFamily: MONO }}>{pendiente.folio}</b>{pendiente.choferNombre ? " de " + pendiente.choferNombre : ""} ya se guardó, pero no se pudo mandar al chofer.
+          <span style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <button onClick={reintentar} style={boton(A)}>Terminar de mandarla</button>
+            <button onClick={() => setPendiente(null)} style={{ ...boton(MUTED, false), fontSize: 13 }}>Ya no la necesito</button></span></div>}
         {/* Siempre a la vista (también en el celular): dice qué falta o manda la ruta. */}
         <div style={{ position: "sticky", bottom: 0, zIndex: 5, background: "#f1f4fb", padding: "8px 0 calc(8px + env(safe-area-inset-bottom))" }}>
           <button onClick={mandar} disabled={!!ocupado} style={{ ...boton(faltan.length ? MUTED : A), width: "100%", padding: "16px 0", fontSize: 18, opacity: ocupado ? .6 : 1 }}>
-            {ocupado || (faltan.length ? "Falta: " + faltan.join(", ") : "Mandar al chofer")}</button></div>
+            {ocupado || (pendiente ? "Terminar de mandar " + pendiente.folio : faltan.length ? "Completa: " + faltan.join(", ") : "Mandar al chofer")}</button></div>
 
         <div style={{ marginTop: 24 }}>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
@@ -281,10 +346,10 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer }){
                   <b style={{ fontFamily: MONO }}>{s.folio}</b><span>{s.choferNombre}{s.segundoChoferNombre ? " + " + s.segundoChoferNombre : ""}</span><span style={{ color: MUTED }}>· {s.unidadPlaca} · {s.empresa}</span>
                   {s.foraneo != null && <DiasFuera s={s} llamar={llamar} editable={editable}/>}
                   <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    {editable && <button onClick={() => setEditando(editando === s.id ? "" : s.id)} style={{ ...boton(A, false), padding: "5px 10px", minHeight: 30, fontSize: 12 }}>✏️ {editando === s.id ? "Cerrar" : "Editar paradas"}</button>}
-                    <button onClick={() => repetir(s)} style={{ ...boton(BLUE, false), padding: "5px 10px", minHeight: 30, fontSize: 12 }}>↺ Repetir</button>
+                    {editable && <button onClick={() => setEditando(editando === s.id ? "" : s.id)} style={{ ...boton(A, false), padding: "5px 10px", minHeight: 30, fontSize: 12 }}>{editando === s.id ? "Cerrar" : "Editar paradas"}</button>}
+                    <button onClick={() => repetir(s)} style={{ ...boton(BLUE, false), padding: "5px 10px", minHeight: 30, fontSize: 12 }}>Repetir</button>
                     {editable && <BotonSeguimiento servicio={s} telefono={s.solicitanteContacto} llamar={llamar} compacto/>}
-                    <Chip color={s.estado === "En ruta" ? BLUE : ["Entregada", "Completada", "Cerrada"].includes(s.estado) ? GREEN : s.estado === "Cancelada" ? MUTED : A}>{s.estado === "Asignada" ? "Por salir" : s.estado}</Chip></span>
+                    <Chip color={s.estado === "En ruta" ? BLUE : ["Entregada", "Completada", "Cerrada"].includes(s.estado) ? GREEN : s.estado === "Cancelada" ? MUTED : A}>{s.estado === "Asignada" ? "Asignada · aún no sale" : s.estado}</Chip></span>
                 </div>
                 {editando === s.id && editable && <EditarRuta db={db} usuario={usuario} servicio={s} lugares={lugares} token={mapboxToken} llamar={llamar} onListo={() => setEditando("")}/>}
               </div>; })}
