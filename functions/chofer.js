@@ -145,6 +145,7 @@ async function sellarFotos(rutas, prefijo){
   const out = {}, problemas = [];
   const lista = Object.entries(rutas).map(([k, ruta]) => [k, txt(ruta, 400)]);
   for(const [, r] of lista) if(!r.startsWith(prefijo)) throw falla("invalid-argument", "Las fotos deben tomarse desde la app");
+  if(new Set(lista.map(([, r]) => r)).size !== lista.length) throw falla("invalid-argument", "Cada foto debe ser distinta");
   /* Las fotos se revisan al mismo tiempo (antes una por una). */
   const metas = await Promise.all(lista.map(([, r]) => getStorage().bucket().file(r).getMetadata().then(x => x[0]).catch(() => null)));
   lista.forEach(([k, r], i) => {
@@ -206,8 +207,13 @@ async function cerrarSinSalida(consulta, fechaHoy){
 
 async function jornadaDeHoy(chofer, ms = Date.now()){
   const snap = await db().doc(`jornadas/${chofer.id}_${fechaCDMX(ms)}`).get();
-  if(!snap.exists) throw falla("failed-precondition", "Primero haz tu check-in de hoy");
-  return snap.data();
+  if(snap.exists) return snap.data();
+  /* Su jornada empezó ayer y sigue después de la medianoche: vale la abierta más reciente (menos de 16 h). */
+  const ab = await db().collection("jornadas").where("choferId", "==", chofer.id).where("estado", "==", "Abierta").limit(5).get();
+  const reciente = ab.docs.map(d => d.data()).filter(j => ms - (j.checkInEn?.toMillis?.() || 0) < UMBRALES_CHOFER.jornadaMaxHoras * 3600000)
+    .sort((a, b) => (b.checkInEn?.toMillis?.() || 0) - (a.checkInEn?.toMillis?.() || 0))[0];
+  if(reciente) return reciente;
+  throw falla("failed-precondition", "Primero haz tu check-in de hoy");
 }
 
 /* ── Chofer ──────────────────────────────────────────────────────────────── */
@@ -329,11 +335,13 @@ export const choferSubirPosiciones = onCall(OPC, async req => {
   const sid = txt(req.data?.servicioId, 80);
   const servicio = sid ? (await servicioDelChofer(sid, chofer)).servicio : null;
   let jornadaRef = null;
-  if(!servicio){
-    const ab = await db().collection("jornadas").where("choferId", "==", chofer.id).where("estado", "==", "Abierta").limit(5).get();
-    if(ab.empty) throw falla("failed-precondition", "No tienes una jornada abierta");
-    jornadaRef = ab.docs.map(d => d.ref).sort((a, b) => b.id.localeCompare(a.id))[0];
+  /* La ubicación solo se guarda con la jornada abierta (del check-in al check-out), aunque tenga una ruta en curso. */
+  const ab = await db().collection("jornadas").where("choferId", "==", chofer.id).where("estado", "==", "Abierta").limit(5).get();
+  if(ab.empty){
+    if(servicio) return { ok: true, aceptadas: 0, ignoradas: Array.isArray(req.data?.posiciones) ? req.data.posiciones.length : 0, motivo: "fuera de jornada" };
+    throw falla("failed-precondition", "No tienes una jornada abierta");
   }
+  if(!servicio) jornadaRef = ab.docs.map(d => d.ref).sort((a, b) => b.id.localeCompare(a.id))[0];
   const refUlt = db().doc("ubicaciones/" + chofer.id), ult = await refUlt.get();
   const U = ult.exists ? ult.data() : {};
   const previa = ult.exists && U.confiable !== false ? { lat: U.lat, lng: U.lng, tMs: U.tMs } : null;
@@ -412,6 +420,9 @@ export const choferCerrarParada = onCall(OPC, async req => {
   const e = req.data?.evidencia || {}, prefijo = `evidencias/${chofer.id}/${servicio.id}/`;
   const fotos = (Array.isArray(e.fotos) ? e.fotos : []).map(f => txt(f, 400)).filter(f => f.startsWith(prefijo)).slice(0, 10);
   const evidencia = { fotos, receptor: txt(e.receptor, 120), cantidadEntregada: e.cantidadEntregada ?? "", firmaRuta: txt(e.firmaRuta, 400).startsWith(prefijo) ? txt(e.firmaRuta, 400) : "", notas: txt(e.notas, 500) };
+  /* Las fotos y la firma deben existir de verdad en el almacenamiento (no basta con mandar el nombre). */
+  const existen = await Promise.all([...fotos, ...(evidencia.firmaRuta ? [evidencia.firmaRuta] : [])].map(r => getStorage().bucket().file(r).exists().then(x => x[0]).catch(() => false)));
+  if(existen.some(x => !x)) throw falla("failed-precondition", "Una foto de la entrega no se guardó. Tómala otra vez.");
   const incidencia = TIPOS_INCIDENCIA.includes(e.incidencia) ? e.incidencia : "";
   let posicion = null;
   if(diferida){
@@ -573,9 +584,14 @@ export const choferRegistrarGasto = onCall(OPC_LUGAR, async req => {
     calc = { litros, odometroKm: km, tanqueLleno: d.tanqueLleno !== false, precioLitro: r.precioLitro, kmDesdeCargaAnterior: r.kmDesdeAnterior, rendimientoKmL: r.rendimiento };
   }
   const lugar = await dondeEsta(pos);
-  const ref = await db().collection("gastosChofer").add({ choferId: chofer.id, choferNombre: chofer.nombre || "", choferTel: chofer.tel || "", tipo, monto,
+  /* Mismo ticket = mismo gasto: si la respuesta no llegó y el chofer reintenta, no se duplica. */
+  const ticketRuta = fotos.ticket?.ruta || txt(d.fotoTicketRuta, 400);
+  const ref = db().collection("gastosChofer").doc(("t_" + ticketRuta.replace(/[^A-Za-z0-9_-]/g, "_")).slice(-300));
+  const previo = await ref.get();
+  if(previo.exists){ const p = previo.data(); return { ok: true, id: ref.id, precioLitro: p.precioLitro ?? null, rendimientoKmL: p.rendimientoKmL ?? null, dudas: (p.dudas || []).length, repetido: true }; }
+  await ref.create({ choferId: chofer.id, choferNombre: chofer.nombre || "", choferTel: chofer.tel || "", tipo, monto,
     nota: txt(d.nota, 300), estado: "pendiente", fechaTs: ahora(), createdAt: ahora(), origen: "app chofer", jornadaId: jornada.id, unidadPlaca: placa,
-    ticketRuta: fotos.ticket?.ruta || txt(d.fotoTicketRuta, 400), fotoTicket: fotos.ticket || null, lat: pos.lat, lng: pos.lng, lugar, dudas, ...calc });
+    ticketRuta, fotoTicket: fotos.ticket || null, lat: pos.lat, lng: pos.lng, lugar, dudas, ...calc });
   if(dudas.length) await alerta({ type: "gasto_dudoso", choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng, gastoId: ref.id,
     msg: `${chofer.nombre || "Chofer"} · ${tipo} $${monto}${placa ? " · " + placa : ""}: ${dudas.join("; ")}` });
   return { ok: true, id: ref.id, precioLitro: calc.precioLitro ?? null, rendimientoKmL: calc.rendimientoKmL ?? null, dudas: dudas.length };
@@ -799,7 +815,7 @@ export const choferActivar = onCall(OPC, async req => {
 
 /** Libera el equipo de un chofer (cambio o reposición de celular). Queda en la bitácora de alertas. */
 export const oficinaLiberarDispositivo = onCall(OPC, async req => {
-  const of = await oficinaDe(req);
+  const of = await oficinaDe(req, { admin: true });   // solo el director libera un celular
   const choferId = txt(req.data?.choferId, 80), motivo = txt(req.data?.motivo, 300);
   if(!choferId || !motivo) throw falla("invalid-argument", "Chofer y motivo son obligatorios");
   await db().doc("choferes/" + choferId).update({ dispositivoId: FieldValue.delete(), dispositivoLiberadoPor: of.nombre, dispositivoLiberadoEn: ahora(), dispositivoLiberadoMotivo: motivo });
@@ -967,7 +983,7 @@ export const choferEnterado = onCall(OPC, async req => {
 
 /** Autoriza cerrar una parada fuera de geocerca. Solo oficina, siempre con motivo, siempre auditado. */
 export const oficinaAutorizarExcepcion = onCall(OPC, async req => {
-  const of = await oficinaDe(req);
+  const of = await oficinaDe(req, { admin: true });   // solo el director autoriza cerrar fuera del punto
   const servicioId = txt(req.data?.servicioId, 80), paradaId = txt(req.data?.paradaId, 80), motivo = txt(req.data?.motivo, 500);
   if(!servicioId || !paradaId || motivo.length < 10) throw falla("invalid-argument", "Escribe el motivo de la excepción (mínimo 10 caracteres)");
   const ref = db().doc(`servicios/${servicioId}/paradas/${paradaId}`);

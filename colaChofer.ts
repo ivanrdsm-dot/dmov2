@@ -36,6 +36,8 @@ export function esErrorDeRed(e: unknown, enLinea = true): boolean {
   const x = e as { code?: string; message?: string };
   const code = String(x?.code || ""), msg = String(x?.message || "");
   if(["functions/unavailable", "functions/deadline-exceeded", "storage/retry-limit-exceeded", "auth/network-request-failed"].includes(code)) return true;
+  /* Con señal mala Firebase reporta "internal" sin más detalle (no es un error del servidor con mensaje). */
+  if(code === "functions/internal" && /^internal$/i.test(msg.trim())) return true;
   return /network|failed to fetch|load failed|networkerror|offline|internet|timeout|ERR_/i.test(msg) && !/permission|permiso/i.test(msg);
 }
 

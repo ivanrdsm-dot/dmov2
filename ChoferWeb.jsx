@@ -16,6 +16,7 @@ import { getStorage, ref as refStorage, uploadBytes } from "firebase/storage";
 import { correoDeChofer, enlaceNavegar, enlaceRutaCompleta } from "./lugares.ts";
 import { leerCola, agregarACola, quitarDeCola, marcarError, esErrorDeRed, yaEstabaCerrada } from "./colaChofer.ts";
 import FirmaPad from "./FirmaPad.jsx";
+import { tokenNativo } from "./nativo.js";
 import AvisoPrivacidad, { useAvisoAutorizado } from "./AvisoPrivacidad.jsx";
 
 const LETRA = '-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,"Segoe UI",Roboto,sans-serif';
@@ -587,7 +588,7 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
       const base = `evidencias/${chofer.id}/${servicio.id}/${parada.id}_${Date.now()}_`;
       /* Ubicación, fotos y firma al mismo tiempo (las fotos normalmente ya se subieron al tomarlas). */
       const subida = (n, f) => subidas.current[n] ? subidas.current[n].catch(() => subir(base + n + ".jpg", f)) : subir(base + n + ".jpg", f);
-      const [, f1, f2, firmaRuta] = await Promise.all([mandarAhora(), subida("1", foto), foto2 ? subida("2", foto2) : "", firma ? subir(base + "firma.png", firma) : ""]);
+      const [, f1, f2, firmaRuta] = await Promise.all([mandarAhora().catch(() => {}), subida("1", foto), foto2 ? subida("2", foto2) : "", firma ? subir(base + "firma.png", firma) : ""]);
       const fotos = [f1, ...(f2 ? [f2] : [])];
       setPaso("Cerrando la parada…");
       await llamar("choferCerrarParada", { servicioId: servicio.id, paradaId: parada.id, evidencia: { fotos, firmaRuta, receptor: recibe.trim(), notas: notas.trim(), incidencia: problema } });
@@ -856,10 +857,10 @@ export default function ChoferWeb({ db, auth, app }){
   const [avisoOk, setAvisoOk] = useAvisoAutorizado(db, usuario?.uid);   // aviso de privacidad autorizado (versión vigente)
   const [servicios, setServicios] = useState(null), [jornada, setJornada] = useState(undefined);
   const [aviso, setAviso] = useState(null), [ultimoEnvio, setUltimoEnvio] = useState(0), [errorGps, setErrorGps] = useState("");
-  const [vuelta, setVuelta] = useState(0), [errorRutas, setErrorRutas] = useState(""), [avance, setAvance] = useState({});
+  const [intentoCuenta, setIntentoCuenta] = useState(0), [vuelta, setVuelta] = useState(0), [errorRutas, setErrorRutas] = useState(""), [avance, setAvance] = useState({});
   const [, setReloj] = useState(0);
   const disp = useRef(dispositivoId()), buffer = useRef([]), bateria = useRef(null), ultimoEnvioMs = useRef(0);
-  const fns = useRef(getFunctions(app, "us-central1")), almacen = useRef(getStorage(app));
+  const fns = useRef(getFunctions(app, "us-central1")), almacen = useRef((() => { const s = getStorage(app); s.maxUploadRetryTime = 60000; s.maxOperationRetryTime = 60000; return s; })());
 
   useEffect(() => {
     const l = document.querySelector('link[rel="manifest"]'); if(l) l.href = "/manifest-chofer.json";
@@ -885,7 +886,7 @@ export default function ChoferWeb({ db, auth, app }){
       /* Token nuevo: trae el permiso de subir sus fotos (choferId dentro de la cuenta). */
       .then(async r => { await usuario.getIdToken(true).catch(() => {}); setChofer({ id: r.choferId, nombre: r.nombre }); })
       .catch(e => setErrorCuenta(mensaje(e)));
-  }, [usuario, llamar]);
+  }, [usuario, llamar, intentoCuenta]);
 
   useEffect(() => {
     if(!chofer) return;
@@ -898,8 +899,14 @@ export default function ChoferWeb({ db, auth, app }){
       s => { partes.a = s.docs.map(d => ({ id: d.id, ...d.data() })); juntar(); }, fallo);
     const u3 = onSnapshot(query(collection(db, "servicios"), where("segundoChoferId", "==", chofer.id), where("estado", "in", ["Asignada", "En ruta"])),
       s => { partes.b = s.docs.map(d => ({ id: d.id, ...d.data() })); juntar(); }, fallo);
-    const u2 = onSnapshot(doc(db, "jornadas", `${chofer.id}_${fechaCDMX()}`), s => setJornada(s.exists() ? s.data() : null), () => setJornada(null));
-    return () => { u1(); u2(); u3(); };
+    /* Su jornada de hoy; si no hay y la de ayer sigue abierta (pasó la medianoche, menos de 16 h), vale la de ayer. */
+    const dias = { hoy: undefined, ayer: undefined };
+    const elegir = () => { if(dias.hoy === undefined) return;
+      const ayer = dias.ayer, abiertaAyer = ayer?.estado === "Abierta" && Date.now() - (ayer.checkInEn?.toMillis?.() || 0) < 16 * 3600000;
+      setJornada(dias.hoy || (abiertaAyer ? ayer : null)); };
+    const u2 = onSnapshot(doc(db, "jornadas", `${chofer.id}_${fechaCDMX()}`), s => { dias.hoy = s.exists() ? s.data() : null; elegir(); }, () => { dias.hoy = null; elegir(); });
+    const u4 = onSnapshot(doc(db, "jornadas", `${chofer.id}_${fechaCDMX(Date.now() - 86400000)}`), s => { dias.ayer = s.exists() ? s.data() : null; elegir(); }, () => { dias.ayer = null; elegir(); });
+    return () => { u1(); u2(); u3(); u4(); };
   }, [db, chofer, vuelta]);
 
   const enRuta = (servicios || []).find(s => s.estado === "En ruta");
@@ -909,29 +916,15 @@ export default function ChoferWeb({ db, auth, app }){
      En ruta cada 15 s (el cliente la ve); sin ruta, cada minuto (la oficina la ve). */
   /* Sesión para los envíos de la app nativa. Con la pantalla apagada más de 1 h, la página puede no renovarla a tiempo:
      entonces se renueva por la vía nativa con el mismo servicio de Google que usa Firebase. */
-  const tokenCache = useRef({ t: "", exp: 0 });
-  const tokenNativo = useCallback(async () => {
-    if(tokenCache.current.t && tokenCache.current.exp - Date.now() > 5 * 60000) return tokenCache.current.t;
-    try {
-      const r = await Promise.race([usuario.getIdTokenResult(), new Promise((_, no) => setTimeout(() => no(new Error("lento")), 8000))]);
-      tokenCache.current = { t: r.token, exp: Date.parse(r.expirationTime) || Date.now() + 50 * 60000 };
-    } catch {
-      const r = await HTTP_NATIVO.post({ url: `https://securetoken.googleapis.com/v1/token?key=${app.options.apiKey}`,
-        headers: { "Content-Type": "application/x-www-form-urlencoded", Referer: window.location.origin + "/" },
-        data: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(usuario.refreshToken) });
-      const d = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
-      if(!d?.id_token) throw new Error("No se pudo renovar la sesión");
-      tokenCache.current = { t: d.id_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000 };
-    }
-    return tokenCache.current.t;
-  }, [usuario, app]);
-  const enviar = useCallback(async (servicioId) => {
+  /* Un envío a la vez: si ya va uno, el siguiente espera su turno (no se duplican puntos ni se pisan). */
+  const cadena = useRef(Promise.resolve()), enviando = useRef(false);
+  const enviarUno = useCallback(async (servicioId) => {
     const lote = buffer.current.splice(0, 400);   // el servidor acepta hasta 500 por envío
     if(!lote.length) return;
     try {
       if(NATIVO && HTTP_NATIVO && usuario){
         /* Misma función del servidor (choferSubirPosiciones), llamada por la vía nativa del celular. */
-        const token = await tokenNativo();
+        const token = await tokenNativo(app);
         const r = await HTTP_NATIVO.post({ url: `https://us-central1-${app.options.projectId}.cloudfunctions.net/choferSubirPosiciones`,
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, data: { data: { dispositivoId: disp.current, servicioId, posiciones: lote } } });
         if(!(r.status >= 200 && r.status < 300)) throw new Error("envío " + r.status);
@@ -939,13 +932,17 @@ export default function ChoferWeb({ db, auth, app }){
       setUltimoEnvio(Date.now()); ultimoEnvioMs.current = Date.now();
     }
     catch(e){ buffer.current.unshift(...(NATIVO ? lote : lote.slice(-200))); throw e; }   // sin señal: en la app se guarda todo para mandarlo después
-  }, [llamar, usuario, app, tokenNativo]);
+  }, [llamar, usuario, app]);
+  const enviar = useCallback(servicioId => {
+    const p = cadena.current.catch(() => {}).then(() => { enviando.current = true; return enviarUno(servicioId); }).finally(() => { enviando.current = false; });
+    cadena.current = p; return p;
+  }, [enviarUno]);
   const mandarAhora = useCallback(async (servicioId) => {
     const p = await posicionAhora(15000, 20000);
     buffer.current.push(aPunto(p, bateria.current));
     await enviar(servicioId || enRuta?.id);
   }, [enviar, enRuta]);
-  const rastrear = !!enRuta || jornadaAbierta, idRastreo = enRuta?.id || "";
+  const rastrear = jornadaAbierta, idRastreo = enRuta?.id || "";
   /* App nativa: GPS en segundo plano (sigue con la pantalla apagada). Solo durante la jornada; se apaga al cerrar el día. */
   useEffect(() => {
     if(!rastrear || !GPS_FONDO) return;
@@ -962,7 +959,7 @@ export default function ChoferWeb({ db, auth, app }){
         ultima = p;
         setErrorGps(""); buffer.current.push(p); if(buffer.current.length > 3000) buffer.current.splice(0, 500);   // ~8 h sin señal
         /* El envío sale desde aquí: con la pantalla apagada los relojes de la página se detienen, pero el GPS sigue avisando. */
-        if(Date.now() - ultimoEnvioMs.current >= intervalo) enviar(idRastreo).catch(() => {});
+        if(!enviando.current && Date.now() - ultimoEnvioMs.current >= intervalo) enviar(idRastreo).catch(() => {});
       }).then(x => { if(vivo) id = x; else GPS_FONDO.removeWatcher({ id: x }).catch(() => {}); }).catch(() => setErrorGps("No se pudo encender el GPS de la app."));
     const t = setInterval(() => enviar(idRastreo).catch(() => {}), intervalo);
     return () => { vivo = false; clearInterval(t); if(id) GPS_FONDO.removeWatcher({ id }).catch(() => {}); };
@@ -1011,7 +1008,7 @@ export default function ChoferWeb({ db, auth, app }){
     for(const it of items){
       try {
         await enviar(it.servicioId).catch(() => {});   // primero las ubicaciones guardadas: con ellas se valida la entrega
-        const base = `evidencias/${chofer.id}/${it.servicioId}/${it.paradaId}_${it.cerradaMs}_`, meta = { sinSenal: "1", cerradaMs: String(it.cerradaMs) };
+        const base = `evidencias/${chofer.id}/${it.servicioId}/${it.paradaId}_${it.cerradaMs}_${Date.now()}_`, meta = { sinSenal: "1", cerradaMs: String(it.cerradaMs) };
         const fotos = [];
         for(const [i, d] of it.fotos.entries()) fotos.push(await subir(`${base}${i + 1}.jpg`, await deDataURL(d), meta));
         const firmaRuta = it.firma ? await subir(base + "firma.png", await deDataURL(it.firma), meta) : "";
@@ -1053,7 +1050,8 @@ export default function ChoferWeb({ db, auth, app }){
   if(errorCuenta) return (
     <div className="dm"><Estilos/><div className="dm-cuerpo" style={{ paddingTop: 60 }}>
       <div className="dm-card"><h2 className="dm-titulo" style={{ color: ROJO }}>No se pudo entrar</h2><p className="dm-sub" style={{ color: AZUL, fontSize: 17 }}>{errorCuenta}</p>
-        <button onClick={() => signOut(auth)} className="dm-btn dm-azul" style={{ marginTop: 14 }}>Salir</button></div></div></div>);
+        <button onClick={() => { setErrorCuenta(""); setIntentoCuenta(x => x + 1); }} className="dm-btn dm-naranja" style={{ marginTop: 14 }}>Reintentar</button>
+        <button onClick={() => signOut(auth)} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Salir</button></div></div></div>);
   if(!chofer) return <Cargando texto="Revisando tu cuenta…"/>;
   /* Sin autorizar el aviso de privacidad no se avanza (el servidor también lo exige). */
   if(avisoOk === undefined) return <Cargando texto="Revisando tu cuenta…"/>;

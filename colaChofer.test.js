@@ -29,6 +29,8 @@ describe("entregas sin señal", () => {
     expect(esErrorDeRed(new TypeError("Failed to fetch"))).toBe(true);
     expect(esErrorDeRed({ code: "functions/failed-precondition", message: "Estás a 900 m del punto" })).toBe(false);
     expect(esErrorDeRed({ code: "storage/unauthorized", message: "permission denied network" })).toBe(false);
+    expect(esErrorDeRed({ code: "functions/internal", message: "internal" })).toBe(true);
+    expect(esErrorDeRed({ code: "functions/internal", message: "Una foto de la entrega no se guardó" })).toBe(false);
     expect(yaEstabaCerrada({ message: "Esta parada ya está cerrada" })).toBe(true);
   });
 });
