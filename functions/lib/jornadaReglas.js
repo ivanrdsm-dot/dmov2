@@ -32,6 +32,19 @@ export function llegada(checkInMs, horaEntrada = "07:00", toleranciaMin = 10){
   return { minutosDespues: despues, tarde: despues > toleranciaMin, tardeMin: despues > toleranciaMin ? despues : 0 };
 }
 
+/** Kilómetros de un día: ninguna camioneta recorre más que esto en una jornada (CDMX–Monterrey son ~900 km). */
+export const KM_MAX_DIA = 1500;
+/** Revisa los km de salida contra los de la mañana. Regresa el texto del error para el chofer o "". */
+export function errorKmSalida(kmIni, kmFin){
+  const i = Number(kmIni), f = Number(kmFin);
+  if(!(f > 0 && f < 2000000)) return "Escribe los kilómetros que marca el tablero.";
+  if(!Number.isFinite(i) || i <= 0) return "";
+  const fmt = n => Math.round(n).toLocaleString("es-MX");
+  if(f < i) return `Los kilómetros (${fmt(f)}) son menos que los de la mañana (${fmt(i)}). Revisa el tablero.`;
+  if(f - i > KM_MAX_DIA) return `Serían ${fmt(f - i)} km en un día: no es posible. En la mañana marcaste ${fmt(i)}. Revisa el tablero.`;
+  return "";
+}
+
 /** Tiempo de una jornada contra su horario: retardo, llegada antes, salida antes y tiempo extra (todo en minutos).
  *  Siempre se puede registrar entrada y salida; esto solo MIDE. `extraMin` = llegó antes + se quedó después. */
 export function tiempoJornada({ checkInMs, checkOutMs, entrada = "07:00", salida = "17:00", toleranciaMin = 10 }){

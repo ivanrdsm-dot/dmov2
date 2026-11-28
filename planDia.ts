@@ -3,6 +3,7 @@
    Mientras falte alguno, no entra al sistema. Lógica pura; probada en planDia.test.ts. */
 
 export const MOTIVOS = [
+  { k: "sin_servicio", t: "Sin servicio hoy", sub: "no hay pedido para él" },
   { k: "espera_pedido", t: "Espera pedido", sub: "se asigna más tarde (te aviso en 2 h)" },
   { k: "taller", t: "Taller", sub: "mantenimiento de la camioneta" },
   { k: "descanso", t: "Descanso o permiso", sub: "" },

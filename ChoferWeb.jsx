@@ -5,6 +5,7 @@
    (equipo, check-in, geocerca, evidencia). Límite honesto: el navegador solo manda la
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { errorKmSalida } from "./functions/lib/jornadaReglas.js";
 import { createPortal } from "react-dom";
 import { Camera, MapPin, Check, Truck, Gauge, Fuel, Flag, TriangleAlert, WifiOff, User, Users, Phone, Navigation, Map as Mapa, Package, Moon, Sun, Receipt, Plus,
   FileText, Bell, RefreshCw, Eye, EyeOff, Building2, CircleCheck, ScanFace, Siren, ThumbsUp, Route, UtensilsCrossed, Hotel, Wrench, File as Archivo, Ban } from "lucide-react";
@@ -491,7 +492,7 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
   const resumen = JSON.stringify(Object.fromEntries(Object.entries(fotos).filter(([, f]) => f.estado === "lista").map(([k, f]) => [k, { ruta: f.ruta, t: f.t, mini: f.mini }])));
   useEffect(() => { if(listoBorr.current) guardarBorrador(BORR_DIA, { choferId: chofer.id, fotos: JSON.parse(resumen), placa, km, gas }); }, [resumen, placa, km, gas]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const faltan = [...FOTOS_DIA.filter(d => !fotos[d.clave]).map(d => "foto: " + d.corto.toLowerCase()), !placa.trim() && "placas", km === "" && "kilómetros", gas === "" && "gasolina"].filter(Boolean);
+  const faltan = [...FOTOS_DIA.filter(d => !fotos[d.clave]).map(d => "foto: " + d.corto.toLowerCase()), !placa.trim() && "placas", !(Number(km) > 0) && "kilómetros (los del tablero)", gas === "" && "gasolina"].filter(Boolean);
   const subiendo = FOTOS_DIA.filter(d => fotos[d.clave]?.estado === "subiendo").length;
   const listas = FOTOS_DIA.filter(d => fotos[d.clave]?.estado === "lista").length;
   const enviar = async () => {
@@ -805,7 +806,8 @@ function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
 }
 
 /* ── Terminar el día (check-out): foto del tablero en este momento, kilómetros y ubicación ── */
-function TerminarDia({ chofer, llamar, subir, onCerrar, onListo }){
+function TerminarDia({ chofer, jornada, llamar, subir, onCerrar, onListo }){
+  const kmIni = Number(jornada?.odometroKm) || 0;
   const [km, setKm] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState("");
   const gps = useGpsListo(llamar);
   const foto = useFotoSubida({ gps, subir, titulo: () => `D MOVIMIENTO · CHECK-OUT · ${chofer.nombre || ""}`, rutaDe: t => `jornadas/${chofer.id}/${fechaCDMX()}_${t}_odometro_salida.jpg` });
@@ -813,6 +815,8 @@ function TerminarDia({ chofer, llamar, subir, onCerrar, onListo }){
   const enviar = async () => {
     if(!tablero){ setError("Toma la foto del tablero."); return; }
     if(!km){ setError("Escribe los kilómetros que marca el tablero."); return; }
+    const errKm = errorKmSalida(kmIni, Number(km));
+    if(errKm){ setError(errKm); return; }
     if(Date.now() - (foto.f?.t || 0) > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto: debe ser de este momento."); return; }
     setError("");
     try {
@@ -835,7 +839,9 @@ function TerminarDia({ chofer, llamar, subir, onCerrar, onListo }){
         <Foto titulo="Tablero (kilómetros)" icono={<Gauge size={28} strokeWidth={1.7}/>} archivo={tablero} estado={foto.f?.estado} sello={foto.sello} clave="tablero" camara="environment" onError={setError} onCambio={f => { setError(""); foto.tomar(f); }}/>
       </div>
       <div className="dm-et">Kilómetros</div>
-      <input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85412"/>
+      <input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder={kmIni ? String(kmIni) : "85412"}/>
+      {kmIni > 0 && <div className="dm-sub" style={{ fontSize: 14, marginTop: 8 }}>En la mañana marcaste <b>{kmIni.toLocaleString("es-MX")} km</b>
+        {Number(km) > 0 && <> · hoy recorriste <b style={{ color: errorKmSalida(kmIni, Number(km)) ? ROJO : VERDE }}>{(Number(km) - kmIni).toLocaleString("es-MX")} km</b></>}</div>}
       <Falla>{error}</Falla>
       <button onClick={enviar} disabled={!!paso} className={"dm-btn " + (tablero && km ? "dm-verde" : "dm-gris")} style={{ marginTop: 16 }}>{paso || "Cerrar mi día"}</button>
       <button onClick={onCerrar} disabled={!!paso} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Todavía no</button>
@@ -1077,7 +1083,7 @@ export default function ChoferWeb({ db, auth, app }){
         </div>
       </div>
       <div className="dm-pasos">{pasos.map(([t, ok], i) => <div key={t} className={"dm-paso" + (ok ? " hecho" : i === actual ? " ahora" : "")}><b>{ok ? <Check size={13} strokeWidth={3}/> : i + 1}</b>{t}</div>)}</div>
-      {terminando && <TerminarDia chofer={chofer} llamar={llamar} subir={subir} onCerrar={() => setTerminando(false)}
+      {terminando && <TerminarDia chofer={chofer} jornada={jornada} llamar={llamar} subir={subir} onCerrar={() => setTerminando(false)}
         onListo={() => { setTerminando(false); setVuelta(v => v + 1); avisar("Gracias. Tu día quedó cerrado."); }}/>}
       {gastando && <RegistrarGasto chofer={chofer} llamar={llamar} subir={subir} onCerrar={() => setGastando(false)}
         onListo={r => { setGastando(false); avisar("Gasto registrado" + (r?.precioLitro ? ` · $${r.precioLitro} por litro` : "") + (r?.rendimientoKmL ? ` · ${r.rendimientoKmL} km/L` : "") + ". La oficina lo revisa."); }}/>}

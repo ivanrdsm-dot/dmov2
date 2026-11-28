@@ -54,7 +54,7 @@ export function validarCheckIn(d){
   if(!String(d?.fotoPlacasRuta ?? "").trim()) errores.push("Foto de las placas");
   if(!String(d?.fotoOdometroRuta ?? "").trim()) errores.push("Foto del odómetro");
   const km = Number(d?.odometroKm);
-  if(!(km >= 0 && km < 2000000)) errores.push("Kilometraje");
+  if(!(km > 0 && km < 2000000)) errores.push("Kilómetros que marca el tablero (no puede ser 0)");
   const comb = Number(d?.combustiblePct);
   if(!(comb >= 0 && comb <= 100)) errores.push("Nivel de combustible");
   return { ok: errores.length === 0, errores };
