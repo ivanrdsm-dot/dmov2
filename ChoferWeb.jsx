@@ -6,6 +6,8 @@
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Camera, MapPin, Check, Truck, Gauge, Fuel, Flag, TriangleAlert, WifiOff, User, Users, Phone, Navigation, Map as Mapa, Package, Moon, Sun, Receipt, Plus,
+  FileText, Bell, RefreshCw, Eye, EyeOff, Building2, CircleCheck, ScanFace, Siren, ThumbsUp, Route, UtensilsCrossed, Hotel, Wrench, File as Archivo, Ban } from "lucide-react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, onSnapshot, query, where, orderBy } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
@@ -15,7 +17,7 @@ import { leerCola, agregarACola, quitarDeCola, marcarError, esErrorDeRed, yaEsta
 import FirmaPad from "./FirmaPad.jsx";
 import AvisoPrivacidad, { useAvisoAutorizado } from "./AvisoPrivacidad.jsx";
 
-const LETRA = "system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+const LETRA = '-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,"Segoe UI",Roboto,sans-serif';
 const AZUL = "#042552", NARANJA = "#F27B13", VERDE = "#059669", ROJO = "#dc2626", GRIS = "#5b6b80", FONDO = "#f1f4fb";
 const INCIDENCIAS = ["Cliente ausente", "Entrega rechazada", "Entrega parcial", "Faltantes", "Daños", "Devolución al origen"];
 /* App nativa (Android / iPhone, carpeta app-nativa): abre esta misma página y agrega el GPS en segundo plano.
@@ -108,7 +110,7 @@ export async function lugarDe(llamar, p){
   try { const r = await Promise.race([llamar("choferLugar", { lat: p.coords.latitude, lng: p.coords.longitude }), new Promise(ok => setTimeout(() => ok(null), 4000))]);
     return String(r?.lugar || ""); } catch { return ""; }
 }
-export const lineasSello = (titulo, tomadaMs, lugar, p) => [titulo, horaLocal(tomadaMs), ...(lugar ? ["📍 " + lugar] : []),
+export const lineasSello = (titulo, tomadaMs, lugar, p) => [titulo, horaLocal(tomadaMs), ...(lugar ? [lugar] : []),
   `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} ±${Math.round(p.coords.accuracy || 0)} m`];
 export const metaSello = (lineas, tomadaMs, foto) => ({ sello: lineas.join(" | "), tomadaMs: String(tomadaMs), selloImpreso: foto?.selloImpreso ? "si" : "no", enVivo: foto?.enVivo ? "si" : "no" });
 
@@ -122,85 +124,88 @@ const almacenLocal = () => { try { return window.localStorage; } catch { return 
 const blobADataURL = b => b ? new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = mal; r.readAsDataURL(b); }) : Promise.resolve("");
 const deDataURL = async url => { if(!url) return null; try { return await (await fetch(url)).blob(); } catch { return null; } };
 
-/* ── Diseño (celular primero): una sola hoja de estilos, animaciones suaves, áreas seguras del notch ── */
+/* ── Diseño: limpio y profesional, al estilo iOS (letra del sistema, superficies planas, íconos de línea) ── */
 const CSS = `
-html,body{margin:0;padding:0;background:#eef2f9;overscroll-behavior-y:none}
+html,body{margin:0;padding:0;background:#f2f3f7;overscroll-behavior-y:none}
 .dm *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-.dm{font-family:${LETRA};color:${AZUL};min-height:100dvh;background:#eef2f9;-webkit-font-smoothing:antialiased;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
-.dm-hdr{background:linear-gradient(150deg,#042552 0%,#0b3b7d 70%,#13509f 100%);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 26px;border-radius:0 0 28px 28px;position:relative;overflow:hidden}
-.dm-hdr:after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(242,123,19,.35),transparent 70%)}
-.dm-top{display:flex;align-items:center;gap:10px;position:relative;z-index:1}
-.dm-marca{font-weight:900;color:${NARANJA};font-size:13px;letter-spacing:.06em;text-transform:uppercase}
-.dm-hola{font-size:26px;font-weight:900;margin:14px 0 2px;position:relative;z-index:1;letter-spacing:-.02em}
-.dm-fecha{opacity:.75;font-size:14px;position:relative;z-index:1;text-transform:capitalize}
-.dm-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:800}
-.dm-sos{margin-left:auto;background:${ROJO};color:#fff;border:0;border-radius:999px;padding:9px 16px;font-weight:900;font-size:15px;letter-spacing:.04em;box-shadow:0 4px 14px rgba(220,38,38,.45);cursor:pointer}
-.dm-salir{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer}
-.dm-pasos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:-16px 14px 0;position:relative;z-index:2}
-.dm-paso{background:#fff;border-radius:14px;padding:9px 4px 8px;text-align:center;font-size:11px;font-weight:800;color:${GRIS};box-shadow:0 4px 14px rgba(4,37,82,.08);transition:all .3s}
-.dm-paso b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;margin:0 auto 4px;background:#e8eef7;color:${GRIS};font-size:12px}
-.dm-paso.hecho b{background:${VERDE};color:#fff}.dm-paso.ahora{color:${AZUL};outline:2px solid ${NARANJA}}.dm-paso.ahora b{background:${NARANJA};color:#fff}
+.dm{font-family:${LETRA};color:#0b1f3a;min-height:100dvh;background:#f2f3f7;-webkit-font-smoothing:antialiased;padding-bottom:calc(104px + env(safe-area-inset-bottom));letter-spacing:-.01em}
+.dm svg{flex:none}
+.dm-hdr{background:${AZUL};color:#fff;padding:calc(12px + env(safe-area-inset-top)) 18px 30px;position:relative}
+.dm-top{display:flex;align-items:center;gap:10px}
+.dm-marca{font-weight:600;color:rgba(255,255,255,.7);font-size:13px;letter-spacing:.02em}
+.dm-hola{font-size:30px;font-weight:700;margin:14px 0 2px;letter-spacing:-.03em}
+.dm-fecha{color:rgba(255,255,255,.7);font-size:15px;text-transform:capitalize}
+.dm-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
+.dm-sos{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:#e11d48;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer}
+.dm-salir{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:999px;padding:8px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.dm-pasos{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:-18px 14px 0;position:relative;z-index:2;background:#fff;border-radius:14px;padding:10px 6px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 6px 16px rgba(16,24,40,.06)}
+.dm-paso{text-align:center;font-size:11px;font-weight:600;color:#8a94a6;position:relative}
+.dm-paso b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;margin:0 auto 4px;background:#eef1f6;color:#8a94a6;font-size:12px;font-weight:700}
+.dm-paso.hecho{color:#15803d}.dm-paso.hecho b{background:#16a34a;color:#fff}
+.dm-paso.ahora{color:${AZUL}}.dm-paso.ahora b{background:${NARANJA};color:#fff;box-shadow:0 0 0 4px rgba(242,123,19,.18)}
 .dm-cuerpo{max-width:560px;margin:0 auto;padding:16px 14px 0}
-.dm-card{background:#fff;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 6px 24px rgba(4,37,82,.07);animation:dmSube .35s ease both}
-.dm-titulo{font-size:21px;font-weight:900;letter-spacing:-.01em;margin:0}
-.dm-sub{color:${GRIS};font-size:15px;margin:4px 0 0;line-height:1.4}
-.dm-et{font-size:12px;font-weight:800;color:${GRIS};margin:16px 0 7px;text-transform:uppercase;letter-spacing:.06em}
-.dm-in{width:100%;border:2px solid #dbe3ef;border-radius:14px;padding:14px 15px;font-size:17px;font-family:inherit;background:#f8fafd;color:${AZUL};outline:none;transition:border-color .2s,background .2s}
-.dm-in:focus{border-color:${NARANJA};background:#fff}
-.dm-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:16px;border:0;font-family:inherit;font-size:17px;font-weight:900;cursor:pointer;text-decoration:none;transition:transform .12s,opacity .2s,box-shadow .2s}
-.dm-btn:active{transform:scale(.97)}.dm-btn:disabled{opacity:.55}
-.dm-naranja{background:linear-gradient(135deg,#F27B13,#ff9b3f);color:#fff;box-shadow:0 8px 20px rgba(242,123,19,.35)}
-.dm-verde{background:linear-gradient(135deg,#059669,#10b981);color:#fff;box-shadow:0 8px 20px rgba(5,150,105,.3)}
+.dm-card{background:#fff;border-radius:16px;padding:18px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.05);border:1px solid rgba(15,23,42,.05);animation:dmSube .25s ease both}
+.dm-titulo{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:8px}
+.dm-sub{color:#5f6b7d;font-size:15px;margin:4px 0 0;line-height:1.45}
+.dm-et{font-size:12px;font-weight:600;color:#7a8597;margin:18px 0 7px;text-transform:uppercase;letter-spacing:.05em}
+.dm-in{width:100%;border:1px solid #d7dde7;border-radius:12px;padding:14px 14px;font-size:17px;font-family:inherit;background:#fff;color:#0b1f3a;outline:none;transition:border-color .15s,box-shadow .15s}
+.dm-in:focus{border-color:${NARANJA};box-shadow:0 0 0 4px rgba(242,123,19,.14)}
+.dm-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;border:0;font-family:inherit;font-size:17px;font-weight:600;letter-spacing:-.01em;cursor:pointer;text-decoration:none;transition:transform .1s,opacity .15s,background .15s}
+.dm-btn:active{transform:scale(.98);opacity:.9}.dm-btn:disabled{opacity:.5}
+.dm-naranja{background:${NARANJA};color:#fff}
+.dm-verde{background:#16a34a;color:#fff}
 .dm-azul{background:${AZUL};color:#fff}
-.dm-linea{background:#fff;color:${AZUL};border:2px solid #dbe3ef}
-.dm-gris{background:#dfe5ee;color:${GRIS}}
+.dm-linea{background:rgba(4,37,82,.06);color:${AZUL}}
+.dm-gris{background:#e7eaf0;color:#8a94a6}
 .dm-fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.dm-foto{position:relative;aspect-ratio:1/1;border-radius:18px;border:2px dashed #c9d4e4;background:#f6f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;overflow:hidden;transition:transform .12s}
-.dm-foto:active{transform:scale(.96)}
-button.dm-foto{padding:0;font:inherit;color:inherit;width:100%;-webkit-appearance:none;appearance:none}
-.dm-foto span{font-size:30px}.dm-foto small{font-size:12px;font-weight:800;color:${GRIS};text-align:center;padding:0 4px;line-height:1.15}
+.dm-foto{position:relative;aspect-ratio:1/1;border-radius:14px;border:1.5px dashed #c5cede;background:#f7f9fc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;overflow:hidden;transition:transform .1s;color:${AZUL}}
+.dm-foto:active{transform:scale(.97)}
+button.dm-foto{padding:0;font:inherit;color:${AZUL};width:100%;-webkit-appearance:none;appearance:none}
+.dm-foto small{font-size:12px;font-weight:600;color:#5f6b7d;text-align:center;padding:0 4px;line-height:1.15}
 .dm-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.dm-foto.lista{border:3px solid ${VERDE}}
-.dm-subiendo{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;border:3px solid rgba(255,255,255,.6);border-top-color:${NARANJA};animation:dmGira .8s linear infinite;z-index:1;background:rgba(4,37,82,.35)}
-@keyframes dmGira{to{transform:rotate(360deg)}}
-.dm-pasos-envio{display:grid;gap:8px;margin-top:14px}
-.dm-pasos-envio div{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;color:${GRIS}}
-.dm-pasos-envio div.ok{color:${VERDE}}.dm-pasos-envio div.ya{color:${AZUL}}
-.dm-gps{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:800}
-.dm-foto .ok{position:absolute;right:6px;top:6px;background:${VERDE};color:#fff;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:900;z-index:1}
-.dm-seg{display:grid;grid-template-columns:repeat(5,1fr);background:#eef2f9;border-radius:14px;padding:4px;gap:4px}
-.dm-seg button{border:0;background:transparent;border-radius:11px;padding:12px 2px;font-weight:800;font-size:14px;color:${GRIS};font-family:inherit;cursor:pointer;transition:all .2s}
-.dm-seg button.si{background:#fff;color:${AZUL};box-shadow:0 2px 8px rgba(4,37,82,.12)}
-.dm-sig{background:linear-gradient(160deg,#fff 0%,#fff7ef 100%);border:2px solid ${NARANJA}}
-.dm-kicker{display:inline-block;background:${NARANJA};color:#fff;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:5px 10px}
+.dm-foto.lista{border:2px solid #16a34a}
+.dm-foto .ok{position:absolute;right:6px;top:6px;background:#16a34a;color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;z-index:1;font-style:normal}
+.dm-seg{display:grid;grid-template-columns:repeat(5,1fr);background:#eceff4;border-radius:12px;padding:3px;gap:3px}
+.dm-seg button{border:0;background:transparent;border-radius:10px;padding:11px 2px;font-weight:600;font-size:14px;color:#5f6b7d;font-family:inherit;cursor:pointer;transition:all .15s}
+.dm-seg button.si{background:#fff;color:${AZUL};box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.dm-sig{border:1.5px solid ${NARANJA}}
+.dm-kicker{display:inline-flex;align-items:center;gap:5px;background:${NARANJA};color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:4px 8px}
 .dm-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.dm-barra{height:10px;background:#e8eef7;border-radius:999px;overflow:hidden;margin:10px 0 4px}
-.dm-barra i{display:block;height:100%;background:linear-gradient(90deg,#059669,#34d399);border-radius:999px;transition:width .6s ease}
+.dm-barra{height:6px;background:#eceff4;border-radius:999px;overflow:hidden;margin:10px 0 4px}
+.dm-barra i{display:block;height:100%;background:#16a34a;border-radius:999px;transition:width .5s ease}
 .dm-tl{position:relative;margin-top:6px}
 .dm-tl-item{position:relative;padding:4px 0 16px 40px}
-.dm-tl-item:before{content:"";position:absolute;left:13px;top:30px;bottom:0;width:2px;background:#e2e8f2}
+.dm-tl-item:before{content:"";position:absolute;left:13px;top:30px;bottom:0;width:2px;background:#e6eaf1}
 .dm-tl-item:last-child:before{display:none}
-.dm-tl-dot{position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;background:#e8eef7;color:${GRIS}}
-.dm-tl-item.hecha .dm-tl-dot{background:${VERDE};color:#fff}.dm-tl-item.prob .dm-tl-dot{background:${NARANJA};color:#fff}.dm-tl-item.sig .dm-tl-dot{background:${AZUL};color:#fff;box-shadow:0 0 0 5px rgba(4,37,82,.12)}
-.dm-ind{background:#fff7ed;border-left:5px solid ${NARANJA};border-radius:12px;padding:12px 14px;font-size:16px;margin-top:12px;line-height:1.4}
-.dm-vivo{display:flex;align-items:center;gap:10px;border-radius:16px;padding:12px 14px;font-weight:800;font-size:14px;margin-bottom:14px;animation:dmSube .35s ease both}
-.dm-pulso{width:12px;height:12px;border-radius:50%;background:${VERDE};box-shadow:0 0 0 0 rgba(5,150,105,.6);animation:dmPulso 1.8s infinite;flex:none}
-.dm-pie{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(238,242,249,0),#eef2f9 35%);z-index:30}
+.dm-tl-dot{position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#eef1f6;color:#8a94a6}
+.dm-tl-item.hecha .dm-tl-dot{background:#16a34a;color:#fff}.dm-tl-item.prob .dm-tl-dot{background:${NARANJA};color:#fff}.dm-tl-item.sig .dm-tl-dot{background:${AZUL};color:#fff;box-shadow:0 0 0 4px rgba(4,37,82,.12)}
+.dm-ind{background:#f6f8fb;border-left:3px solid ${NARANJA};border-radius:10px;padding:12px 14px;font-size:15px;margin-top:12px;line-height:1.45}
+.dm-vivo{display:flex;align-items:center;gap:10px;border-radius:12px;padding:11px 14px;font-weight:600;font-size:14px;margin-bottom:12px}
+.dm-pulso{width:10px;height:10px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:dmPulso 2s infinite;flex:none}
+.dm-pie{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:rgba(242,243,247,.86);-webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);border-top:1px solid rgba(15,23,42,.06);z-index:30}
 .dm-pie>div{max-width:560px;margin:0 auto}
-.dm-toast{position:fixed;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top));z-index:80;border-radius:16px;padding:14px 16px;color:#fff;font-weight:800;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.2);animation:dmBaja .3s ease both;max-width:560px;margin:0 auto}
-.dm-velo{position:fixed;inset:0;background:rgba(4,37,82,.55);backdrop-filter:blur(3px);z-index:60;animation:dmAparece .2s ease both}
-.dm-hoja{position:fixed;left:0;right:0;bottom:0;max-height:92dvh;overflow-y:auto;background:#fff;border-radius:26px 26px 0 0;z-index:61;padding:10px 18px calc(20px + env(safe-area-inset-bottom));animation:dmHoja .32s cubic-bezier(.2,.8,.2,1) both;max-width:620px;margin:0 auto}
-.dm-asa{width:44px;height:5px;border-radius:999px;background:#d5dde8;margin:0 auto 12px}
-.dm-vacio{text-align:center;padding:30px 18px}.dm-vacio div{font-size:56px;margin-bottom:6px;animation:dmFlota 3s ease-in-out infinite}
-.dm-login{min-height:100dvh;background:linear-gradient(160deg,#042552 0%,#0b3b7d 60%,#13509f 100%);padding:calc(48px + env(safe-area-inset-top)) 20px 30px;display:flex;flex-direction:column}
-.dm-logo{width:64px;height:64px;border-radius:20px;background:${NARANJA};display:grid;place-items:center;font-size:30px;box-shadow:0 10px 30px rgba(242,123,19,.45);margin-bottom:18px}
-.dm-ojo{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;cursor:pointer;padding:8px}
-@keyframes dmSube{from{transform:translateY(10px)}to{transform:none}}
-@keyframes dmBaja{from{transform:translateY(-14px)}to{transform:none}}
+.dm-toast{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top));z-index:80;border-radius:14px;padding:13px 16px;color:#fff;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.18);animation:dmBaja .25s ease both;max-width:560px;margin:0 auto}
+.dm-velo{position:fixed;inset:0;background:rgba(10,20,40,.4);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);z-index:60;animation:dmAparece .2s ease both}
+.dm-hoja{position:fixed;left:0;right:0;bottom:0;max-height:92dvh;overflow-y:auto;background:#fff;border-radius:20px 20px 0 0;z-index:61;padding:8px 18px calc(20px + env(safe-area-inset-bottom));animation:dmHoja .3s cubic-bezier(.2,.8,.2,1) both;max-width:620px;margin:0 auto}
+.dm-asa{width:36px;height:5px;border-radius:999px;background:#d5dbe5;margin:0 auto 14px}
+.dm-vacio{text-align:center;padding:28px 18px;color:#8a94a6}.dm-vacio>div:first-child{display:grid;place-items:center;margin-bottom:8px}
+.dm-login{min-height:100dvh;background:${AZUL};padding:calc(56px + env(safe-area-inset-top)) 20px 30px;display:flex;flex-direction:column}
+.dm-logo{width:56px;height:56px;border-radius:16px;background:${NARANJA};display:grid;place-items:center;color:#fff;margin-bottom:18px}
+.dm-ojo{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;padding:8px;color:#7a8597;display:grid;place-items:center}
+.dm-subiendo{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;border:2.5px solid rgba(255,255,255,.65);border-top-color:${NARANJA};animation:dmGira .8s linear infinite;z-index:1;background:rgba(4,37,82,.35)}
+.dm-pasos-envio{display:grid;gap:10px;margin-top:16px;background:#f7f9fc;border-radius:12px;padding:14px}
+.dm-pasos-envio div{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:#8a94a6}
+.dm-pasos-envio div.ok{color:#15803d}.dm-pasos-envio div.ya{color:${AZUL}}
+.dm-gps{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600}
+.dm-guia{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none;counter-reset:g}
+.dm-guia li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#5f6b7d;line-height:1.4}
+.dm-guia li:before{counter-increment:g;content:counter(g);flex:none;width:20px;height:20px;border-radius:50%;background:#eef1f6;color:${AZUL};font-size:12px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+@keyframes dmGira{to{transform:rotate(360deg)}}
+@keyframes dmSube{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes dmBaja{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
 @keyframes dmAparece{from{opacity:0}to{opacity:1}}
 @keyframes dmHoja{from{transform:translateY(100%)}to{transform:none}}
-@keyframes dmPulso{0%{box-shadow:0 0 0 0 rgba(5,150,105,.55)}70%{box-shadow:0 0 0 12px rgba(5,150,105,0)}100%{box-shadow:0 0 0 0 rgba(5,150,105,0)}}
-@keyframes dmFlota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes dmPulso{0%{box-shadow:0 0 0 0 rgba(22,163,74,.45)}70%{box-shadow:0 0 0 10px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
 @media (prefers-reduced-motion:reduce){.dm *{animation:none!important;transition:none!important}}
 `;
 export const Estilos = () => <style>{CSS}</style>;
@@ -275,21 +280,22 @@ export function CamaraEnVivo({ frente = false, titulo, onFoto, onCerrar, pasos =
   };
   /* Encima de toda la pantalla (fuera de las tarjetas animadas, que atraparían el "fixed"). */
   return createPortal(<div role="dialog" aria-label={paso.titulo || titulo} style={{ position: "fixed", inset: 0, zIndex: 95, background: "#000", display: "flex", flexDirection: "column", fontFamily: LETRA }}>
-    <div style={{ color: "#fff", fontWeight: 900, fontSize: 18, padding: "calc(12px + env(safe-area-inset-top)) 16px 10px", display: "flex", alignItems: "center", gap: 10 }}>
-      <span style={{ flex: 1 }}>{lista.length > 1 ? <span style={{ background: NARANJA, borderRadius: 999, padding: "3px 10px", fontSize: 14, marginRight: 8 }}>{i + 1} de {lista.length}</span> : "📷 "}{paso.titulo || titulo}</span>
-      <button onClick={cerrar} style={{ background: "rgba(255,255,255,.15)", color: "#fff", border: 0, borderRadius: 999, padding: "8px 14px", fontWeight: 800, fontSize: 15 }}>{minis.length ? "Listo" : "Cancelar"}</button>
+    <div style={{ color: "#fff", fontWeight: 700, fontSize: 18, padding: "calc(12px + env(safe-area-inset-top)) 16px 10px", display: "flex", alignItems: "center", gap: 10 }}>
+      <span style={{ flex: 1 }}>{lista.length > 1 ? <span style={{ background: NARANJA, borderRadius: 999, padding: "3px 10px", fontSize: 13, marginRight: 8 }}>{i + 1} de {lista.length}</span> : null}{paso.titulo || titulo}</span>
+      <button onClick={cerrar} style={{ background: "rgba(255,255,255,.15)", color: "#fff", border: 0, borderRadius: 999, padding: "8px 14px", fontWeight: 600, fontSize: 15 }}>{minis.length ? "Listo" : "Cancelar"}</button>
     </div>
     <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
       <video ref={video} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: usarFrente ? "scaleX(-1)" : "none" }}/>
       {flash && <div style={{ position: "absolute", inset: 0, background: "#fff", opacity: .75 }}/>}
       {!lista2 && !error && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700 }}>Abriendo la cámara…</div>}
-      {error && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 24 }}><div style={{ background: "#fff", color: ROJO, borderRadius: 16, padding: 16, fontWeight: 800, fontSize: 16, textAlign: "center" }}>{error}</div></div>}
+      {error && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 24 }}><div style={{ background: "#fff", color: ROJO, borderRadius: 16, padding: 16, fontWeight: 600, fontSize: 16, textAlign: "center" }}>{error}</div></div>}
+      {paso.ayuda && lista2 && <div style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center" }}><span style={{ background: "rgba(0,0,0,.55)", color: "#fff", borderRadius: 999, padding: "7px 14px", fontSize: 14, fontWeight: 600 }}>{paso.ayuda}</span></div>}
       {minis.length > 0 && <div style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 8 }}>
         {minis.map((u, n) => <img key={u} src={u} alt={"Foto " + (n + 1)} style={{ width: 54, height: 54, objectFit: "cover", borderRadius: 12, border: "3px solid " + VERDE }}/>)}</div>}
     </div>
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", padding: "16px 16px calc(20px + env(safe-area-inset-bottom))" }}>
-      <button onClick={() => { modo.current = null; setUsarFrente(x => !x); }} aria-label="Cambiar de cámara" style={{ width: 54, height: 54, borderRadius: 999, border: 0, background: "rgba(255,255,255,.18)", color: "#fff", fontSize: 22 }}>🔄</button>
-      <button onClick={tomar} disabled={!lista2} aria-label="Tomar foto" style={{ width: 80, height: 80, borderRadius: 999, border: "5px solid #fff", background: lista2 ? NARANJA : "#555", boxShadow: "0 0 0 4px rgba(242,123,19,.35)" }}/>
+      <button onClick={() => { modo.current = null; setUsarFrente(x => !x); }} aria-label="Cambiar de cámara" style={{ width: 54, height: 54, borderRadius: 999, border: 0, background: "rgba(255,255,255,.18)", color: "#fff", fontSize: 22, display: "grid", placeItems: "center" }}><RefreshCw size={22}/></button>
+      <button onClick={tomar} disabled={!lista2} aria-label="Tomar foto" style={{ width: 78, height: 78, borderRadius: 999, border: "4px solid rgba(255,255,255,.9)", background: lista2 ? "#fff" : "#555", boxShadow: "inset 0 0 0 3px #000", transition: "transform .1s" }}/>
       <span style={{ width: 54 }}/>
     </div>
   </div>, document.body);
@@ -304,7 +310,7 @@ function Foto({ titulo, icono, archivo, onCambio, camara = "", onError, estado =
   return (<>
     <button type="button" className={"dm-foto" + (archivo ? " lista" : "")} style={archivo ? { borderColor: color } : undefined} onClick={() => setAbierta(true)} aria-label={`Tomar foto: ${titulo}`}>
       {archivo ? <><img src={url} alt=""/>
-        {estado === "subiendo" ? <i className="dm-subiendo" aria-label="Subiendo"/> : estado === "error" ? <i className="ok" style={{ background: ROJO }}>!</i> : <i className="ok">✓</i>}
+        {estado === "subiendo" ? <i className="dm-subiendo" aria-label="Subiendo"/> : estado === "error" ? <i className="ok" style={{ background: ROJO }}>!</i> : <i className="ok"><Check size={13} strokeWidth={3}/></i>}
         <small style={{ position: "absolute", left: 0, right: 0, bottom: 0, background: "rgba(4,37,82,.7)", color: "#fff", padding: "3px 0", fontSize: 11 }}>{estado === "error" ? "Toca para repetir" : estado === "subiendo" ? "Guardando…" : titulo}</small></>
         : <><span>{icono}</span><small>{titulo}</small></>}
     </button>
@@ -328,8 +334,8 @@ function Entrar({ auth, telInicial = "", aviso = "" }){
     <div className="dm"><Estilos/>
       <div className="dm-login">
         <div style={{ maxWidth: 420, width: "100%", margin: "0 auto" }}>
-          <div className="dm-logo">🚚</div>
-          <div style={{ color: "#fff", fontSize: 30, fontWeight: 900, letterSpacing: "-.02em" }}>Hola, chofer</div>
+          <div className="dm-logo"><Truck size={28}/></div>
+          <div style={{ color: "#fff", fontSize: 30, fontWeight: 700, letterSpacing: "-.02em" }}>Hola, chofer</div>
           <div style={{ color: "rgba(255,255,255,.75)", fontSize: 16, margin: "6px 0 26px" }}>Entra para ver tus rutas de hoy.</div>
           <div className="dm-card" style={{ padding: 20 }}>
             {aviso && <div style={{ background: "#eff6ff", color: AZUL, borderRadius: 12, padding: "10px 12px", fontWeight: 700, marginBottom: 14, fontSize: 15 }}>{aviso}</div>}
@@ -338,13 +344,13 @@ function Entrar({ auth, telInicial = "", aviso = "" }){
             <div className="dm-et">Tu contraseña</div>
             <div style={{ position: "relative" }}>
               <input className="dm-in" type={ver ? "text" : "password"} autoComplete="current-password" value={clave} onChange={e => setClave(e.target.value)} onKeyDown={e => e.key === "Enter" && entrar()} style={{ paddingRight: 48 }}/>
-              <button type="button" className="dm-ojo" onClick={() => setVer(v => !v)} aria-label={ver ? "Ocultar contraseña" : "Ver contraseña"}>{ver ? "🙈" : "👁️"}</button>
+              <button type="button" className="dm-ojo" onClick={() => setVer(v => !v)} aria-label={ver ? "Ocultar contraseña" : "Ver contraseña"}>{ver ? <EyeOff size={20}/> : <Eye size={20}/>}</button>
             </div>
             <Falla>{error}</Falla>
             <button onClick={entrar} disabled={ocupado} className="dm-btn dm-naranja" style={{ marginTop: 18 }}>{ocupado ? "Entrando…" : "Entrar"}</button>
           </div>
           <p style={{ color: "rgba(255,255,255,.7)", fontSize: 14, textAlign: "center", marginTop: 8 }}>¿No tienes contraseña? Pídele a la oficina tu enlace por WhatsApp.</p>
-          {NATIVO && <a href="/" style={{ display: "block", color: "#fff", fontWeight: 800, fontSize: 15, textAlign: "center", marginTop: 14 }}>🏢 Soy de la oficina</a>}
+          {NATIVO && <a href="/" style={{ display: "block", color: "#fff", fontWeight: 600, fontSize: 15, textAlign: "center", marginTop: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Building2 size={17}/> Soy de la oficina</a>}
         </div>
       </div>
     </div>
@@ -369,7 +375,7 @@ function Activar({ auth, app, token }){
       await signInWithEmailAndPassword(auth, r.correo, clave);
     } catch(e){ setError(mensaje(e)); setOcupado(false); }
   };
-  if(!info) return <div className="dm"><Estilos/><div className="dm-vacio" style={{ paddingTop: 120 }}><div>🚚</div><p className="dm-sub">Cargando…</p></div></div>;
+  if(!info) return <div className="dm"><Estilos/><div className="dm-vacio" style={{ paddingTop: 120 }}><div><Truck size={40} strokeWidth={1.6}/></div><p className="dm-sub">Cargando…</p></div></div>;
   if(info.estado === "sin-red") return <Entrar auth={auth} aviso="No hay señal. Cuando regrese, vuelve a abrir el enlace."/>;
   if(info.estado !== "lista"){
     const aviso = info.estado === "usada" ? "Ya creaste tu contraseña. Escríbela para entrar." : "Este enlace ya no sirve. Si no tienes contraseña, pide uno nuevo a la oficina.";
@@ -379,16 +385,16 @@ function Activar({ auth, app, token }){
     <div className="dm"><Estilos/>
       <div className="dm-login">
         <div style={{ maxWidth: 420, width: "100%", margin: "0 auto" }}>
-          <div className="dm-logo">🚚</div>
-          <div style={{ color: "#fff", fontSize: 30, fontWeight: 900, letterSpacing: "-.02em" }}>Hola{info.nombre ? ", " + info.nombre : ""} 👋</div>
+          <div className="dm-logo"><Truck size={28}/></div>
+          <div style={{ color: "#fff", fontSize: 30, fontWeight: 700, letterSpacing: "-.02em" }}>Hola{info.nombre ? ", " + info.nombre : ""}</div>
           <div style={{ color: "rgba(255,255,255,.75)", fontSize: 16, margin: "6px 0 26px" }}>Crea tu contraseña y listo.</div>
           <div className="dm-card" style={{ padding: 20 }}>
             <div className="dm-et" style={{ marginTop: 0 }}>Tu celular</div>
-            <div className="dm-in" style={{ display: "flex", alignItems: "center", color: AZUL, fontWeight: 800 }}>{info.tel}</div>
+            <div className="dm-in" style={{ display: "flex", alignItems: "center", color: AZUL, fontWeight: 600 }}>{info.tel}</div>
             <div className="dm-et">Tu nueva contraseña</div>
             <div style={{ position: "relative" }}>
               <input className="dm-in" type={ver ? "text" : "password"} autoComplete="new-password" value={clave} onChange={e => setClave(e.target.value)} onKeyDown={e => e.key === "Enter" && crear()} placeholder="Mínimo 6" style={{ paddingRight: 48 }}/>
-              <button type="button" className="dm-ojo" onClick={() => setVer(v => !v)} aria-label={ver ? "Ocultar contraseña" : "Ver contraseña"}>{ver ? "🙈" : "👁️"}</button>
+              <button type="button" className="dm-ojo" onClick={() => setVer(v => !v)} aria-label={ver ? "Ocultar contraseña" : "Ver contraseña"}>{ver ? <EyeOff size={20}/> : <Eye size={20}/>}</button>
             </div>
             <p className="dm-sub" style={{ fontSize: 14, margin: "8px 0 0" }}>Apúntala. Con tu celular y esta contraseña entras siempre.</p>
             <Falla>{error}</Falla>
@@ -403,9 +409,9 @@ function Activar({ auth, app, token }){
 /* ── Empezar el día (check-in) ─────────────────────────────────────────────
    Rápido: el GPS y la dirección se buscan desde que se abre la pantalla; las 3 fotos se toman seguidas
    (la cámara no se cierra), salen ya selladas y se suben en ese momento. Al tocar "Listo" solo falta registrar. */
-const FOTOS_DIA = [{ clave: "selfie", titulo: "Tu cara", corto: "Tú", icono: "🤳", frente: true, archivo: "selfie.jpg" },
-  { clave: "placas", titulo: "Placas de la camioneta", corto: "Placas", icono: "🚚", frente: false, archivo: "placas.jpg" },
-  { clave: "tablero", titulo: "Tablero (kilómetros)", corto: "Tablero", icono: "⏱️", frente: false, archivo: "odometro.jpg" }];
+const FOTOS_DIA = [{ clave: "selfie", titulo: "Tu cara", ayuda: "Centra tu cara y toca el botón", corto: "Tú", icono: <ScanFace size={28} strokeWidth={1.7}/>, frente: true, archivo: "selfie.jpg" },
+  { clave: "placas", titulo: "Placas de la camioneta", ayuda: "Que se lean las placas", corto: "Placas", icono: <Truck size={28} strokeWidth={1.7}/>, frente: false, archivo: "placas.jpg" },
+  { clave: "tablero", titulo: "Tablero (kilómetros)", ayuda: "Que se lean los kilómetros", corto: "Tablero", icono: <Gauge size={28} strokeWidth={1.7}/>, frente: false, archivo: "odometro.jpg" }];
 /** GPS desde que se abre la pantalla: guarda la última lectura y pide la dirección una vez. */
 function useGpsListo(llamar){
   const fix = useRef(null), lugar = useRef(""), pidio = useRef(false);
@@ -422,9 +428,9 @@ function useGpsListo(llamar){
   const ahora = async () => fix.current && Date.now() - (fix.current.timestamp || 0) < 120000 ? fix.current : (fix.current = await posicionAhora());
   return { fix, lugar, estado, ahora };
 }
-const ChipGps = ({ estado }) => estado === "listo" ? <span className="dm-gps" style={{ background: "#ecfdf5", color: VERDE }}>📍 Ubicación lista</span>
-  : estado === "permiso" ? <span className="dm-gps" style={{ background: "#fef2f2", color: ROJO }}>📍 Permite la ubicación</span>
-  : <span className="dm-gps" style={{ background: "#fff7ed", color: NARANJA }}>📍 Buscando señal…</span>;
+const ChipGps = ({ estado }) => estado === "listo" ? <span className="dm-gps" style={{ background: "#ecfdf5", color: VERDE }}><MapPin size={13}/> Ubicación lista</span>
+  : estado === "permiso" ? <span className="dm-gps" style={{ background: "#fef2f2", color: ROJO }}><MapPin size={13}/> Permite la ubicación</span>
+  : <span className="dm-gps" style={{ background: "#fff7ed", color: NARANJA }}><MapPin size={13}/> Buscando señal…</span>;
 /** Una foto que se sella al tomarla y se sube en ese momento (gastos, salida). */
 function useFotoSubida({ gps, titulo, rutaDe, subir }){
   const [f, setF] = useState(null), pr = useRef(null);
@@ -510,9 +516,9 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
   const etapa = ["ubicacion", "fotos", "registrando", "listo"].indexOf(paso);
   return (
     <div className="dm-card">
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}>☀️ Empieza tu día</h2><ChipGps estado={gps.estado}/></div>
-      <p className="dm-sub">Toma las 3 fotos seguidas. Se guardan solas con tu ubicación y la hora.</p>
-      {listas + subiendo < 3 && <button type="button" onClick={() => setGuiada(true)} className="dm-btn dm-naranja" style={{ marginTop: 14 }}>📷 {Object.keys(fotos).length ? "Tomar las que faltan" : "Tomar las 3 fotos"}</button>}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}><Sun size={22} color={NARANJA}/> Empieza tu día</h2><ChipGps estado={gps.estado}/></div>
+      <ol className="dm-guia"><li><span>Toca <b>Tomar las 3 fotos</b>: tu cara, las placas y el tablero.</span></li><li><span>Escribe los kilómetros y marca la gasolina.</span></li><li><span>Toca <b>Empezar mi día</b>.</span></li></ol>
+      {listas + subiendo < 3 && <button type="button" onClick={() => setGuiada(true)} className="dm-btn dm-naranja" style={{ marginTop: 14 }}><Camera size={20}/> {Object.keys(fotos).length ? "Tomar las que faltan" : "Tomar las 3 fotos"}</button>}
       <div className="dm-fotos" style={{ marginTop: 12 }}>
         {FOTOS_DIA.map(d => <Foto key={d.clave} titulo={d.corto} icono={d.icono} archivo={fotos[d.clave]?.archivo} estado={fotos[d.clave]?.estado}
           onCambio={f => guardarFoto(f, d.clave)} camara={d.frente ? "user" : "environment"} onError={setError} sello={sello} clave={d.clave}/>)}
@@ -529,13 +535,13 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
       </div>
       <Falla>{error}</Falla>
       {paso ? <div className="dm-pasos-envio" role="status">
-          {[["📍 Ubicación", 0], [`📷 Fotos (${listas}/3)`, 1], ["✅ Registrando tu entrada", 2]].map(([t, n]) =>
-            <div key={n} className={etapa > n ? "ok" : etapa === n ? "ya" : ""}>{etapa > n ? "✓" : etapa === n ? <i className="dm-subiendo" style={{ position: "static" }}/> : "○"} {t}</div>)}
-          {paso === "listo" && <div className="ok" style={{ fontSize: 18 }}>🎉 ¡Listo! Buen día.</div>}
+          {[["Ubicación", 0], [`Fotos (${listas}/3)`, 1], ["Registrando tu entrada", 2]].map(([t, n]) =>
+            <div key={n} className={etapa > n ? "ok" : etapa === n ? "ya" : ""}>{etapa > n ? <CircleCheck size={18}/> : etapa === n ? <i className="dm-subiendo" style={{ position: "static" }}/> : "○"} {t}</div>)}
+          {paso === "listo" && <div className="ok" style={{ fontSize: 17 }}><CircleCheck size={20}/> Listo. Buen día.</div>}
         </div>
         : <button onClick={enviar} className={"dm-btn " + (faltan.length ? "dm-gris" : "dm-verde")} style={{ marginTop: 18 }}>
-          {faltan.length ? `Faltan ${faltan.length} cosa${faltan.length > 1 ? "s" : ""}` : "✓ Listo, empezar mi día"}</button>}
-      {guiada && <CamaraEnVivo pasos={FOTOS_DIA.filter(d => !fotos[d.clave] || fotos[d.clave].estado === "error").map(d => ({ clave: d.clave, titulo: d.titulo, frente: d.frente }))}
+          {faltan.length ? `Faltan ${faltan.length} cosa${faltan.length > 1 ? "s" : ""}` : "Empezar mi día"}</button>}
+      {guiada && <CamaraEnVivo pasos={FOTOS_DIA.filter(d => !fotos[d.clave] || fotos[d.clave].estado === "error").map(d => ({ clave: d.clave, titulo: d.titulo, ayuda: d.ayuda, frente: d.frente }))}
         sello={sello} onFoto={guardarFoto} onListo={() => setGuiada(false)} onCerrar={() => setGuiada(false)}/>}
     </div>
   );
@@ -607,15 +613,15 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
       <p className="dm-sub">{parada.direccion}</p>
       <div className="dm-et">¿Cómo salió?</div>
       <div className="dm-seg" style={{ gridTemplateColumns: "1fr 1fr" }}>
-        <button type="button" className={!hayProblema ? "si" : ""} onClick={() => { setHayProblema(false); setProblema(""); }}>✅ Todo bien</button>
-        <button type="button" className={hayProblema ? "si" : ""} onClick={() => setHayProblema(true)}>⚠️ Hubo un problema</button>
+        <button type="button" className={!hayProblema ? "si" : ""} onClick={() => { setHayProblema(false); setProblema(""); }}>Todo bien</button>
+        <button type="button" className={hayProblema ? "si" : ""} onClick={() => setHayProblema(true)}>Hubo un problema</button>
       </div>
       {hayProblema && <select className="dm-in" style={{ marginTop: 10 }} value={problema} onChange={e => setProblema(e.target.value)}>
         <option value="">— ¿Qué pasó? —</option>{INCIDENCIAS.map(x => <option key={x} value={x}>{x}</option>)}</select>}
       <div className="dm-et">{problema ? "Foto del lugar" : carga ? "Foto de la carga" : "Foto de la entrega"}</div>
       <div className="dm-fotos">
-        <Foto titulo="Foto" icono="📷" archivo={foto} estado={estados["1"]} onCambio={tomarFoto("1", setFoto)}/>
-        {foto && <Foto titulo="Otra (opcional)" icono="➕" archivo={foto2} estado={estados["2"]} onCambio={tomarFoto("2", setFoto2)}/>}
+        <Foto titulo="Foto" icono={<Camera size={28} strokeWidth={1.7}/>} archivo={foto} estado={estados["1"]} onCambio={tomarFoto("1", setFoto)}/>
+        {foto && <Foto titulo="Otra (opcional)" icono={<Plus size={28} strokeWidth={1.7}/>} archivo={foto2} estado={estados["2"]} onCambio={tomarFoto("2", setFoto2)}/>}
       </div>
       <div className="dm-et">{problema ? "¿Quién te atendió? (si hubo alguien)" : carga ? "¿Quién te entregó?" : "¿Quién recibió?"}</div>
       <input className="dm-in" value={recibe} onChange={e => setRecibe(e.target.value)} placeholder="Nombre de la persona"/>
@@ -655,14 +661,14 @@ function Servicio({ db, chofer, servicio, jornadaAbierta, llamar, subir, mandarA
   useEffect(() => { if(cambio?.id) try { navigator.vibrate?.([300, 120, 300, 120, 300]); } catch {} }, [cambio?.id]);
   const enterado = async () => {
     setConfirmando(true);
-    try { await llamar("choferEnterado", { servicioId: servicio.id, cambioId: cambio.id }); setYaEnterado(cambio.id); avisar("👍 Enterado. La oficina ya lo vio."); }
+    try { await llamar("choferEnterado", { servicioId: servicio.id, cambioId: cambio.id }); setYaEnterado(cambio.id); avisar("Enterado. La oficina ya lo vio."); }
     catch(e){ avisar(mensaje(e), true); }
     setConfirmando(false);
   };
   useEffect(() => { onPaso?.(servicio.id, { enRuta, total: paradas.length, hechas }); }, [enRuta, paradas.length, hechas]);   // eslint-disable-line react-hooks/exhaustive-deps
   const iniciar = async () => {
     setOcupado(true);
-    try { await llamar("choferIniciarRuta", { servicioId: servicio.id }); await mandarAhora(servicio.id).catch(() => {}); avisar("¡Buen viaje! 🚚 Ya te vemos en el mapa."); }
+    try { await llamar("choferIniciarRuta", { servicioId: servicio.id }); await mandarAhora(servicio.id).catch(() => {}); avisar("Buen viaje. Ya te vemos en el mapa."); }
     catch(e){ avisar(mensaje(e), true); }
     setOcupado(false);
   };
@@ -673,42 +679,42 @@ function Servicio({ db, chofer, servicio, jornadaAbierta, llamar, subir, mandarA
         <div><div className="dm-et" style={{ margin: 0 }}>Tu ruta</div><h2 className="dm-titulo">{servicio.empresa || "Ruta"}</h2></div>
         <span className="dm-chip" style={{ background: enRuta ? "#e0f2fe" : "#fff7ed", color: enRuta ? "#0369a1" : "#c2410c" }}>{enRuta ? "En camino" : "Por salir"}</span>
       </div>
-      <p className="dm-sub">{[servicio.horaServicio && "Sale " + servicio.horaServicio, servicio.unidadPlaca && "🚚 " + servicio.unidadPlaca, servicio.folio].filter(Boolean).join(" · ")}</p>
-      {(servicio.indicaciones || servicio.notas) && <div className="dm-ind"><b>📝 Indicaciones:</b> {servicio.indicaciones || servicio.notas}</div>}
+      <p className="dm-sub">{[servicio.horaServicio && "Sale " + servicio.horaServicio, servicio.unidadPlaca && "Unidad " + servicio.unidadPlaca, servicio.folio].filter(Boolean).join(" · ")}</p>
+      {(servicio.indicaciones || servicio.notas) && <div className="dm-ind"><b>Indicaciones:</b> {servicio.indicaciones || servicio.notas}</div>}
       {paradas.length > 0 && <><div className="dm-barra"><i style={{ width: pct + "%" }}/></div>
-        <div style={{ fontSize: 13, fontWeight: 800, color: GRIS }}>{hechas} de {paradas.length} paradas listas</div></>}
+        <div style={{ fontSize: 13, fontWeight: 600, color: GRIS }}>{hechas} de {paradas.length} paradas listas</div></>}
       {paradas.filter(p => !hecha(p)).length > 1 && <a className="dm-btn dm-linea" style={{ marginTop: 12 }} target="_blank" rel="noreferrer"
-        href={enlaceRutaCompleta(paradas.filter(p => !hecha(p)))}>🗺️ Ver toda la ruta en Google Maps</a>}
+        href={enlaceRutaCompleta(paradas.filter(p => !hecha(p)))}><Mapa size={18}/> Ver toda la ruta en Google Maps</a>}
     </div>
 
     {cambio && <><div className="dm-velo" style={{ zIndex: 80 }}/>
       <div className="dm-hoja" role="alertdialog" aria-label="La oficina cambió tu ruta" style={{ zIndex: 81, borderTop: "6px solid " + ROJO }}>
-        <div style={{ fontSize: 40, textAlign: "center" }}>🔔</div>
+        <div style={{ textAlign: "center", color: NARANJA }}><Bell size={40} strokeWidth={1.7}/></div>
         <h2 className="dm-titulo" style={{ textAlign: "center", marginTop: 4 }}>La oficina cambió tu ruta</h2>
         <div style={{ margin: "14px 0", display: "flex", flexDirection: "column", gap: 10 }}>
-          {(cambio.lineas || []).map((l, i) => <div key={i} style={{ fontSize: 19, fontWeight: 900, lineHeight: 1.3, color: l.startsWith("⛔") ? ROJO : AZUL,
+          {(cambio.lineas || []).map((l, i) => <div key={i} style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.3, color: l.startsWith("⛔") ? ROJO : AZUL,
             background: l.startsWith("⛔") ? "#fef2f2" : "#eff6ff", borderRadius: 14, padding: "12px 14px" }}>{l}</div>)}
         </div>
         <p className="dm-sub" style={{ textAlign: "center" }}>Lo mandó {cambio.porNombre || "la oficina"}. Si tienes duda, llama antes de seguir.</p>
-        <button onClick={enterado} disabled={confirmando} className="dm-btn dm-verde" style={{ marginTop: 6, fontSize: 20 }}>{confirmando ? "Enviando…" : "👍 Enterado"}</button>
+        <button onClick={enterado} disabled={confirmando} className="dm-btn dm-verde" style={{ marginTop: 6, fontSize: 20 }}>{confirmando ? "Enviando…" : <><ThumbsUp size={20}/> Enterado</>}</button>
       </div></>}
 
     {enRuta && siguiente && detenida(siguiente) && <div className="dm-card" key={"det-" + siguiente.id} style={{ border: "3px solid " + ROJO, background: "#fef2f2" }}>
-      <span className="dm-kicker" style={{ background: ROJO }}>⛔ NO ENTREGAR</span>
+      <span className="dm-kicker" style={{ background: ROJO }}><Ban size={12}/> No entregar</span>
       <h2 className="dm-titulo" style={{ marginTop: 10, fontSize: 24 }}>{siguiente.nombre}</h2>
-      <p style={{ fontSize: 18, fontWeight: 900, color: ROJO, margin: "6px 0" }}>{siguiente.detenida.motivo || "La oficina detuvo esta entrega"}</p>
+      <p style={{ fontSize: 18, fontWeight: 700, color: ROJO, margin: "6px 0" }}>{siguiente.detenida.motivo || "La oficina detuvo esta entrega"}</p>
       <p className="dm-sub">No descargues aquí. Si ya estás en el lugar, espera y llama a la oficina.</p>
     </div>}
     {enRuta && siguiente && !detenida(siguiente) && <div className="dm-card dm-sig" key={siguiente.id}>
       <span className="dm-kicker">Siguiente · {siguiente.tipo === "carga" ? "Recoger" : "Entregar"}</span>
       <h2 className="dm-titulo" style={{ marginTop: 10, fontSize: 24 }}>{siguiente.nombre}</h2>
       <p className="dm-sub" style={{ fontSize: 16 }}>{siguiente.direccion}</p>
-      {companero && <div style={{ fontSize: 15, fontWeight: 800, color: AZUL, marginTop: 4 }}>👥 Vas con {companero}</div>}
-      {siguiente.horaPactada && <div style={{ display: "inline-block", background: "#fff7ed", color: "#c2410c", borderRadius: 10, padding: "6px 10px", fontWeight: 900, fontSize: 16, marginTop: 4 }}>⏰ Llega antes de las {siguiente.horaPactada}</div>}
-      {(siguiente.contacto || siguiente.telefono) && <p className="dm-sub" style={{ color: AZUL, fontWeight: 700 }}>👤 {siguiente.contacto} {siguiente.telefono && <a href={"tel:" + siguiente.telefono} style={{ color: AZUL }}>📞 {siguiente.telefono}</a>}</p>}
+      {companero && <div style={{ fontSize: 15, fontWeight: 600, color: AZUL, marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}><Users size={16}/> Vas con {companero}</div>}
+      {siguiente.horaPactada && <div style={{ display: "inline-block", background: "#fff7ed", color: "#c2410c", borderRadius: 10, padding: "6px 10px", fontWeight: 700, fontSize: 16, marginTop: 4 }}>⏰ Llega antes de las {siguiente.horaPactada}</div>}
+      {(siguiente.contacto || siguiente.telefono) && <p className="dm-sub" style={{ color: AZUL, fontWeight: 700 }}><User size={14} style={{ verticalAlign: -2 }}/> {siguiente.contacto} {siguiente.telefono && <a href={"tel:" + siguiente.telefono} style={{ color: AZUL }}><Phone size={14} style={{ verticalAlign: -2 }}/> {siguiente.telefono}</a>}</p>}
       <div className="dm-dos">
-        <a className="dm-btn dm-linea" href={enlaceNavegar({ lat: siguiente.lat, lng: siguiente.lng })} target="_blank" rel="noreferrer">🧭 Cómo llegar</a>
-        <button className="dm-btn dm-verde" onClick={() => { setAbierta(siguiente); llamar("choferLlegue", { servicioId: servicio.id, paradaId: siguiente.id }).catch(() => {}); }}>📍 Llegué</button>
+        <a className="dm-btn dm-linea" href={enlaceNavegar({ lat: siguiente.lat, lng: siguiente.lng })} target="_blank" rel="noreferrer"><Navigation size={18}/> Cómo llegar</a>
+        <button className="dm-btn dm-verde" onClick={() => { setAbierta(siguiente); llamar("choferLlegue", { servicioId: servicio.id, paradaId: siguiente.id }).catch(() => {}); }}><MapPin size={18}/> Llegué</button>
       </div>
     </div>}
 
@@ -719,13 +725,13 @@ function Servicio({ db, chofer, servicio, jornadaAbierta, llamar, subir, mandarA
           const lista = hecha(p), esSig = enRuta && siguiente?.id === p.id;
           return (
             <div key={p.id} className={"dm-tl-item" + (p.estado === "Incidencia" ? " prob" : lista ? " hecha" : esSig ? " sig" : "")}>
-              <div className="dm-tl-dot">{p.estado === "Incidencia" ? "!" : lista ? "✓" : p.orden}</div>
-              <div style={{ fontWeight: 900, fontSize: 16 }}>{p.tipo === "carga" ? "Recoger · " : "Entregar · "}{p.nombre}{p.horaPactada ? ` · ⏰ ${p.horaPactada}` : ""}</div>
+              <div className="dm-tl-dot">{p.estado === "Incidencia" ? "!" : lista ? <Check size={14} strokeWidth={3}/> : p.orden}</div>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>{p.tipo === "carga" ? "Recoger · " : "Entregar · "}{p.nombre}{p.horaPactada ? ` · ⏰ ${p.horaPactada}` : ""}</div>
               <div style={{ color: GRIS, fontSize: 14 }}>{p.direccion}</div>
-              {detenida(p) && !lista && <div style={{ color: ROJO, fontWeight: 900, fontSize: 14, marginTop: 2 }}>⛔ NO ENTREGAR · {p.detenida.motivo || "detenida por la oficina"}</div>}
-              {p.estado === "Incidencia" && <div style={{ color: "#c2410c", fontWeight: 800, fontSize: 13, marginTop: 2 }}>⚠️ {p.incidencia || "Con problema"}</div>}
-              {guardada(p) && !["Entregada", "Incidencia"].includes(p.estado) && <div style={{ color: "#b45309", fontWeight: 800, fontSize: 13, marginTop: 2 }}>📶 Guardada sin señal · se manda sola</div>}
-              {!lista && !esSig && <a href={enlaceNavegar({ lat: p.lat, lng: p.lng })} target="_blank" rel="noreferrer" style={{ color: AZUL, fontWeight: 800, fontSize: 14, textDecoration: "none" }}>🧭 Cómo llegar</a>}
+              {detenida(p) && !lista && <div style={{ color: ROJO, fontWeight: 700, fontSize: 14, marginTop: 2 }}>No entregar · {p.detenida.motivo || "detenida por la oficina"}</div>}
+              {p.estado === "Incidencia" && <div style={{ color: "#c2410c", fontWeight: 600, fontSize: 13, marginTop: 2 }}>{p.incidencia || "Con problema"}</div>}
+              {guardada(p) && !["Entregada", "Incidencia"].includes(p.estado) && <div style={{ color: "#b45309", fontWeight: 600, fontSize: 13, marginTop: 2 }}>Guardada sin señal · se manda sola</div>}
+              {!lista && !esSig && <a href={enlaceNavegar({ lat: p.lat, lng: p.lng })} target="_blank" rel="noreferrer" style={{ color: AZUL, fontWeight: 600, fontSize: 14, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}><Navigation size={14}/> Cómo llegar</a>}
             </div>);
         })}
       </div>
@@ -733,16 +739,16 @@ function Servicio({ db, chofer, servicio, jornadaAbierta, llamar, subir, mandarA
 
     {!enRuta && paradas.length > 0 && <div className="dm-pie"><div>
       <button onClick={iniciar} disabled={ocupado || !jornadaAbierta} className={"dm-btn " + (jornadaAbierta ? "dm-naranja" : "dm-gris")}>
-        {jornadaAbierta ? (ocupado ? "Saliendo…" : "🚚 Salir a la ruta") : "Primero empieza tu día ☝️"}</button></div></div>}
+        {jornadaAbierta ? (ocupado ? "Saliendo…" : <><Route size={20}/> Salir a la ruta</>) : "Primero empieza tu día"}</button></div></div>}
     {abierta && <Entregar chofer={chofer} servicio={servicio} parada={abierta} llamar={llamar} subir={subir} mandarAhora={() => mandarAhora(servicio.id)}
-      onEnCola={() => { onEnCola?.(); avisar("📶 Sin señal: la entrega quedó guardada con su hora y se manda sola cuando vuelva la señal."); }}
-      onCerrar={ok => { setAbierta(null); if(ok && !enCola.includes(`${servicio.id}_${abierta.id}`)) avisar(abierta.tipo === "carga" ? "📦 Carga registrada." : "✅ Entrega registrada. ¡Bien!"); }}/>}
+      onEnCola={() => { onEnCola?.(); avisar("Sin señal: la entrega quedó guardada con su hora y se manda sola cuando vuelva la señal."); }}
+      onCerrar={ok => { setAbierta(null); if(ok && !enCola.includes(`${servicio.id}_${abierta.id}`)) avisar(abierta.tipo === "carga" ? "Carga registrada." : "Entrega registrada."); }}/>}
   </>);
 }
 
 /* ── Gasolina o gasto: foto del ticket en este momento, monto y (en gasolina) litros y km del tablero.
       El servidor calcula precio por litro y rendimiento, y avisa a la oficina si algo no cuadra. ── */
-const TIPOS = [["gasolina", "⛽ Gasolina"], ["caseta", "🛣️ Caseta"], ["comida", "🍽️ Comida"], ["hotel", "🏨 Hotel"], ["refaccion", "🔧 Refacción"], ["otro", "📄 Otro"]];
+const TIPOS = [["gasolina", "Gasolina", Fuel], ["caseta", "Caseta", Route], ["comida", "Comida", UtensilsCrossed], ["hotel", "Hotel", Hotel], ["refaccion", "Refacción", Wrench], ["otro", "Otro", Archivo]];
 function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
   const [tipo, setTipo] = useState("gasolina"), [monto, setMonto] = useState(""), [litros, setLitros] = useState(""), [km, setKm] = useState("");
   const [lleno, setLleno] = useState(true), [nota, setNota] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState("");
@@ -770,14 +776,14 @@ function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
     <div className="dm-velo" onClick={() => !paso && onCerrar()}/>
     <div className="dm-hoja" role="dialog" aria-label="Registrar gasto">
       <div className="dm-asa"/>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}>⛽ Gasolina o gasto</h2><ChipGps estado={gps.estado}/></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}><Fuel size={22} color={NARANJA}/> Gasolina o gasto</h2><ChipGps estado={gps.estado}/></div>
       <p className="dm-sub">Toma la foto del ticket con la cámara. Se guarda con tu ubicación y la hora.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
-        {TIPOS.map(([k, t]) => <button key={k} type="button" onClick={() => setTipo(k)} className="dm-btn" aria-pressed={tipo === k}
-          style={{ width: "auto", flex: "1 1 30%", padding: "10px 8px", fontSize: 15, background: tipo === k ? AZUL : "#fff", color: tipo === k ? "#fff" : AZUL, border: "2px solid " + AZUL }}>{t}</button>)}
+        {TIPOS.map(([k, t, Ic]) => <button key={k} type="button" onClick={() => setTipo(k)} className="dm-btn" aria-pressed={tipo === k}
+          style={{ width: "auto", flex: "1 1 30%", padding: "10px 8px", fontSize: 15, background: tipo === k ? AZUL : "#fff", color: tipo === k ? "#fff" : AZUL, border: "1px solid " + (tipo === k ? AZUL : "#d7dde7"), display: "flex", gap: 6 }}><Ic size={17}/>{t}</button>)}
       </div>
       <div className="dm-fotos" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <Foto titulo="Foto del ticket" icono="🧾" archivo={ticket} estado={foto.f?.estado} sello={foto.sello} clave="ticket" onCambio={f => { setError(""); setTicket(f); }} camara="environment" onError={setError}/>
+        <Foto titulo="Foto del ticket" icono={<Receipt size={28} strokeWidth={1.7}/>} archivo={ticket} estado={foto.f?.estado} sello={foto.sello} clave="ticket" onCambio={f => { setError(""); setTicket(f); }} camara="environment" onError={setError}/>
       </div>
       <div className="dm-et">¿Cuánto pagaste? ($)</div>
       <input className="dm-in" inputMode="decimal" value={monto} onChange={e => setMonto(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ej. 1200"/>
@@ -823,15 +829,15 @@ function TerminarDia({ chofer, llamar, subir, onCerrar, onListo }){
     <div className="dm-velo" onClick={() => !paso && onCerrar()}/>
     <div className="dm-hoja" role="dialog" aria-label="Terminar mi día">
       <div className="dm-asa"/>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}>🏁 Terminar mi día</h2><ChipGps estado={gps.estado}/></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}><Flag size={22} color={NARANJA}/> Terminar mi día</h2><ChipGps estado={gps.estado}/></div>
       <p className="dm-sub">Toma la foto del tablero con la cámara y escribe los kilómetros. Se guarda con tu ubicación y la hora.</p>
       <div className="dm-fotos" style={{ gridTemplateColumns: "1fr" }}>
-        <Foto titulo="Tablero (kilómetros)" icono="⏱️" archivo={tablero} estado={foto.f?.estado} sello={foto.sello} clave="tablero" camara="environment" onError={setError} onCambio={f => { setError(""); foto.tomar(f); }}/>
+        <Foto titulo="Tablero (kilómetros)" icono={<Gauge size={28} strokeWidth={1.7}/>} archivo={tablero} estado={foto.f?.estado} sello={foto.sello} clave="tablero" camara="environment" onError={setError} onCambio={f => { setError(""); foto.tomar(f); }}/>
       </div>
       <div className="dm-et">Kilómetros</div>
       <input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85412"/>
       <Falla>{error}</Falla>
-      <button onClick={enviar} disabled={!!paso} className={"dm-btn " + (tablero && km ? "dm-verde" : "dm-gris")} style={{ marginTop: 16 }}>{paso || "✓ Cerrar mi día"}</button>
+      <button onClick={enviar} disabled={!!paso} className={"dm-btn " + (tablero && km ? "dm-verde" : "dm-gris")} style={{ marginTop: 16 }}>{paso || "Cerrar mi día"}</button>
       <button onClick={onCerrar} disabled={!!paso} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Todavía no</button>
     </div>
   </>);
@@ -851,7 +857,7 @@ export default function ChoferWeb({ db, auth, app }){
 
   useEffect(() => {
     const l = document.querySelector('link[rel="manifest"]'); if(l) l.href = "/manifest-chofer.json";
-    document.title = "DMovimiento · Choferes";
+    document.title = "D Movimiento · Choferes";
     let tema = document.querySelector('meta[name="theme-color"]');
     if(!tema){ tema = document.createElement("meta"); tema.name = "theme-color"; document.head.appendChild(tema); }
     tema.content = AZUL;
@@ -982,7 +988,7 @@ export default function ChoferWeb({ db, auth, app }){
     setPidiendoSos(false);
     let pos = {};
     try { const p = await posicionAhora(8000); pos = { lat: p.coords.latitude, lng: p.coords.longitude }; } catch {}
-    try { await llamar("choferSOS", { ...pos, servicioId: enRuta?.id || "" }); avisar("🚨 Aviso enviado. La oficina ya lo vio. Si es grave, llama al 911."); }
+    try { await llamar("choferSOS", { ...pos, servicioId: enRuta?.id || "" }); avisar("Aviso enviado. La oficina ya lo vio. Si es grave, llama al 911."); }
     catch(e){ avisar(mensaje(e), true); }
   };
   const [terminando, setTerminando] = useState(false);
@@ -1004,7 +1010,7 @@ export default function ChoferWeb({ db, auth, app }){
         for(const [i, d] of it.fotos.entries()) fotos.push(await subir(`${base}${i + 1}.jpg`, await deDataURL(d), meta));
         const firmaRuta = it.firma ? await subir(base + "firma.png", await deDataURL(it.firma), meta) : "";
         await llamar("choferCerrarParada", { servicioId: it.servicioId, paradaId: it.paradaId, cerradaMs: it.cerradaMs, evidencia: { ...it.evidencia, fotos, firmaRuta } });
-        quitarDeCola(a, it.id); avisar(`✓ Se mandó la entrega de ${it.paradaNombre || "la parada"}.`);
+        quitarDeCola(a, it.id); avisar(`Se mandó la entrega de ${it.paradaNombre || "la parada"}.`);
       } catch(e){
         if(yaEstabaCerrada(e)){ quitarDeCola(a, it.id); continue; }
         if(esErrorDeRed(e, navigator.onLine)) break;
@@ -1024,7 +1030,7 @@ export default function ChoferWeb({ db, auth, app }){
   const terminar = () => setTerminando(true);
   const [gastando, setGastando] = useState(false);
 
-  const Cargando = ({ texto }) => <div className="dm"><Estilos/><div className="dm-vacio" style={{ paddingTop: 120 }}><div>🚚</div><p className="dm-sub">{texto}</p></div></div>;
+  const Cargando = ({ texto }) => <div className="dm"><Estilos/><div className="dm-vacio" style={{ paddingTop: 120 }}><div><Truck size={40} strokeWidth={1.6}/></div><p className="dm-sub">{texto}</p></div></div>;
   if(usuario === undefined) return <Cargando texto="Cargando…"/>;
   const esCuentaChofer = /@choferes\.denmovimiento\.mx$/i.test(String(usuario?.email || ""));
   /* Enlace de activación: funciona aunque en este navegador haya otra sesión abierta (p. ej. la de oficina). */
@@ -1061,54 +1067,54 @@ export default function ChoferWeb({ db, auth, app }){
   return (
     <div className="dm"><Estilos/>
       <div className="dm-hdr">
-        <div className="dm-top"><span className="dm-marca">DMovimiento</span>
+        <div className="dm-top"><span className="dm-marca">D Movimiento</span>
           <button className="dm-sos" onClick={() => setPidiendoSos(true)} aria-label="Emergencia">SOS</button>
           <button className="dm-salir" onClick={() => signOut(auth)}>Salir</button></div>
-        <div className="dm-hola">Hola, {nombre.charAt(0) + nombre.slice(1).toLowerCase()} 👋</div>
+        <div className="dm-hola">Hola, {nombre.charAt(0) + nombre.slice(1).toLowerCase()}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", position: "relative", zIndex: 1 }}>
           <span className="dm-fecha">{hoyTexto()}</span>
           <span className="dm-chip" style={{ background: estadoDia[1], color: estadoDia[2] }}>{estadoDia[0]}</span>
         </div>
       </div>
-      <div className="dm-pasos">{pasos.map(([t, ok], i) => <div key={t} className={"dm-paso" + (ok ? " hecho" : i === actual ? " ahora" : "")}><b>{ok ? "✓" : i + 1}</b>{t}</div>)}</div>
+      <div className="dm-pasos">{pasos.map(([t, ok], i) => <div key={t} className={"dm-paso" + (ok ? " hecho" : i === actual ? " ahora" : "")}><b>{ok ? <Check size={13} strokeWidth={3}/> : i + 1}</b>{t}</div>)}</div>
       {terminando && <TerminarDia chofer={chofer} llamar={llamar} subir={subir} onCerrar={() => setTerminando(false)}
-        onListo={() => { setTerminando(false); setVuelta(v => v + 1); avisar("🙌 ¡Gracias! Tu día quedó cerrado."); }}/>}
+        onListo={() => { setTerminando(false); setVuelta(v => v + 1); avisar("Gracias. Tu día quedó cerrado."); }}/>}
       {gastando && <RegistrarGasto chofer={chofer} llamar={llamar} subir={subir} onCerrar={() => setGastando(false)}
-        onListo={r => { setGastando(false); avisar("✓ Gasto registrado" + (r?.precioLitro ? ` · $${r.precioLitro} por litro` : "") + (r?.rendimientoKmL ? ` · ${r.rendimientoKmL} km/L` : "") + ". La oficina lo revisa."); }}/>}
+        onListo={r => { setGastando(false); avisar("Gasto registrado" + (r?.precioLitro ? ` · $${r.precioLitro} por litro` : "") + (r?.rendimientoKmL ? ` · ${r.rendimientoKmL} km/L` : "") + ". La oficina lo revisa."); }}/>}
       {aviso && aviso.texto && <div className="dm-toast" style={{ background: aviso.error ? ROJO : VERDE }}>{aviso.texto}</div>}
       {pidiendoSos && <div className="dm-velo" role="alertdialog" aria-modal="true" aria-labelledby="sos-t" style={{ position: "fixed", inset: 0, background: "rgba(4,37,82,.55)", zIndex: 90, display: "flex", alignItems: "flex-end" }}>
         <div className="dm-card" style={{ width: "100%", borderRadius: "22px 22px 0 0", padding: "22px 18px calc(22px + env(safe-area-inset-bottom))", margin: 0 }}>
-          <h2 id="sos-t" className="dm-titulo" style={{ color: ROJO, marginTop: 0 }}>🚨 ¿Mandar aviso de emergencia?</h2>
+          <h2 id="sos-t" className="dm-titulo" style={{ color: ROJO, marginTop: 0 }}><Siren size={22}/> ¿Mandar aviso de emergencia?</h2>
           <p className="dm-sub" style={{ fontSize: 16 }}>La oficina recibe tu ubicación al momento. Si es grave, llama también al 911.</p>
           <button onClick={sos} className="dm-btn" style={{ background: ROJO, color: "#fff", marginTop: 12, fontSize: 19 }}>Sí, mandar SOS</button>
           <button onClick={() => setPidiendoSos(false)} className="dm-btn dm-azul" style={{ marginTop: 10, background: "#fff", color: AZUL, border: "2px solid " + AZUL }}>No, cancelar</button>
         </div></div>}
       <div className="dm-cuerpo">
         {enRuta && <div className="dm-vivo" style={{ background: errorGps ? "#fef2f2" : "#ecfdf5", color: errorGps ? ROJO : "#047857" }}>
-          {errorGps ? "⚠️" : <span className="dm-pulso"/>}
+          {errorGps ? <TriangleAlert size={18}/> : <span className="dm-pulso"/>}
           <div>{errorGps || "La oficina te ve en el mapa"}{!errorGps && <div style={{ fontWeight: 600, color: AZUL, fontSize: 13 }}>Deja esta pantalla abierta mientras manejas{hace !== null ? ` · enviado hace ${hace < 1 ? "un momento" : hace + " min"}` : ""}.</div>}</div>
         </div>}
         {jornada === undefined || servicios === null ? <div className="dm-card"><p className="dm-sub">Cargando tus rutas…</p></div> : <>
-          {!jornada && <EmpezarDia chofer={chofer} placaSugerida={(servicios[0] || {}).unidadPlaca || ""} llamar={llamar} subir={subir} onListo={() => { setVuelta(v => v + 1); avisar("☀️ ¡Listo! Ya puedes salir a tu ruta."); }}/>}
-          {cerrado && <div className="dm-card dm-vacio"><div>🌙</div><h2 className="dm-titulo">Tu día está cerrado</h2><p className="dm-sub">¡Buen descanso! Nos vemos mañana.</p></div>}
+          {!jornada && <EmpezarDia chofer={chofer} placaSugerida={(servicios[0] || {}).unidadPlaca || ""} llamar={llamar} subir={subir} onListo={() => { setVuelta(v => v + 1); avisar("Listo. Ya puedes salir a tu ruta."); }}/>}
+          {cerrado && <div className="dm-card dm-vacio"><div><Moon size={40} strokeWidth={1.6}/></div><h2 className="dm-titulo">Tu día está cerrado</h2><p className="dm-sub">¡Buen descanso! Nos vemos mañana.</p></div>}
           {errorRutas && <div className="dm-card"><Falla>{errorRutas}</Falla></div>}
-          {servicios.length === 0 && !errorRutas && !cerrado && <div className="dm-card dm-vacio"><div>🗺️</div><h2 className="dm-titulo">Sin rutas por ahora</h2><p className="dm-sub">Cuando la oficina te asigne una, aparece aquí sola.</p></div>}
+          {servicios.length === 0 && !errorRutas && !cerrado && <div className="dm-card dm-vacio"><div><Mapa size={40} strokeWidth={1.6}/></div><h2 className="dm-titulo">Sin rutas por ahora</h2><p className="dm-sub">Cuando la oficina te asigne una, aparece aquí sola.</p></div>}
           {cola.length > 0 && <div className="dm-card" style={{ borderLeft: "5px solid #f59e0b" }}>
-            <b>📶 {cola.length} {cola.length === 1 ? "entrega guardada" : "entregas guardadas"} sin señal</b>
+            <b><WifiOff size={16} style={{ verticalAlign: -3 }}/> {cola.length} {cola.length === 1 ? "entrega guardada" : "entregas guardadas"} sin señal</b>
             <p className="dm-sub" style={{ margin: "4px 0 0" }}>Se mandan solas cuando vuelva la señal. No cierres sesión.</p>
             {cola.filter(x => x.error).map(x => <Falla key={x.id}>{x.paradaNombre || "Una entrega"}: {x.error}. Avisa a la oficina.</Falla>)}
             <button onClick={sincronizar} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Intentar mandar ahora</button></div>}
           {servicios.map(s => <Servicio key={s.id} db={db} chofer={chofer} servicio={s} jornadaAbierta={jornadaAbierta} llamar={llamar} subir={subir} mandarAhora={mandarAhora} avisar={avisar}
             enCola={cola.map(x => x.id)} onEnCola={() => setCola(leerCola(almacenLocal()))}
             onPaso={(id, v) => setAvance(x => ({ ...x, [id]: v }))}/>)}
-          {jornadaAbierta && <button onClick={() => setGastando(true)} className="dm-btn dm-linea" style={{ margin: "4px 0 12px" }}>⛽ Gasolina o gasto</button>}
+          {jornadaAbierta && <button onClick={() => setGastando(true)} className="dm-btn dm-linea" style={{ margin: "4px 0 12px" }}><Fuel size={19}/> Gasolina o gasto</button>}
           {/* Siempre puede registrar su salida (se miden retardo y tiempo extra). Con una ruta local sin terminar, la oficina recibe aviso. */}
           {jornadaAbierta && !enRuta?.foraneo && <div className="dm-pie"><div>
             {enRuta && <p className="dm-sub" style={{ margin: "0 0 8px", textAlign: "center" }}>Tu ruta {enRuta.folio} sigue en curso. Si cierras tu día ahora, la oficina recibe aviso.</p>}
-            <button onClick={terminar} className={"dm-btn " + (enRuta ? "dm-linea" : "dm-azul")}>🏁 Terminar mi día</button></div></div>}
+            <button onClick={terminar} className={"dm-btn " + (enRuta ? "dm-linea" : "dm-azul")}><Flag size={19}/> Terminar mi día</button></div></div>}
           {jornadaAbierta && enRuta?.foraneo && <div className="dm-card" style={{ textAlign: "center" }}>
             <p className="dm-sub" style={{ marginTop: 0 }}>Ruta foránea{enRuta.regresoEstimado ? ` · regreso estimado ${enRuta.regresoEstimado}` : ""}. Al terminar de manejar hoy, cierra tu día; mañana haces check-in otra vez.</p>
-            <button onClick={terminar} className="dm-btn dm-linea">🌙 Terminar mi día (sigo mañana)</button></div>}
+            <button onClick={terminar} className="dm-btn dm-linea"><Moon size={19}/> Terminar mi día (sigo mañana)</button></div>}
         </>}
       </div>
     </div>
