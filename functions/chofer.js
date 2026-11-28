@@ -12,7 +12,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { ordenarParadas, clasificarRuta, fechaMasDias } from "./lib/rutas.js";
 import { fusionarClaims } from "./permisos.js";
 import { actualizarQuieto, actualizarFueraDeRuta, lineaDeParadas, alertasChoferes, UMBRALES_CHOFER, TIPOS_ALERTA_CHOFER, TITULO_ALERTA, MOTIVOS_SIN_RUTA } from "./lib/vigilancia.js";
-import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada } from "./lib/jornadaReglas.js";
+import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida } from "./lib/jornadaReglas.js";
 import { defineSecret } from "firebase-functions/params";
 import { TIPOS_GASTO, revisarCarga, rendimientoHistorico } from "./lib/gasolina.js";
 import { coleccionDeAlerta } from "./lib/avisosOficina.js";
@@ -492,7 +492,8 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
     if(!j.exists) throw falla("failed-precondition", "No tienes una jornada abierta");
     if(j.data().estado === "Cerrada") return { yaEstaba: true };
     const kmIni = Number(j.data().odometroKm);
-    if(Number.isFinite(kmIni) && km < kmIni) throw falla("invalid-argument", `Los kilómetros (${km}) son menos que los de la mañana (${kmIni}). Revisa el tablero.`);
+    const errKm = errorKmSalida(kmIni, km);
+    if(errKm) throw falla("invalid-argument", errKm);
     tx.update(ref, { estado: "Cerrada", checkOutEn: ahora(), ubicacionSalida: pos, precisionSalidaM: Number.isFinite(precisionM) ? Math.round(precisionM) : null,
       odometroFinalKm: km, kmRecorridos: Number.isFinite(kmIni) ? km - kmIni : null, fotosSalida: fotos, dudasSalida: dudas,
       ...(foranea ? { descansoEnRuta: true, servicioForaneoId: enRuta.docs[0].id } : {}),

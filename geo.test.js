@@ -113,8 +113,9 @@ describe("cierre de parada", () => {
 
 describe("check-in de jornada", () => {
   it("exige selfie, placas, fotos de placas y odómetro, kilometraje y combustible", () => {
-    expect(validarCheckIn({}).errores).toEqual(["Selfie", "Placas de la unidad", "Foto de las placas", "Foto del odómetro", "Kilometraje", "Nivel de combustible"]);
+    expect(validarCheckIn({}).errores).toEqual(["Selfie", "Placas de la unidad", "Foto de las placas", "Foto del odómetro", "Kilómetros que marca el tablero (no puede ser 0)", "Nivel de combustible"]);
+    expect(validarCheckIn({ selfieRuta: "a", unidadPlaca: "ABC123", fotoPlacasRuta: "b", fotoOdometroRuta: "c", odometroKm: 0, combustiblePct: 75 }).ok).toBe(false);   // 0 km no es un tablero real
     expect(validarCheckIn({ selfieRuta: "a", unidadPlaca: "ABC123", fotoPlacasRuta: "b", fotoOdometroRuta: "c", odometroKm: 120500, combustiblePct: 75 })).toEqual({ ok: true, errores: [] });
-    expect(validarCheckIn({ selfieRuta: "a", unidadPlaca: "ABC123", fotoPlacasRuta: "b", fotoOdometroRuta: "c", odometroKm: -1, combustiblePct: 130 }).errores).toEqual(["Kilometraje", "Nivel de combustible"]);
+    expect(validarCheckIn({ selfieRuta: "a", unidadPlaca: "ABC123", fotoPlacasRuta: "b", fotoOdometroRuta: "c", odometroKm: -1, combustiblePct: 130 }).errores).toEqual(["Kilómetros que marca el tablero (no puede ser 0)", "Nivel de combustible"]);
   });
 });

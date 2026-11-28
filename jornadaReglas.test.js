@@ -85,3 +85,16 @@ describe("tiempo de la jornada contra su horario (7:00–17:00)", () => {
     expect(tiempoJornada({ checkInMs: t("18:00"), checkOutMs: t("20:00") })).toMatchObject({ despuesDeSalidaMin: 120, extraMin: 120 });
   });
 });
+
+import { errorKmSalida, KM_MAX_DIA } from "./functions/lib/jornadaReglas.js";
+describe("kilómetros de salida (casos reales del 26-nov)", () => {
+  it("rechaza lo imposible y deja pasar lo normal", () => {
+    expect(errorKmSalida(19942, 190942)).toMatch(/171,000 km en un día/);          // Elías: un dígito de más
+    expect(errorKmSalida(62300, 62302)).toBe("");                                  // normal
+    expect(errorKmSalida(62300, 62250)).toMatch(/son menos que los de la mañana/);
+    expect(errorKmSalida(15512, 15512 + KM_MAX_DIA)).toBe("");
+    expect(errorKmSalida(15512, 15512 + KM_MAX_DIA + 1)).toMatch(/no es posible/);
+    expect(errorKmSalida(15512, 0)).toMatch(/Escribe los kilómetros/);
+    expect(errorKmSalida(0, 1234567)).toBe("");                                    // sin km de la mañana no se puede comparar (la entrada ya no acepta 0)
+  });
+});
