@@ -101,7 +101,10 @@ service cloud.firestore {
 
     /* ── Perfiles RBAC ── */
     match /dmov_usuarios/{uid} {
-      allow read: if noAnon();                    // resolución + claim por email
+      /* Cada quien lee su propio perfil; la lista completa solo la ve la oficina (con perfil activo).
+         (Antes cualquier sesión, incluso de chofer, podía listar correos, roles y PIN cifrados.) */
+      allow get: if noAnon() && (request.auth.uid == uid || esOficina());
+      allow list: if esOficina();
       // Self-signup never grants office/admin privileges. No email-based role claim.
       allow create: if (esAdmin() && uid != request.auth.uid)
         || (noAnon() && request.auth.uid == uid
