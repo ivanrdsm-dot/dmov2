@@ -143,16 +143,16 @@ function marcarCambio(lote, refS, of, partes){
    unos minutos (hora de Google, no del celular). Se guarda su huella (md5) para que no se puedan cambiar. */
 async function sellarFotos(rutas, prefijo){
   const out = {}, problemas = [];
-  for(const [k, ruta] of Object.entries(rutas)){
-    const r = txt(ruta, 400);
-    if(!r.startsWith(prefijo)) throw falla("invalid-argument", "Las fotos deben tomarse desde la app");
-    let meta = null;
-    try { [meta] = await getStorage().bucket().file(r).getMetadata(); } catch { meta = null; }
-    const v = revisarFotoJornada(meta, Date.now());
+  const lista = Object.entries(rutas).map(([k, ruta]) => [k, txt(ruta, 400)]);
+  for(const [, r] of lista) if(!r.startsWith(prefijo)) throw falla("invalid-argument", "Las fotos deben tomarse desde la app");
+  /* Las fotos se revisan al mismo tiempo (antes una por una). */
+  const metas = await Promise.all(lista.map(([, r]) => getStorage().bucket().file(r).getMetadata().then(x => x[0]).catch(() => null)));
+  lista.forEach(([k, r], i) => {
+    const meta = metas[i], v = revisarFotoJornada(meta, Date.now());
     if(!v.ok) throw falla("failed-precondition", v.motivo);
     if(v.aviso) problemas.push(v.aviso);
     out[k] = { ruta: r, md5: v.md5, bytes: v.bytes, subidaEnMs: v.subidaEnMs, selloCliente: meta?.metadata?.sello || "" };
-  }
+  });
   return { fotos: out, problemas };
 }
 
@@ -284,17 +284,20 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
     return true;
   });
   if(creada){
-    await cerrarSinSalida(db().collection("jornadas").where("choferId", "==", chofer.id), fecha);
-    await db().doc("ubicaciones/" + chofer.id).set({ choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: "", servicioFolio: "", lat: pos.lat, lng: pos.lng,
-      tMs: Number.isFinite(posTMs) && posTMs <= Date.now() + 60000 ? posTMs : Date.now(), precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, confiable: d.simulada !== true, origen: "check-in", actualizadoEn: ahora() });
-    if(dudas.length) await alerta({ type: d.simulada === true ? "ubicacion_simulada" : "checkin_dudoso", choferId: chofer.id, choferNombre: chofer.nombre || "",
-      msg: `Check-in de ${chofer.nombre || "chofer"} con dudas: ${dudas.join(", ")}`, lat: pos.lat, lng: pos.lng });
-    /* Aviso al celular del director: quién, a qué hora, si llegó tarde y DÓNDE está (toca y abre el mapa). */
-    await alerta({ type: ll.tarde ? "checkin_tarde" : "checkin_registrado", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "",
-      msg: `${chofer.nombre || "Chofer"} · ${horaCDMX(Date.now())}${ll.tarde ? ` · ${ll.tardeMin} min tarde` : ""} · ${textoLugar(lugar, pos)}${placa ? " · " + placa : ""}`, lat: pos.lat, lng: pos.lng });
-    if(otraUnidad) await alerta({ type: "unidad_no_coincide", choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng,
-      msg: `${chofer.nombre || "Chofer"} hizo check-in con la camioneta ${placa}, pero su ruta de hoy es con ${placaRuta}.` });
-    await revisarZona(chofer, pos, "en su check-in").catch(e => console.warn("zona", e?.message));
+    /* Todo lo que sigue es independiente: se hace al mismo tiempo para responder rápido al chofer. */
+    await Promise.all([
+      cerrarSinSalida(db().collection("jornadas").where("choferId", "==", chofer.id), fecha).catch(e => console.warn("cerrar días", e?.message)),
+      db().doc("ubicaciones/" + chofer.id).set({ choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: "", servicioFolio: "", lat: pos.lat, lng: pos.lng,
+        tMs: Number.isFinite(posTMs) && posTMs <= Date.now() + 60000 ? posTMs : Date.now(), precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, confiable: d.simulada !== true, origen: "check-in", actualizadoEn: ahora() }),
+      dudas.length ? alerta({ type: d.simulada === true ? "ubicacion_simulada" : "checkin_dudoso", choferId: chofer.id, choferNombre: chofer.nombre || "",
+        msg: `Check-in de ${chofer.nombre || "chofer"} con dudas: ${dudas.join(", ")}`, lat: pos.lat, lng: pos.lng }) : null,
+      /* Aviso al celular del director: quién, a qué hora, si llegó tarde y DÓNDE está (toca y abre el mapa). */
+      alerta({ type: ll.tarde ? "checkin_tarde" : "checkin_registrado", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "",
+        msg: `${chofer.nombre || "Chofer"} · ${horaCDMX(Date.now())}${ll.tarde ? ` · ${ll.tardeMin} min tarde` : ""} · ${textoLugar(lugar, pos)}${placa ? " · " + placa : ""}`, lat: pos.lat, lng: pos.lng }),
+      otraUnidad ? alerta({ type: "unidad_no_coincide", choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng,
+        msg: `${chofer.nombre || "Chofer"} hizo check-in con la camioneta ${placa}, pero su ruta de hoy es con ${placaRuta}.` }) : null,
+      revisarZona(chofer, pos, "en su check-in").catch(e => console.warn("zona", e?.message)),
+    ]);
   }
   return { ok: true, fecha, yaExistia: !creada, llegoTarde: ll.tarde, tardeMin: ll.tardeMin };
 });
