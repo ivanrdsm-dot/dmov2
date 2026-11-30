@@ -8,6 +8,7 @@ import { collection, onSnapshot, query, where, limit } from "firebase/firestore"
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { Check, ChevronLeft, Clock, RotateCcw, TriangleAlert } from "lucide-react";
 import { planDelDia, MOTIVOS } from "./planDia.ts";
+import { errorParaPantalla } from "./errores.js";
 
 const AsignarRuta = lazy(() => import("./AsignarRuta.jsx"));
 const Seguimiento = lazy(() => import("./AsignarRuta.jsx").then(m => ({ default: m.BotonSeguimiento })));
@@ -56,7 +57,7 @@ function Fila({ f, app, onAsignar }){
     if(motivo === "otro" && !nota.trim()) return setError("Escribe el motivo");
     setOcupado(true); setError("");
     try { await httpsCallable(getFunctions(app, "us-central1"), "oficinaDiaSinRuta")({ choferId: f.id, motivo, nota: nota.trim() }); setAbierto(false); }
-    catch(e){ setError(String(e?.message || "No se pudo guardar").replace(/^(functions\/[a-z-]+:?\s*|Firebase:\s*)/i, "")); }
+    catch(e){ setError(errorParaPantalla(e, "plan-del-dia", { app })); }
     setOcupado(false);
   };
   const estado = { con_ruta: { c: VERDE, t: "Con ruta: " + f.rutas.join(", ") }, justificado: { c: GRIS, t: "No sale: " + f.motivo + (f.nota ? " · " + f.nota : "") },

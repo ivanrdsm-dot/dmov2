@@ -26,7 +26,7 @@ export default function ReporteDia({ db, dia, setDia, hoy, choferes = [], jornad
   }, [db, dia]);
   useEffect(() => {
     getDocs(query(collection(db, "dmov_usuarios"), limit(100))).then(s => setUsuarios(s.docs.map(d => ({ id: d.id, ...d.data() })))).catch(() => {});
-    getDocs(query(collection(db, "unidades"), limit(200))).then(s => setPlacas(s.docs.map(d => d.data()).filter(u => u.status !== "Baja").map(u => u.placa || ""))).catch(() => {});
+    getDocs(query(collection(db, "unidades"), limit(200))).then(s => setPlacas(s.docs.map(d => d.data()).filter(u => u.status !== "Baja" && u.autorizada === true).map(u => u.placa || ""))).catch(() => {});
   }, [db]);
   /* Rutas que aparecen en las alertas del día aunque su fecha sea otra (p. ej. una ruta adelantada). */
   useEffect(() => {

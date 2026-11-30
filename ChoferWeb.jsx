@@ -455,6 +455,7 @@ function useFotoSubida({ gps, titulo, rutaDe, subir }){
 const miniDataURL = async b => { try { return await blobADataURL(await comprimir(b, 240, 0.6)); } catch { return ""; } };
 
 export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
+  const lista = Array.isArray(chofer?.placas) ? chofer.placas : [];
   const gps = useGpsListo(llamar);
   const [fotos, setFotos] = useState({});   // clave → { archivo, t, estado: subiendo|lista|error, ruta, mini }
   const subidas = useRef({});               // clave → promesa de la subida (ruta)
@@ -527,7 +528,15 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
       </div>
       {subiendo > 0 && <p className="dm-sub" style={{ fontSize: 13, marginTop: 8 }}>Guardando {subiendo} foto{subiendo > 1 ? "s" : ""}… puedes seguir llenando.</p>}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <div><div className="dm-et">Placas</div><input className="dm-in" value={placa} onChange={e => setPlaca(e.target.value.toUpperCase())} placeholder="ABC1234" autoCapitalize="characters"/></div>
+        {/* Solo las camionetas autorizadas por el director: se elige de un toque (sin escribir). */}
+        {lista.length ? <div style={{ gridColumn: "1 / -1" }}><div className="dm-et">Tu camioneta</div>
+          <div role="radiogroup" aria-label="Tu camioneta" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(130px,1fr))", gap: 8 }}>
+            {lista.map(u => { const sel = placa.replace(/[^A-Z0-9]/g, "") === u.placa;
+              return <button key={u.placa} type="button" role="radio" aria-checked={sel} onClick={() => setPlaca(u.placa)} className={"dm-btn " + (sel ? "dm-azul" : "dm-linea")}
+                style={{ minHeight: 58, padding: "8px 10px", display: "grid", gap: 2, textAlign: "center" }}>
+                <span style={{ fontWeight: 700, letterSpacing: ".04em" }}>{u.placa}</span>{u.modelo && <span style={{ fontSize: 12, opacity: .8, fontWeight: 500 }}>{u.modelo}</span>}</button>; })}
+          </div></div>
+          : <div><div className="dm-et">Placas</div><input className="dm-in" value={placa} onChange={e => setPlaca(e.target.value.toUpperCase())} placeholder="ABC1234" autoCapitalize="characters"/></div>}
         <div><div className="dm-et">Kilómetros</div><input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85230"/></div>
       </div>
       <div className="dm-et">Gasolina</div>
@@ -884,7 +893,7 @@ export default function ChoferWeb({ db, auth, app }){
     if(usuario.isAnonymous || !usuario.email){ setErrorCuenta("Esta sesión no es de chofer."); return; }
     llamar("choferRegistrarDispositivo", { modelo: navigator.userAgent.slice(0, 80), nativo: NATIVO, appVersion: VERSION_APP })
       /* Token nuevo: trae el permiso de subir sus fotos (choferId dentro de la cuenta). */
-      .then(async r => { await usuario.getIdToken(true).catch(() => {}); setChofer({ id: r.choferId, nombre: r.nombre }); })
+      .then(async r => { await usuario.getIdToken(true).catch(() => {}); setChofer({ id: r.choferId, nombre: r.nombre, placas: Array.isArray(r.placas) ? r.placas : [] }); })
       .catch(e => setErrorCuenta(mensaje(e)));
   }, [usuario, llamar, intentoCuenta]);
 

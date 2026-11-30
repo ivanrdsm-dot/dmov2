@@ -62,6 +62,17 @@ service cloud.firestore {
     match /mensajes/{id}             { allow read, create, update: if esOficina(); allow delete: if false; }
     match /alertas/{id}              { allow read, create: if esOficina(); allow update: if esAdmin(); allow delete: if false; }
     match /alertas_director/{id}     { allow read, update: if esAdmin(); allow create, delete: if false; }   // auditoría: solo el director; las escribe el servidor
+    match /mensajes_salientes/{id}   { allow read: if esAdmin(); allow write: if false; }   // reportes al teléfono del director: los escribe el servidor
+    match /auditoria_cambios/{id}    { allow read: if esAdmin(); allow write: if false; }   // cambios hechos por el sistema (p. ej. lista de placas)
+    /* Errores de la app: cualquiera con sesión los deja (sin ver los de nadie); solo el director los lee. Operaciones nunca ve detalles técnicos. */
+    match /errores_app/{id} {
+      allow create: if noAnon() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'rol', 'donde', 'codigo', 'detalle', 'en', 'pantalla', 'version'])
+        && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 1000
+        && request.resource.data.donde is string && request.resource.data.donde.size() <= 120;
+      allow read: if esAdmin();
+      allow update, delete: if false;
+    }
     /* Autorizaciones del aviso de privacidad: cada quien consulta la suya (por el nombre del documento); el director ve todas.
        Solo el servidor escribe (aceptarAvisoPrivacidad); nada se borra. */
     /* Asistencia de la oficina: cada quien consulta la suya (por el nombre del documento); el director todas. Solo escribe el servidor. */

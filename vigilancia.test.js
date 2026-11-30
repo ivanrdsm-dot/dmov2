@@ -103,7 +103,7 @@ import { avisoDeAlerta } from "./functions/lib/avisosOficina.js";
 describe("avisos al celular de la oficina", () => {
   it("solo las alertas de choferes, con quién y qué pasó", () => {
     expect(avisoDeAlerta({ id: "a1", type: "detenido", choferNombre: "Israel", message: "Israel lleva 25 min detenido" })).toEqual({ title: "⏸️ Chofer detenido", body: "Israel lleva 25 min detenido", tag: "alerta-a1", url: "/?v=operacion", soloDirector: false });
-    expect(avisoDeAlerta({ id: "a2", type: "sos", choferNombre: "Elías", msg: "SOS del chofer" }).title).toBe("🚨 SOS del chofer · Elías");
+    expect(avisoDeAlerta({ id: "a2", type: "sos", choferNombre: "Elías", msg: "SOS del chofer" }).title).toBe("El chofer pidió ayuda · Elías");
     /* Cada ruta que asigna operaciones le llega SOLO al director, aunque nazca cerrada (es informativa). */
     const r = avisoDeAlerta({ id: "a3", type: "ruta_asignada", informativa: true, atendida: true, choferNombre: "Elías", msg: "Ilse asignó SRV-2026-0004 · TACRE · 2026-11-27 · Elías" });
     expect(r).toMatchObject({ title: "🚚 Ruta asignada", soloDirector: true });

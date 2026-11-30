@@ -9,7 +9,7 @@ import { logger } from "firebase-functions";
 import { createHash } from "node:crypto";
 import webpush from "web-push";
 import { suscripcionValida } from "./lib/seguimiento.js";
-import { avisoDeAlerta } from "./lib/avisosOficina.js";
+import { avisoDeAlerta, textoReporte } from "./lib/avisosOficina.js";
 
 const VAPID_PRIVADA = defineSecret("VAPID_PRIVATE_KEY");
 const OPC = { region: "us-central1", maxInstances: 5, memory: "256MiB", timeoutSeconds: 30 };
@@ -36,7 +36,19 @@ export const oficinaAvisos = onCall(OPC, async req => {
   return { ok: true };
 });
 
+/* Reporte al teléfono del director (sistema/empresa.telefonoReportes). Sin canal conectado queda en cola, marcado "sin_canal". */
+async function encolarReporte(ev){
+  const datos = ev.data?.data() || {}, texto = textoReporte(datos);
+  if(!texto) return;
+  const emp = await getFirestore().doc("sistema/empresa").get(), tel = String(emp.data()?.telefonoReportes || "").replace(/\D/g, "");
+  if(tel.length !== 10) return;
+  const canal = String(emp.data()?.canalReportes || "");
+  await getFirestore().collection("mensajes_salientes").doc(ev.data.ref.parent.id + "_" + ev.params.aid).create({ destino: tel, texto, tipo: datos.type || "",
+    alerta: ev.data.ref.path, canal: canal || null, estado: canal ? "por_enviar" : "sin_canal", creadoEn: FieldValue.serverTimestamp() }).catch(() => {});
+}
+
 async function mandarAviso(ev){
+  await encolarReporte(ev).catch(e => logger.warn("reporte al teléfono", { error: e?.message }));
   const n = avisoDeAlerta({ id: ev.params.aid, ...(ev.data?.data() || {}) });
   if(!n) return;
   const publica = String(process.env.VAPID_PUBLIC_KEY || ""), privada = String(VAPID_PRIVADA.value() || "");

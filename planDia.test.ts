@@ -99,3 +99,30 @@ describe("aviso del plan del día a operaciones", () => {
     expect(avisoPlan({ id: "z", type: "plan_pendiente", message: "Faltan 2…" })).toMatchObject({ title: "Plan del día: faltan choferes", soloDirector: false });
   });
 });
+
+import { textoReporte, coleccionDeAlerta as colAl, AVISOS_PARA_OPERACIONES as PARA_OPS } from "./functions/lib/avisosOficina.js";
+import { mensajeAmable } from "./errores.js";
+describe("reportes al teléfono del director", () => {
+  it("lleva fecha, hora, qué pasó y el detalle; sin emojis ni errores técnicos", () => {
+    const t = textoReporte({ type: "ruta_iniciada", choferNombre: "ENRIQUE VITE", msg: "ENRIQUE VITE inició SRV-2026-0010 (Canon) · placas KV1043A · En ruta" }, Date.parse("2026-11-30T14:10:00Z"));
+    expect(t).toContain("D Movimiento · Ruta iniciada");
+    expect(t).toContain("30/11/2026");
+    expect(t).toContain("08:10");
+    expect(t).toContain("placas KV1043A");
+    expect(textoReporte({ type: "cotizacion_por_aprobar", msg: "x" })).toBe("");
+    expect(textoReporte({ type: "checkout_registrado", msg: "🏁 Salida de Elías" })).not.toMatch(/🏁/);
+  });
+  it("inicio y fin de ruta son del director; operaciones no los recibe", () => {
+    expect(colAl("ruta_iniciada")).toBe("alertas_director");
+    expect(colAl("ruta_terminada")).toBe("alertas_director");
+    expect(PARA_OPS.includes("ruta_iniciada")).toBe(false);
+  });
+});
+describe("errores para personas", () => {
+  it("muestra los mensajes de operación y esconde los técnicos", () => {
+    expect(mensajeAmable({ code: "functions/failed-precondition", message: "Primero haz tu check-in de hoy" })).toBe("Primero haz tu check-in de hoy");
+    expect(mensajeAmable({ code: "functions/internal", message: "internal" })).toMatch(/No se pudo completar/);
+    expect(mensajeAmable({ code: "permission-denied", message: "Missing or insufficient permissions." })).toMatch(/No se pudo completar/);
+    expect(mensajeAmable(new TypeError("Cannot read properties of undefined (reading 'id')"))).toMatch(/No se pudo completar/);
+  });
+});

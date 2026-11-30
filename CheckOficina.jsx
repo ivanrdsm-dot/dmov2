@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 export { useAsistenciaOficina } from "./asistenciaOficina.js";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { getStorage, ref as refStorage, uploadBytes } from "firebase/storage";
+import { errorParaPantalla } from "./errores.js";
 import { CamaraEnVivo, conSello, lineasSello, metaSello, posicionAhora } from "./ChoferWeb.jsx";
 
 const AZUL = "#042552", NARANJA = "#F27B13", ROJO = "#b91c1c", GRIS = "#56637a";
@@ -37,7 +38,7 @@ export default function CheckOficina({ app, usuario, modo = "entrada", onListo, 
       await httpsCallable(getFunctions(app, "us-central1"), entrada ? "oficinaCheckIn" : "oficinaCheckOut")({ selfieRuta: ruta, lat: p.coords.latitude, lng: p.coords.longitude,
         precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()) });
       onListo?.();
-    } catch(e){ setError(String(e?.message || "No se pudo. Intenta otra vez.").replace(/^(functions\/[a-z-]+:?\s*|Firebase:\s*)/i, "")); }
+    } catch(e){ setError(errorParaPantalla(e, "asistencia-oficina-" + modo, { app })); }
     setPaso("");
   };
   return (

@@ -11,6 +11,7 @@ import { A, BLUE, GREEN, ROSE, AMBER, MUTED, TEXT, BORDER, DISP, MONO, boton, ca
 import { correoDeChofer, telefono10 } from "./lugares.ts";
 import { BuscadorLugar, PegarLista, TarjetaParada } from "./BuscadorLugar.jsx";
 import EditarRuta from "./EditarRuta.jsx";
+import { errorParaPantalla } from "./errores.js";
 import { guardarBorrador, leerBorrador, quitarBorrador, guardarPendiente, leerPendiente } from "./borradorRuta.js";
 const almacen = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -40,7 +41,7 @@ const fechaMas = (f, n) => { const d = new Date(f + "T12:00:00Z"); d.setUTCDate(
 /* "JOSE ELIAS MUÑOZ DIAZ" → "Elías Muñoz": nombre y primer apellido, sin el "José" de cajón. */
 const nombreCorto = n => { const ps = String(n || "").trim().replace(/^jos[eé]\s+/i, "").split(/\s+/).slice(0, 2);
   return ps.map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join(" ") || "Chofer"; };
-const mensajeError = e => String(e?.message || "No se pudo").replace(/^(functions\/[a-z-]+:?\s*)/i, "");
+const mensajeError = e => errorParaPantalla(e, "asignar-ruta");
 const Paso = ({ n, titulo, children }) => (
   <div style={{ background: "#fff", border: "1px solid " + BORDER, borderRadius: 16, padding: "16px 18px", marginBottom: 14 }}>
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
@@ -158,7 +159,8 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
 
   /* Choferes de prueba: solo los ve el director (Ilse no les asigna rutas reales por error). */
   const activos = choferes.filter(c => c.status !== "Inactivo" && c.activo !== false && !c.baja && (!c.prueba || esAdmin)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
-  const camionetas = unidades.filter(u => u.status !== "Baja").map(u => String(u.placa || u.placas || u.id).toUpperCase()).sort();
+  /* Solo las placas de la lista autorizada del director. */
+  const camionetas = unidades.filter(u => u.status !== "Baja" && u.autorizada === true).map(u => String(u.placa || u.placas || u.id).toUpperCase()).sort();
   const nombresClientes = [...new Set(cuentas.map(c => String(c.nombre || "").trim()).filter(Boolean))].sort();
   const chofer = activos.find(c => c.id === choferId);
   const ocupadoHoy = id => delDia.find(s => (s.choferId === id || s.segundoChoferId === id) && ["Asignada", "En ruta"].includes(s.estado));

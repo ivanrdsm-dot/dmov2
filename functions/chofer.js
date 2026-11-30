@@ -12,7 +12,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { ordenarParadas, clasificarRuta, fechaMasDias } from "./lib/rutas.js";
 import { fusionarClaims } from "./permisos.js";
 import { actualizarQuieto, actualizarFueraDeRuta, lineaDeParadas, alertasChoferes, UMBRALES_CHOFER, TIPOS_ALERTA_CHOFER, TITULO_ALERTA, MOTIVOS_SIN_RUTA } from "./lib/vigilancia.js";
-import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida } from "./lib/jornadaReglas.js";
+import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida, KM_ODOMETRO_MAX } from "./lib/jornadaReglas.js";
 import { defineSecret } from "firebase-functions/params";
 import { TIPOS_GASTO, revisarCarga, rendimientoHistorico } from "./lib/gasolina.js";
 import { coleccionDeAlerta } from "./lib/avisosOficina.js";
@@ -61,6 +61,13 @@ async function oficinaDe(req, { admin = false } = {}){
 const actorChofer = c => ({ actorUid: "chofer:" + c.id, actorNombre: c.nombre || c.id, actorRol: "chofer" });
 const actorOficina = o => ({ actorUid: o.uid, actorNombre: o.nombre, actorRol: o.rol });
 const eventoServicio = (tx, servicioId, datos) => tx.set(db().collection(`servicios/${servicioId}/eventos`).doc(), { ...datos, ts: ahora() });
+/* Placas autorizadas por el director (Flota → "Autorizada"): son las únicas que el chofer puede elegir. */
+const normPlaca = p => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+async function placasAutorizadas(){
+  const s = await db().collection("unidades").where("autorizada", "==", true).limit(100).get();
+  return s.docs.map(d => ({ placa: normPlaca(d.data().placa || d.id), modelo: String(d.data().modelo || d.data().tipo || "") })).filter(x => x.placa).sort((a, b) => a.placa.localeCompare(b.placa));
+}
+const hhmmCDMX = (ms = Date.now()) => new Date(ms).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false });
 const alerta = (datos) => db().collection(coleccionDeAlerta(datos.type)).add({ atendida: false, ts: ahora(), titulo: TITULO_ALERTA[datos.type] || "Alerta de chofer", ...datos });
 
 /* ── Dónde está y si tiene sentido que esté ahí ─────────────────────────── */
@@ -231,7 +238,7 @@ export const choferRegistrarDispositivo = onCall(OPC, async req => {
       cambioAAppUsadoEn: ahora(), cambioAAppHasta: FieldValue.delete(), appVersion, ultimoAccesoApp: ahora() });
     await alerta({ type: "cambio_a_app", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "",
       msg: `${chofer.nombre || "Chofer"} ya usa la app nativa (versión ${appVersion}).` });
-    return { ok: true, choferId: chofer.id, nombre: chofer.nombre || "", cambioAApp: true };
+    return { ok: true, choferId: chofer.id, nombre: chofer.nombre || "", cambioAApp: true, placas: await placasAutorizadas().catch(() => []) };
   }
   if(chofer.dispositivoId && chofer.dispositivoId !== disp){
     await alerta({ type: "dispositivo_no_autorizado", choferId: chofer.id, choferNombre: chofer.nombre || "", msg: `Intento de entrar desde otro equipo${nativo ? " (app nativa)" : ""}` });
@@ -239,7 +246,7 @@ export const choferRegistrarDispositivo = onCall(OPC, async req => {
   }
   if(!chofer.dispositivoId) await ref.update({ dispositivoId: disp, dispositivoModelo: txt(req.data?.modelo, 80), dispositivoRegistradoEn: ahora() });
   if(nativo) await ref.update({ appVersion, ultimoAccesoApp: ahora() });
-  return { ok: true, choferId: chofer.id, nombre: chofer.nombre || "" };
+  return { ok: true, choferId: chofer.id, nombre: chofer.nombre || "", placas: await placasAutorizadas().catch(() => []) };
 });
 
 /** Check-in de jornada: selfie + inspección de unidad, sellado con hora del servidor. Uno por día. */
@@ -253,6 +260,10 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
   if(!coordenadaValida(pos)) throw falla("failed-precondition", "No llegó tu ubicación. Prende el GPS y permite la ubicación para hacer tu check-in.");
   const fecha = fechaCDMX(), ref = db().doc(`jornadas/${chofer.id}_${fecha}`);
   if((await ref.get()).exists) return { ok: true, fecha, yaExistia: true };
+  /* Solo camionetas de la lista autorizada del director. */
+  const placaElegida = normPlaca(d.unidadPlaca), unidadElegida = await db().doc("unidades/" + placaElegida).get();
+  if(!unidadElegida.exists || unidadElegida.data().autorizada !== true)
+    throw falla("failed-precondition", `La placa ${placaElegida || "que escribiste"} no está en la lista autorizada. Elige tu camioneta de la lista; si no aparece, avisa al director.`);
   const { fotos, problemas } = await sellarFotos({ selfie: d.selfieRuta, placas: d.fotoPlacasRuta, odometro: d.fotoOdometroRuta }, prefijo);
   const dudas = [...problemas,
     ...(Number.isFinite(precisionM) && precisionM > 150 ? [`GPS impreciso (±${Math.round(precisionM)} m)`] : []),
@@ -274,7 +285,7 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
     const [u, previas] = await Promise.all([db().doc("unidades/" + placa).get(), db().collection("jornadas").where("unidadPlaca", "==", txt(d.unidadPlaca, 20).toUpperCase()).limit(60).get()]);
     if(!u.exists) dudas.push(`la placa ${placa} no está en Flota`);
     const ult = previas.docs.map(x => x.data()).filter(x => x.choferId !== chofer.id || x.fecha !== fecha)
-      .map(x => ({ km: Math.max(Number(x.odometroFinalKm) || 0, Number(x.odometroKm) || 0), quien: x.choferNombre || "", fecha: x.fecha })).sort((a, b) => b.km - a.km)[0];
+      .map(x => ({ km: Math.max(...[x.odometroFinalKm, x.odometroKm].map(Number).filter(k => k > 0 && k < KM_ODOMETRO_MAX), 0), quien: x.choferNombre || "", fecha: x.fecha })).sort((a, b) => b.km - a.km)[0];
     const km = Number(d.odometroKm);
     if(ult && ult.km > 0 && Number.isFinite(km) && km < ult.km - 5) dudas.push(`odómetro ${km.toLocaleString("es-MX")} km, menor al último de ${placa} (${ult.km.toLocaleString("es-MX")} km, ${ult.quien} ${ult.fecha})`);
   }
@@ -322,6 +333,8 @@ export const choferIniciarRuta = onCall(OPC, async req => {
     tx.update(ref, { estado: "En ruta", "estadoTs.En ruta": ahora(), actualizadoEn: ahora() });
     eventoServicio(tx, servicio.id, { tipo: "estado", de: "Asignada", a: "En ruta", ...actorChofer(chofer) });
   });
+  await alerta({ type: "ruta_iniciada", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id,
+    msg: `${fechaCDMX()} ${hhmmCDMX()} · ${chofer.nombre || "Chofer"} inició ${servicio.folio || "su ruta"}${servicio.empresa ? " (" + servicio.empresa + ")" : ""}${servicio.unidadPlaca ? " · placas " + servicio.unidadPlaca : ""} · En ruta` }).catch(e => console.warn("aviso inicio", e?.message));
   const u = await db().doc("ubicaciones/" + chofer.id).get();
   await trazarRuta(servicio.id, u.exists && Date.now() - (u.data().tMs || 0) < 30 * 60000 ? { lat: u.data().lat, lng: u.data().lng } : null).catch(e => console.warn("trazo", e?.message));
   return { ok: true, estado: "En ruta" };
@@ -476,6 +489,8 @@ export const choferCerrarParada = onCall(OPC, async req => {
     throw falla("failed-precondition", resultado.motivo);
   }
   if(incidencia) await alerta({ type: "incidencia", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id, msg: `${incidencia} en "${resultado.parada.nombre || paradaId}"` });
+  if(resultado.pendientes === 0) await alerta({ type: "ruta_terminada", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id,
+    msg: `${fechaCDMX()} ${hhmmCDMX()} · ${chofer.nombre || "Chofer"} terminó ${servicio.folio || "su ruta"}${servicio.empresa ? " (" + servicio.empresa + ")" : ""}${servicio.unidadPlaca ? " · placas " + servicio.unidadPlaca : ""} · Entregada${incidencia || resultado.sinEntregas ? " con incidencia" : ""}` }).catch(e => console.warn("aviso fin", e?.message));
   if(resultado.sinEntregas) await alerta({ type: "incidencia", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id, msg: `Ruta ${servicio.folio || ""} terminada SIN ninguna entrega: revisar antes de facturar` });
   return { ok: true, pendientes: resultado.pendientes, porExcepcion: resultado.porExcepcion === true };
 });
@@ -494,7 +509,7 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
   const rutaPendiente = !enRuta.empty && !foranea ? enRuta.docs[0] : null;
   const pos = { lat: Number(req.data?.lat), lng: Number(req.data?.lng) }, km = Number(req.data?.odometroKm), precisionM = Number(req.data?.precisionM);
   if(!coordenadaValida(pos)) throw falla("failed-precondition", "No llegó tu ubicación. Prende el GPS y permite la ubicación para cerrar tu día.");
-  if(!(km > 0 && km < 2000000)) throw falla("invalid-argument", "Escribe los kilómetros que marca el tablero");
+  if(!(km > 0 && km < KM_ODOMETRO_MAX)) throw falla("invalid-argument", "Escribe los kilómetros que marca el tablero");
   const { fotos, problemas } = await sellarFotos({ odometroSalida: req.data?.fotoOdometroRuta }, `jornadas/${chofer.id}/`);
   const dudas = [...problemas, ...(Number.isFinite(precisionM) && precisionM > 150 ? [`GPS impreciso (±${Math.round(precisionM)} m)`] : []),
     ...(rutaPendiente ? [`cerró su día con la ruta ${rutaPendiente.data().folio || ""} sin terminar`] : [])];
@@ -574,7 +589,7 @@ export const choferRegistrarGasto = onCall(OPC_LUGAR, async req => {
   if(tipo === "gasolina"){
     const litros = Number(d.litros), km = Number(d.odometroKm);
     if(!(litros > 0 && litros <= 400)) throw falla("invalid-argument", "Escribe cuántos litros cargaste");
-    if(!(km > 0 && km < 2000000)) throw falla("invalid-argument", "Escribe los km que marca el tablero");
+    if(!(km > 0 && km < KM_ODOMETRO_MAX)) throw falla("invalid-argument", "Escribe los km que marca el tablero");
     const previas = (await db().collection("gastosChofer").where("unidadPlaca", "==", placa).where("tipo", "==", "gasolina").limit(200).get()).docs
       .map(x => x.data()).filter(x => Number(x.odometroKm) > 0 && Number(x.litros) > 0);
     const anterior = previas.filter(x => x.odometroKm <= km).sort((a, b) => b.odometroKm - a.odometroKm)[0] || null;
@@ -750,7 +765,7 @@ export const choferSOS = onCall(OPC, async req => {
   const { chofer } = await choferDe(req, { exigirDispositivo: false });
   const pos = { lat: Number(req.data?.lat), lng: Number(req.data?.lng) };
   await alerta({ type: "sos", choferId: chofer.id, choferNombre: chofer.nombre || "", choferTel: chofer.tel || "", servicioId: txt(req.data?.servicioId, 80),
-    msg: "SOS del chofer", ...(coordenadaValida(pos) ? pos : { lat: null, lng: null }) });
+    msg: "Pidió ayuda desde la app", ...(coordenadaValida(pos) ? pos : { lat: null, lng: null }) });
   return { ok: true };
 });
 

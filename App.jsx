@@ -4111,7 +4111,7 @@ function QueFaltaHoy({setView,alertasAbiertas=0}){
 }
 function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospectos=[],choferes=[],rol="admin"}){
   const isAdmin=rol==="admin";
-  // KPIs operativos adicionales (gastos choferes, jornadas activas, SOS)
+  // KPIs operativos adicionales (gastos choferes, jornadas activas)
   const [gastosChofer,setGastosChofer]=useState([]);
   const [jornadas,setJornadas]=useState([]);
   const [alertasItems,setAlertas]=useState([]);
@@ -4124,7 +4124,6 @@ function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospe
   const gastosPendientes = gastosChofer.filter(g=>g.estado==="pendiente").reduce((a,g)=>a+(g.monto||0),0);
   const gastosHoy = gastosChofer.filter(g=>{const ts=g.fechaTs?.seconds;if(!ts) return false;return new Date(ts*1000).toDateString()===new Date().toDateString();}).reduce((a,g)=>a+(g.monto||0),0);
   const jornadasActivas = jornadas.filter(jornadaActiva).length;
-  const sosSinAtender = alertasItems.filter(a=>a.type==="sos"&&!a.atendida).length;
   const alertasCriticas = alertasItems.filter(a=>ALERTAS_CRITICAS.includes(a.type)&&!a.atendida).length;
 
   /* Registros contables heredados con monto; emisión de CFDI aún no verificada.
@@ -4295,14 +4294,14 @@ function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospe
       )}
       {/* Fila nueva: Operaciones choferes + alertas */}
       <div className="g4" style={{marginBottom:16}}>
-        <div onClick={()=>setView("alertas")} className="ch" style={{background:sosSinAtender>0?"linear-gradient(135deg,#dc2626,#ef4444)":alertasCriticas>0?"linear-gradient(135deg,"+ROSE+","+ROSE+"dd)":"#fff",border:sosSinAtender>0||alertasCriticas>0?"none":"1px solid "+BORDER,borderRadius:14,padding:"14px 16px",cursor:"pointer",color:sosSinAtender>0||alertasCriticas>0?"#fff":TEXT,boxShadow:sosSinAtender>0?"0 6px 20px #dc262655":"0 1px 4px rgba(12,24,41,.04)"}}>
+        <div onClick={()=>setView("alertas")} className="ch" style={{background:alertasCriticas>0?"linear-gradient(135deg,"+ROSE+","+ROSE+"dd)":"#fff",border:alertasCriticas>0?"none":"1px solid "+BORDER,borderRadius:14,padding:"14px 16px",cursor:"pointer",color:alertasCriticas>0?"#fff":TEXT,boxShadow:"0 1px 4px rgba(12,24,41,.04)"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <div style={{width:34,height:34,borderRadius:10,background:sosSinAtender>0||alertasCriticas>0?"rgba(255,255,255,.22)":ROSE+"14",display:"flex",alignItems:"center",justifyContent:"center"}}><Bell size={15} color={sosSinAtender>0||alertasCriticas>0?"#fff":ROSE}/></div>
-            {sosSinAtender>0&&<span className="pulse" style={{fontSize:9,fontWeight:900,letterSpacing:"0.1em"}}>● SOS</span>}
+            <div style={{width:34,height:34,borderRadius:10,background:alertasCriticas>0?"rgba(255,255,255,.22)":ROSE+"14",display:"flex",alignItems:"center",justifyContent:"center"}}><Bell size={15} color={alertasCriticas>0?"#fff":ROSE}/></div>
+            
           </div>
           <div style={{fontFamily:MONO,fontSize:24,fontWeight:800,marginTop:8,lineHeight:1}}>{alertasCriticas}</div>
-          <div style={{fontSize:10,fontWeight:700,opacity:sosSinAtender>0||alertasCriticas>0?.9:1,color:sosSinAtender>0||alertasCriticas>0?"#fff":MUTED,textTransform:"uppercase",letterSpacing:"0.06em",marginTop:3}}>Alertas críticas</div>
-          <div style={{fontSize:10,opacity:.85,marginTop:2}}>{sosSinAtender>0?sosSinAtender+" SOS activos":alertasItems.filter(a=>!a.atendida).length+" sin atender"}</div>
+          <div style={{fontSize:10,fontWeight:700,opacity:alertasCriticas>0?.9:1,color:alertasCriticas>0?"#fff":MUTED,textTransform:"uppercase",letterSpacing:"0.06em",marginTop:3}}>Alertas críticas</div>
+          <div style={{fontSize:10,opacity:.85,marginTop:2}}>{alertasItems.filter(a=>!a.atendida).length+" sin atender"}</div>
         </div>
         <KpiCard icon={DollarSign} color={AMBER} label="Gastos chofer pendientes" value={fmtK(gastosPendientes)} sub={gastosChofer.filter(g=>g.estado==="pendiente").length+" reembolsos"} onClick={()=>setView("gastosAdmin")}/>
         <KpiCard icon={Clock} color={GREEN} label="Jornadas activas" value={jornadasActivas} sub={jornadas.filter(j=>{const ts=j.inTs?.seconds;if(!ts) return false;return new Date(ts*1000).toDateString()===new Date().toDateString();}).length+" jornadas hoy"} onClick={()=>setView("jornadas")}/>
@@ -10275,7 +10274,7 @@ function Viaticos(){
   const [unidadesCat,setUnidadesCat]=useState([]);
   const [rutasCat,setRutasCat]=useState([]);
   useEffect(()=>onSnapshot(query(collection(db,"choferes"),limit(200)),s=>setChoferesCat(s.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.status!=="Inactivo")),()=>{}),[]);
-  useEffect(()=>onSnapshot(query(collection(db,"unidades"),limit(200)),s=>setUnidadesCat(s.docs.map(d=>({id:d.id,...d.data()})).filter(u=>u.status!=="Baja")),()=>{}),[]);
+  useEffect(()=>onSnapshot(query(collection(db,"unidades"),limit(200)),s=>setUnidadesCat(s.docs.map(d=>({id:d.id,...d.data()})).filter(u=>u.status!=="Baja"&&u.autorizada===true)),()=>{}),[]);
   useEffect(()=>onSnapshot(query(collection(db,"rutas"),limit(300)),s=>setRutasCat(s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.status!=="Cancelada").sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,60)),()=>{}),[]);
 
   useEffect(()=>onSnapshot(collection(db,"viaticos"),s=>{
@@ -10882,7 +10881,7 @@ function Unidades(){
   const showT=(m,t="ok")=>setToast({msg:m,type:t});
   const TIPOS_U=["","VW Transporter","Peugeot Expert","Mercedes Sprinter","VW Crafter","Eurovan 1T","Camioneta 3.5T","Krafter","Rabón","Mudancero","Auto utilitario","Otro"];
   const PROPIETARIOS=["","Propia","Rentada","Del grupo","Proveedor externo"];
-  const empty={placa:"",tipo:"",status:"Activa",propietario:"",capacidadKg:"",capacidadM3:"",capacidadTarimas:"",capacidadCajas:"",largoCm:"",anchoCm:"",altoCm:"",alturaPuertaCm:"",seguroVence:"",verificacionVence:"",aseguradora:"",poliza:"",notas:""};
+  const empty={placa:"",modelo:"",autorizada:false,tipo:"",status:"Activa",propietario:"",capacidadKg:"",capacidadM3:"",capacidadTarimas:"",capacidadCajas:"",largoCm:"",anchoCm:"",altoCm:"",alturaPuertaCm:"",seguroVence:"",verificacionVence:"",aseguradora:"",poliza:"",notas:""};
   const [form,setForm]=useState(empty);
   const sf=k=>e=>setForm(f=>({...f,[k]:e.target.value}));
 
@@ -10908,7 +10907,10 @@ function Unidades(){
     if(!placa){showT("La placa es obligatoria","err");return;}
     try{
       const numeros={};for(const k of ["capacidadKg","capacidadM3","capacidadTarimas","capacidadCajas","largoCm","anchoCm","altoCm","alturaPuertaCm"]){const n=Number(String(form[k]??"").replace(/[,\s]/g,""));numeros[k]=Number.isFinite(n)&&n>0?n:"";}
-      await setDoc(doc(db,"unidades",placa),{...form,...numeros,placa,actualizadaEn:HOY},{merge:true});
+      const antes=items.find(u=>u.id===placa);
+      const cambioAut=!!form.autorizada!==(antes?.autorizada===true);
+      await setDoc(doc(db,"unidades",placa),{...form,...numeros,placa,autorizada:!!form.autorizada,actualizadaEn:HOY,
+        ...(cambioAut?{autorizadaEn:serverTimestamp(),autorizadaPor:"director (Flota)",autorizadaFuente:"Cambio manual en Flota"}:{})},{merge:true});
       setModal(false);setForm(empty);setEditItem(null);showT("✓ Unidad guardada");
     }catch(e){showT(e.message,"err");}
   };
@@ -10940,7 +10942,8 @@ function Unidades(){
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10}}>
                   <div>
                     <div style={{fontFamily:MONO,fontWeight:800,fontSize:19,letterSpacing:"0.02em"}}>{u.placa||u.id}</div>
-                    <div style={{fontSize:12,color:MUTED,marginTop:2}}>{u.tipo||"Tipo sin definir"}</div>
+                    <div style={{fontSize:12,color:MUTED,marginTop:2}}>{[u.modelo,u.tipo].filter(Boolean).join(" · ")||"Tipo sin definir"}</div>
+                    <div style={{fontSize:11,fontWeight:800,marginTop:4,color:u.autorizada===true?GREEN:ROSE}}>{u.autorizada===true?"Autorizada":"No autorizada: no aparece para elegir"}</div>
                   </div>
                   <span style={{background:(baja?MUTED:GREEN)+"14",color:baja?MUTED:GREEN,padding:"3px 10px",borderRadius:8,fontSize:11,fontWeight:800}}>{u.status||"Activa"}</span>
                 </div>
@@ -10964,6 +10967,10 @@ function Unidades(){
       {modal&&<Modal title={editItem?"Editar unidad "+(editItem.placa||editItem.id):"Nueva unidad"} onClose={()=>{setModal(false);setEditItem(null);}} icon={Truck} iconColor={A}>
         <div style={{display:"flex",flexDirection:"column",gap:12}}>
           <Inp label="Placa *" value={form.placa} onChange={sf("placa")} placeholder="ABC123D" disabled={!!editItem} style={editItem?{background:"#f5f5f5"}:{}}/>
+          <Inp label="Unidad (como en la lista del director)" value={form.modelo} onChange={sf("modelo")} placeholder="TRANSPORTER"/>
+          <label style={{display:"flex",gap:10,alignItems:"center",fontSize:14,fontWeight:700,color:TEXT,background:(form.autorizada?GREEN:ROSE)+"0d",border:"1.5px solid "+(form.autorizada?GREEN:ROSE)+"40",borderRadius:10,padding:"10px 12px"}}>
+            <input type="checkbox" checked={!!form.autorizada} onChange={e=>setForm(f=>({...f,autorizada:e.target.checked}))}/>
+            Placa autorizada (solo las autorizadas se pueden elegir en rutas y en la app del chofer)</label>
           <Sel label="Tipo de unidad" options={TIPOS_U.map(t=>t||"— Selecciona —")} value={form.tipo||"— Selecciona —"} onChange={e=>setForm(f=>({...f,tipo:e.target.value==="— Selecciona —"?"":e.target.value}))}/>
           <Sel label="De quién es la unidad" options={PROPIETARIOS.map(t=>t||"— Selecciona —")} value={form.propietario||"— Selecciona —"} onChange={e=>setForm(f=>({...f,propietario:e.target.value==="— Selecciona —"?"":e.target.value}))}/>
           <div style={{fontSize:11,fontWeight:800,color:MUTED,letterSpacing:"0.07em",textTransform:"uppercase",marginTop:4}}>Capacidad · de la tarjeta de circulación o ficha técnica, no estimada</div>
@@ -14283,46 +14290,6 @@ function ChatCentro(){
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   BANNER GLOBAL SOS — alerta flotante cuando entra un SOS nuevo
-   ═══════════════════════════════════════════════════════════════════════════ */
-function SOSGlobalBanner({onGo}){
-  const [sos,setSos]=useState([]);
-  const prevIdsRef = useRef(null);
-  useEffect(()=>{
-    const q = query(collection(db,"alertas"),where("type","==","sos"));
-    return onSnapshot(q,s=>{
-      const items = s.docs.map(d=>({id:d.id,...d.data()})).filter(a=>!a.atendida).sort((a,b)=>(b.ts?.seconds||0)-(a.ts?.seconds||0));
-      // Notifica si entra una nueva
-      const prevIds = prevIdsRef.current;
-      if(prevIds){
-        const nuevas = items.filter(a=>!prevIds.has(a.id));
-        if(nuevas.length>0){
-          try{navigator.vibrate&&navigator.vibrate([500,200,500,200,500]);}catch(e){}
-          try{new Audio("data:audio/wav;base64,UklGRnQGAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YVAGAAA=").play().catch(()=>{});}catch(e){}
-          if("Notification" in window&&Notification.permission==="granted"){
-            try{new Notification("🚨 SOS EMERGENCIA",{body:nuevas[0].choferNombre+" solicita ayuda inmediata",icon:"/icon.svg",requireInteraction:true,tag:"sos-"+nuevas[0].id});}catch(e){}
-          }
-        }
-      }
-      prevIdsRef.current = new Set(items.map(a=>a.id));
-      setSos(items);
-    });
-  },[]);
-  if(sos.length===0) return null;
-  const first = sos[0];
-  return(
-    <div className="pulse" style={{position:"fixed",top:12,left:"50%",transform:"translateX(-50%)",zIndex:800,background:"linear-gradient(135deg,#dc2626,#ef4444)",color:"#fff",borderRadius:14,padding:"12px 20px",boxShadow:"0 10px 40px #dc2626aa",display:"flex",alignItems:"center",gap:12,cursor:"pointer",maxWidth:"90vw"}} onClick={onGo}>
-      <div style={{fontSize:22}}>🚨</div>
-      <div style={{flex:1,minWidth:0}}>
-        <div style={{fontFamily:DISP,fontWeight:900,fontSize:13,letterSpacing:"0.02em"}}>SOS ACTIVO · {sos.length} sin atender</div>
-        <div style={{fontSize:11,opacity:.9,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{first.choferNombre} · {first.ts?.seconds?ago(first.ts.seconds):"ahora"}</div>
-      </div>
-      <ArrowRight size={16}/>
-    </div>
-  );
-}
-
 /* ── Error boundary para capturar errores de render ── */
 /* Módulos Solicitudes y Servicios: arman store y usuario y delegan en sus archivos.
    Una solicitud se convierte en servicio abriendo el formulario con lo que ya se sabe;
@@ -15234,7 +15201,6 @@ export default function App(){
   return(
     <><style>{CSS}</style>
       <ErrorBoundary>
-        <SOSGlobalBanner onGo={()=>setView("alertas")}/>
         {saliendoDia&&<Suspense fallback={null}><CheckOficinaVista app={fbApp} usuario={{uid:authUser.uid,nombre:userProfile.nombre||""}} modo="salida" onCerrar={()=>setSaliendoDia(false)} onListo={()=>setSaliendoDia(false)}/></Suspense>}
         <div style={{display:"flex",minHeight:"100vh",background:"#f1f4fb",color:TEXT,fontFamily:SANS}}>
           {sidebarOpen&&<div className="mobile-backdrop" onClick={()=>setSidebarOpen(false)}/>}
