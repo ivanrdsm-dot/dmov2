@@ -17,6 +17,7 @@ import { correoDeChofer, enlaceNavegar, enlaceRutaCompleta } from "./lugares.ts"
 import { leerCola, agregarACola, quitarDeCola, marcarError, esErrorDeRed, yaEstabaCerrada } from "./colaChofer.ts";
 import FirmaPad from "./FirmaPad.jsx";
 import { tokenNativo } from "./nativo.js";
+import { leerPendientes, agregarPendiente, quitarPendiente } from "./ubicacionPendiente.js";
 import AvisoPrivacidad, { useAvisoAutorizado } from "./AvisoPrivacidad.jsx";
 
 const LETRA = '-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,"Segoe UI",Roboto,sans-serif';
@@ -503,13 +504,15 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
     if(viejas.length){ setError("Vuelve a tomar: " + viejas.map(d => d.corto).join(", ") + " (deben ser de este momento)."); return; }
     setError("");
     try {
-      setPaso("ubicacion"); const p = await gps.ahora();
+      /* Sin señal de GPS la entrada se registra igual, marcada "ubicación pendiente de validar". */
+      setPaso("ubicacion"); const p = await gps.ahora().catch(() => null);
       setPaso("fotos");
       const rutas = await Promise.all(FOTOS_DIA.map(d => subidas.current[d.clave] || Promise.reject(new Error("Falta la foto: " + d.corto))))
         .catch(() => { throw new Error("Una foto no se pudo guardar (marcada en rojo). Tócala para tomarla otra vez."); });
       setPaso("registrando");
       await llamar("choferCheckIn", { appVersion: VERSION_APP, selfieRuta: rutas[0], fotoPlacasRuta: rutas[1], fotoOdometroRuta: rutas[2], unidadPlaca: placa.trim().toUpperCase(),
-        odometroKm: Number(km), combustiblePct: Number(gas), lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()), simulada: false });
+        odometroKm: Number(km), combustiblePct: Number(gas), ...(p ? { lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()) } : {}), simulada: false })
+        .then(r => { if(r?.ubicacionPendiente) agregarPendiente(almacenLocal(), chofer.id, { tipo: "entrada", fecha: r.fecha, etiqueta: "Tu entrada de hoy" }); });
       setPaso("listo"); guardarBorrador(BORR_DIA, null);
       setTimeout(onListo, 700);
       return;
@@ -586,11 +589,12 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
   useEffect(() => { let vivo = true; aDataURL(foto2).then(d => { if(vivo){ datos.current.foto2 = d; guardarB(); } }); return () => { vivo = false; }; }, [foto2]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { guardarB(); }, [recibe, notas, problema, hayProblema]);   // eslint-disable-line react-hooks/exhaustive-deps
   const cerrar = ok => { cerrada.current = true; guardarBorrador(BORR_ENTREGA, null); onCerrar(ok); };
-  const enviar = async () => {
+  const [puedePendiente, setPuedePendiente] = useState(false);
+  const enviar = async ({ ubicacionPendiente = false } = {}) => {
     if(hayProblema && !problema){ setError("Elige qué problema hubo."); return; }
     if(!foto){ setError(problema ? "Toma una foto del lugar (sirve de prueba)." : "Toma la foto de la entrega."); return; }
     if(!problema && !recibe.trim()){ setError(carga ? "Escribe quién te entregó la mercancía." : "Escribe el nombre de quien recibe."); return; }
-    setError("");
+    setError(""); setPuedePendiente(false);
     const cerradaMs = Date.now();   // la hora real de la entrega (aunque se mande después)
     try {
       setPaso("Guardando la entrega…");
@@ -600,7 +604,8 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
       const [, f1, f2, firmaRuta] = await Promise.all([mandarAhora().catch(() => {}), subida("1", foto), foto2 ? subida("2", foto2) : "", firma ? subir(base + "firma.png", firma) : ""]);
       const fotos = [f1, ...(f2 ? [f2] : [])];
       setPaso("Cerrando la parada…");
-      await llamar("choferCerrarParada", { servicioId: servicio.id, paradaId: parada.id, evidencia: { fotos, firmaRuta, receptor: recibe.trim(), notas: notas.trim(), incidencia: problema } });
+      const r = await llamar("choferCerrarParada", { servicioId: servicio.id, paradaId: parada.id, ubicacionPendiente, evidencia: { fotos, firmaRuta, receptor: recibe.trim(), notas: notas.trim(), incidencia: problema } });
+      if(r?.ubicacionPendiente) agregarPendiente(almacenLocal(), chofer.id, { tipo: "parada", servicioId: servicio.id, paradaId: parada.id, etiqueta: parada.nombre || "Entrega" });
       cerrar(true);
     } catch(e){
       /* Sin señal: se guarda en el celular con su hora y se manda sola al volver la señal. */
@@ -611,7 +616,7 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
           evidencia: { receptor: recibe.trim(), notas: notas.trim(), incidencia: problema } });
         if(r.ok){ onEnCola?.(); cerrar(true); setPaso(""); return; }
         setError(r.motivo);
-      } else setError(mensaje(e));
+      } else { setError(mensaje(e)); setPuedePendiente(e?.details?.puedePendiente === true); }
     }
     setPaso("");
   };
@@ -640,10 +645,39 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
       <div className="dm-et">Comentarios (opcional)</div>
       <textarea className="dm-in" style={{ minHeight: 70, resize: "vertical" }} value={notas} onChange={e => setNotas(e.target.value)}/>
       <Falla>{error}</Falla>
-      <button onClick={enviar} disabled={!!paso} className="dm-btn dm-verde" style={{ marginTop: 16 }}>{paso || "Mandar"}</button>
+      {/* El GPS no ayuda (sin señal, lectura vieja o imprecisa): la entrega se guarda igual y la oficina valida la ubicación. */}
+      {puedePendiente && !paso && <div className="dm-card" style={{ marginTop: 12, borderLeft: "4px solid " + NARANJA }}>
+        <p className="dm-sub" style={{ fontSize: 15, margin: 0 }}>Si ya estás en el lugar, cierra la entrega ahora. Quedará con <b>ubicación pendiente de validar</b> y luego puedes reintentar la ubicación.</p>
+        <button onClick={() => enviar({ ubicacionPendiente: true })} className="dm-btn dm-naranja" style={{ marginTop: 10 }}>Cerrar con ubicación pendiente</button></div>}
+      <button onClick={() => enviar()} disabled={!!paso} className="dm-btn dm-verde" style={{ marginTop: 16 }}>{paso || "Mandar"}</button>
       <button onClick={() => cerrar(false)} disabled={!!paso} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Regresar</button>
     </div>
   </>);
+}
+
+/* ── Registros con ubicación pendiente de validar: se reintenta cuando haya señal ── */
+function UbicacionesPendientes({ chofer, llamar }){
+  const [lista, setLista] = useState(() => leerPendientes(almacenLocal(), chofer.id)), [paso, setPaso] = useState(""), [nota, setNota] = useState("");
+  useEffect(() => { const f = () => setLista(leerPendientes(almacenLocal(), chofer.id)); window.addEventListener("dm-ubic-pend", f); return () => window.removeEventListener("dm-ubic-pend", f); }, [chofer.id]);
+  if(!lista.length) return null;
+  const reintentar = async () => {
+    setNota(""); setPaso("Leyendo tu ubicación…");
+    try {
+      const p = await posicionAhora(20000, 30000);
+      for(const x of lista){
+        await llamar("choferReintentarUbicacion", { ...x, lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()) });
+        quitarPendiente(almacenLocal(), chofer.id, x);
+      }
+      setNota("Listo. Tu ubicación se actualizó.");
+    } catch(e){ setNota(mensaje(e) || "Todavía no hay buena señal. Intenta en un momento."); }
+    setPaso(""); setLista(leerPendientes(almacenLocal(), chofer.id));
+  };
+  return <div className="dm-card" style={{ borderLeft: "4px solid " + NARANJA }}>
+    <div style={{ fontWeight: 700, fontSize: 16, display: "flex", gap: 8, alignItems: "center" }}><MapPin size={18} color={NARANJA}/> Ubicación pendiente de validar</div>
+    <p className="dm-sub" style={{ fontSize: 14, margin: "4px 0 10px" }}>{lista.map(x => x.etiqueta).join(", ")} se guardó sin buena señal de GPS. Cuando tengas señal, toca el botón.</p>
+    <button onClick={reintentar} disabled={!!paso} className="dm-btn dm-naranja">{paso || "Reintentar ubicación"}</button>
+    {nota && <p className="dm-sub" style={{ fontSize: 14, marginTop: 8 }}>{nota}</p>}
+  </div>;
 }
 
 /* ── Un servicio: siguiente parada en grande + línea de tiempo ──────────── */
@@ -830,11 +864,12 @@ function TerminarDia({ chofer, jornada, llamar, subir, onCerrar, onListo }){
     if(Date.now() - (foto.f?.t || 0) > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto: debe ser de este momento."); return; }
     setError("");
     try {
-      setPaso("Leyendo tu ubicación…"); const p = await gps.ahora();
+      setPaso("Leyendo tu ubicación…"); const p = await gps.ahora().catch(() => null);   // sin señal: la salida se registra igual, pendiente de validar
       setPaso("Guardando la foto…");
       const ruta = await foto.subida().catch(() => { throw new Error("La foto no se pudo guardar. Tócala para tomarla otra vez."); });
       setPaso("Cerrando tu día…");
-      await llamar("choferTerminarJornada", { lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, odometroKm: Number(km), fotoOdometroRuta: ruta });
+      const r = await llamar("choferTerminarJornada", { ...(p ? { lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()) } : {}), odometroKm: Number(km), fotoOdometroRuta: ruta });
+      if(r?.ubicacionPendiente) agregarPendiente(almacenLocal(), chofer.id, { tipo: "salida", fecha: r.fecha || "", etiqueta: "Tu salida" });
       onListo();
     } catch(e){ setError(mensaje(e)); }
     setPaso("");
@@ -1021,7 +1056,8 @@ export default function ChoferWeb({ db, auth, app }){
         const fotos = [];
         for(const [i, d] of it.fotos.entries()) fotos.push(await subir(`${base}${i + 1}.jpg`, await deDataURL(d), meta));
         const firmaRuta = it.firma ? await subir(base + "firma.png", await deDataURL(it.firma), meta) : "";
-        await llamar("choferCerrarParada", { servicioId: it.servicioId, paradaId: it.paradaId, cerradaMs: it.cerradaMs, evidencia: { ...it.evidencia, fotos, firmaRuta } });
+        const r = await llamar("choferCerrarParada", { servicioId: it.servicioId, paradaId: it.paradaId, cerradaMs: it.cerradaMs, ubicacionPendiente: true, evidencia: { ...it.evidencia, fotos, firmaRuta } });
+        if(r?.ubicacionPendiente) agregarPendiente(a, chofer.id, { tipo: "parada", servicioId: it.servicioId, paradaId: it.paradaId, etiqueta: it.paradaNombre || "Entrega" });
         quitarDeCola(a, it.id); avisar(`Se mandó la entrega de ${it.paradaNombre || "la parada"}.`);
       } catch(e){
         if(yaEstabaCerrada(e)){ quitarDeCola(a, it.id); continue; }
@@ -1117,6 +1153,7 @@ export default function ChoferWeb({ db, auth, app }){
             <p className="dm-sub" style={{ margin: "4px 0 0" }}>Se mandan solas cuando vuelva la señal. No cierres sesión.</p>
             {cola.filter(x => x.error).map(x => <Falla key={x.id}>{x.paradaNombre || "Una entrega"}: {x.error}. Avisa a la oficina.</Falla>)}
             <button onClick={sincronizar} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Intentar mandar ahora</button></div>}
+          <UbicacionesPendientes chofer={chofer} llamar={llamar}/>
           {servicios.map(s => <Servicio key={s.id} db={db} chofer={chofer} servicio={s} jornadaAbierta={jornadaAbierta} llamar={llamar} subir={subir} mandarAhora={mandarAhora} avisar={avisar}
             enCola={cola.map(x => x.id)} onEnCola={() => setCola(leerCola(almacenLocal()))}
             onPaso={(id, v) => setAvance(x => ({ ...x, [id]: v }))}/>)}

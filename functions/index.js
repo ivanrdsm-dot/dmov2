@@ -111,7 +111,7 @@ export const conectorSolicitudes = onRequest(
 
 /* Fase 1 · chofer rastreado y verificado */
 export {
-  choferRegistrarDispositivo, choferCheckIn, choferIniciarRuta, choferSubirPosiciones, choferCerrarParada, choferSOS, choferTerminarJornada,
+  choferRegistrarDispositivo, choferCheckIn, choferIniciarRuta, choferSubirPosiciones, choferCerrarParada, choferSOS, choferTerminarJornada, choferReintentarUbicacion,
   oficinaVincularChofer, oficinaLiberarDispositivo, oficinaPrepararRuta, oficinaEditarRuta, oficinaDetenerParada, choferEnterado, oficinaAutorizarExcepcion, choferActivar, choferLlegue, choferRegistrarGasto, choferLugar, aceptarAvisoPrivacidad, oficinaCheckIn, oficinaCheckOut, oficinaDiaSinRuta, oficinaUbicacion,
 } from "./chofer.js";
 

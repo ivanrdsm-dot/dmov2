@@ -39,10 +39,12 @@ export function evaluarCierreParada({ parada, posicion, ahoraMs, evidencia = {},
       return { permitido: true, motivo: "", porExcepcion: true, distanciaM: null };
     return no("La excepción no es válida para esta parada");
   }
-  if(!posicion || posicion.confiable === false) return no("No hay una ubicación confiable reciente. Sal a cielo abierto y vuelve a intentar.");
-  if(!(ahoraMs - Number(posicion.tMs) <= POSICION_MAX_EDAD_MS)) return no("La última ubicación tiene más de 5 minutos. Espera a que se actualice.");
+  /* `ubicacion` dice si el problema es del GPS (sin_posicion, vieja, imprecisa: se puede guardar "pendiente de validar")
+     o si el chofer está lejos con buena señal (lejos: no se cierra; se pide excepción a la oficina). */
+  if(!posicion || posicion.confiable === false) return no("No hay una ubicación confiable reciente. Sal a cielo abierto y vuelve a intentar.", { ubicacion: "sin_posicion" });
+  if(!(ahoraMs - Number(posicion.tMs) <= POSICION_MAX_EDAD_MS)) return no("La última ubicación tiene más de 5 minutos. Espera a que se actualice.", { ubicacion: "vieja" });
   const g = evaluarGeocerca(posicion, parada);
-  if(!g.dentro) return no(g.motivo, { distanciaM: g.distanciaM, radioM: g.radioM, fueraDeGeocerca: g.distanciaM !== null && !g.precisionBaja });
+  if(!g.dentro) return no(g.motivo, { distanciaM: g.distanciaM, radioM: g.radioM, fueraDeGeocerca: g.distanciaM !== null && !g.precisionBaja, ubicacion: g.precisionBaja || g.distanciaM === null ? "imprecisa" : "lejos" });
   return { permitido: true, motivo: "", porExcepcion: false, distanciaM: g.distanciaM, radioM: g.radioM };
 }
 
@@ -58,4 +60,17 @@ export function validarCheckIn(d){
   const comb = Number(d?.combustiblePct);
   if(!(comb >= 0 && comb <= 100)) errores.push("Nivel de combustible");
   return { ok: errores.length === 0, errores };
+}
+
+/** Problemas del GPS que NO impiden registrar: el registro se guarda "pendiente de validar" y el director lo revisa. */
+export const UBICACION_PENDIENTE_OK = ["sin_posicion", "vieja", "imprecisa"];
+export const PRECISION_MAX_M = 150, POS_MAX_EDAD_MS = 3 * 60000;
+/** Revisa la ubicación que manda el celular: si falta, es imprecisa o vieja, el registro sigue y queda marcado. */
+export function revisarUbicacion(d, ahoraMs = Date.now(), valida = p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && !(p.lat === 0 && p.lng === 0)){
+  const pos = { lat: Number(d?.lat), lng: Number(d?.lng) }, precisionM = Number(d?.precisionM), posTMs = Number(d?.posTMs);
+  const hay = valida(pos);
+  const motivos = [...(!hay ? ["sin ubicación del GPS"] : []),
+    ...(hay && Number.isFinite(precisionM) && precisionM > PRECISION_MAX_M ? [`GPS impreciso (±${Math.round(precisionM)} m)`] : []),
+    ...(hay && Number.isFinite(posTMs) && Math.abs(ahoraMs - posTMs) > POS_MAX_EDAD_MS ? ["la ubicación no era del momento"] : [])];
+  return { pos, hay, precisionM, posTMs, pendiente: motivos.length > 0, motivos, ll: hay ? { lat: pos.lat, lng: pos.lng } : {} };
 }

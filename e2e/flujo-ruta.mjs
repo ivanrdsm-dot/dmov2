@@ -203,7 +203,6 @@ test("5 · empieza su día con 3 fotos; sin check-in no puede salir", async () =
   const subir = async (n, datos = FOTO) => { await uploadBytes(ref(chofer.st, base + n), datos, { contentType: "image/jpeg", customMetadata: sello }); return base + n; };
   const [s, pl, od] = [await subir("selfie.jpg"), await subir("placas.jpg"), await subir("odometro.jpg")];
   const datos = { dispositivoId: "equipo-prueba-0001", selfieRuta: s, fotoPlacasRuta: pl, fotoOdometroRuta: od, unidadPlaca: "ABC1234", odometroKm: 85000, combustiblePct: 75, simulada: false };
-  await assert.rejects(chofer.llamar("choferCheckIn", datos), /ubicación/);                                       // sin GPS no hay check-in
   await assert.rejects(chofer.llamar("choferCheckIn", { ...datos, unidadPlaca: "NOAUT99", lat: BODEGA.lat, lng: BODEGA.lng }), /no está en la lista autorizada/);   // placa no autorizada
   await assert.rejects(chofer.llamar("choferCheckIn", { ...datos, lat: BODEGA.lat, lng: BODEGA.lng, selfieRuta: await subir("vacia.jpg", JPG) }), /vacía|pequeña/);   // foto falsa
   await chofer.llamar("choferCheckIn", { ...datos, lat: BODEGA.lat, lng: BODEGA.lng, precisionM: 12, posTMs: Date.now() - 2 * MIN });
@@ -299,13 +298,21 @@ test("7 · la oficina lo ve en vivo y el chofer termina su día", async () => {
   await uploadBytes(ref(chofer.st, salida), FOTO, { contentType: "image/jpeg", customMetadata: { sello: "CHECK-OUT", tomadaMs: String(Date.now()) } });
   await assert.rejects(chofer.llamar("choferTerminarJornada", { dispositivoId: D, lat: TIENDA_B.lat, lng: TIENDA_B.lng, odometroKm: 85012 }), /fotos|foto/i);   // sin foto no
   await assert.rejects(chofer.llamar("choferTerminarJornada", { dispositivoId: D, lat: TIENDA_B.lat, lng: TIENDA_B.lng, odometroKm: 84000, fotoOdometroRuta: salida }), /menos/);
-  await chofer.llamar("choferTerminarJornada", { dispositivoId: D, lat: TIENDA_B.lat, lng: TIENDA_B.lng, odometroKm: 85012, fotoOdometroRuta: salida });
-  const jc = (await getDoc(doc(ilse.db, "jornadas", `ch1_${fechaCDMX()}`))).data();
+  /* Sin señal de GPS la salida se registra igual, marcada "pendiente de validar"; luego se reintenta la ubicación. */
+  const rs = await chofer.llamar("choferTerminarJornada", { dispositivoId: D, odometroKm: 85012, fotoOdometroRuta: salida });
+  assert.equal(rs.ubicacionPendiente, true);
+  let jc = (await getDoc(doc(ilse.db, "jornadas", `ch1_${fechaCDMX()}`))).data();
   assert.equal(jc.kmRecorridos, 12); assert.ok(jc.fotosSalida.odometroSalida.md5);
-  assert.ok(Number.isFinite(jc.kmGps) || jc.kmGps === null); assert.equal(jc.fueraDeCdmxSalida, false);
+  assert.ok(Number.isFinite(jc.kmGps) || jc.kmGps === null);
+  assert.equal(jc.ubicacionSalidaPendiente, true); assert.equal(jc.ubicacionSalida, null); assert.equal(jc.fueraDeCdmxSalida, null);
+  await assert.rejects(chofer.llamar("choferReintentarUbicacion", { dispositivoId: D, tipo: "salida", fecha: fechaCDMX(), lat: TIENDA_B.lat, lng: TIENDA_B.lng, precisionM: 900, posTMs: Date.now() }), /aún no es buena/);
+  await chofer.llamar("choferReintentarUbicacion", { dispositivoId: D, tipo: "salida", fecha: fechaCDMX(), lat: TIENDA_B.lat, lng: TIENDA_B.lng, precisionM: 10, posTMs: Date.now() });
+  jc = (await getDoc(doc(ilse.db, "jornadas", `ch1_${fechaCDMX()}`))).data();
+  assert.equal(jc.ubicacionReintentoSalida.lat, TIENDA_B.lat); assert.equal(jc.ubicacionSalidaPendiente, true);   // la valida el director; lo registrado no cambia
   const tiposCh1 = [...(await admin.firestore().collection("alertas").where("choferId", "==", "ch1").get()).docs,
     ...(await admin.firestore().collection("alertas_director").where("choferId", "==", "ch1").get()).docs].map(d => d.data().type);
   assert.ok(tiposCh1.includes("checkout_registrado"), "aviso de check-out");
+  assert.ok(tiposCh1.includes("ubicacion_pendiente"), "aviso de ubicación pendiente al director");
   assert.ok(!tiposCh1.includes("fuera_de_cdmx") && !tiposCh1.includes("unidad_no_coincide"), "sin falsas alarmas dentro de CDMX y con su camioneta");
   assert.equal((await getDoc(doc(chofer.db, "jornadas", `ch1_${fechaCDMX()}`))).data().estado, "Cerrada");
   // Otro chofer (o alguien sin cuenta) no ve esta ruta.

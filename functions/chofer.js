@@ -7,7 +7,7 @@ import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { getStorage } from "firebase-admin/storage";
 import { validarLote, coordenadaValida, distanciaM, RADIO_GEOCERCA_DEFAULT_M } from "./lib/geo.js";
-import { evaluarCierreParada, validarCheckIn, TIPOS_INCIDENCIA, resumenCambio, estaDetenida } from "./lib/paradas.js";
+import { evaluarCierreParada, validarCheckIn, TIPOS_INCIDENCIA, resumenCambio, estaDetenida, revisarUbicacion, UBICACION_PENDIENTE_OK } from "./lib/paradas.js";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { ordenarParadas, clasificarRuta, fechaMasDias } from "./lib/rutas.js";
 import { fusionarClaims } from "./permisos.js";
@@ -68,6 +68,9 @@ async function placasAutorizadas(){
   return s.docs.map(d => ({ placa: normPlaca(d.data().placa || d.id), modelo: String(d.data().modelo || d.data().tipo || "") })).filter(x => x.placa).sort((a, b) => a.placa.localeCompare(b.placa));
 }
 const hhmmCDMX = (ms = Date.now()) => new Date(ms).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false });
+/* Ubicación pendiente de validar: el registro se guarda igual y el director lo revisa (con fecha, hora, chofer y placas). */
+const avisoUbicacionPendiente = (chofer, que, motivos, extra = {}) => alerta({ type: "ubicacion_pendiente", choferId: chofer.id, choferNombre: chofer.nombre || "", ...extra,
+  msg: `${fechaCDMX()} ${hhmmCDMX()} · ${chofer.nombre || "Chofer"} · ${que} con ubicación pendiente de validar: ${motivos.join(", ")}${extra.placa ? " · placas " + extra.placa : ""}` });
 const alerta = (datos) => db().collection(coleccionDeAlerta(datos.type)).add({ atendida: false, ts: ahora(), titulo: TITULO_ALERTA[datos.type] || "Alerta de chofer", ...datos });
 
 /* ── Dónde está y si tiene sentido que esté ahí ─────────────────────────── */
@@ -256,8 +259,8 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
   const v = validarCheckIn(d);
   if(!v.ok) throw falla("invalid-argument", "Falta: " + v.errores.join(", "));
   const prefijo = `jornadas/${chofer.id}/`;
-  const pos = { lat: Number(d.lat), lng: Number(d.lng) }, precisionM = Number(d.precisionM), posTMs = Number(d.posTMs);
-  if(!coordenadaValida(pos)) throw falla("failed-precondition", "No llegó tu ubicación. Prende el GPS y permite la ubicación para hacer tu check-in.");
+  /* Un problema del GPS no impide la entrada: se guarda con "ubicación pendiente de validar". */
+  const U = revisarUbicacion(d), pos = U.pos, precisionM = U.precisionM, posTMs = U.posTMs;
   const fecha = fechaCDMX(), ref = db().doc(`jornadas/${chofer.id}_${fecha}`);
   if((await ref.get()).exists) return { ok: true, fecha, yaExistia: true };
   /* Solo camionetas de la lista autorizada del director. */
@@ -265,15 +268,12 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
   if(!unidadElegida.exists || unidadElegida.data().autorizada !== true)
     throw falla("failed-precondition", `La placa ${placaElegida || "que escribiste"} no está en la lista autorizada. Elige tu camioneta de la lista; si no aparece, avisa al director.`);
   const { fotos, problemas } = await sellarFotos({ selfie: d.selfieRuta, placas: d.fotoPlacasRuta, odometro: d.fotoOdometroRuta }, prefijo);
-  const dudas = [...problemas,
-    ...(Number.isFinite(precisionM) && precisionM > 150 ? [`GPS impreciso (±${Math.round(precisionM)} m)`] : []),
-    ...(Number.isFinite(posTMs) && Math.abs(Date.now() - posTMs) > 3 * 60000 ? ["la ubicación no era del momento"] : []),
-    ...(d.simulada === true ? ["ubicación simulada"] : [])];
+  const dudas = [...problemas, ...(d.simulada === true ? ["ubicación simulada"] : [])];
   /* Hora de llegada: 7:00 (tolerancia 10 min); en ruta foránea, 9:00. Queda registrada si llegó tarde. */
   const [enRutaHoy, rutasHoy, lugar] = await Promise.all([
     serviciosDe(chofer.id, q => q.where("estado", "==", "En ruta"), 1),
     serviciosDe(chofer.id, q => q.where("fechaServicio", "==", fecha), 5),
-    dondeEsta(pos)]);
+    U.hay ? dondeEsta(pos) : ""]);
   const foraneo = enRutaHoy.length > 0 && enRutaHoy[0].data().foraneo === true;
   const ll = llegada(Date.now(), foraneo ? UMBRALES_CHOFER.horaCheckInForaneo : UMBRALES_CHOFER.horaCheckIn, UMBRALES_CHOFER.toleranciaEntradaMin);
   /* La camioneta debe coincidir con la de su ruta de hoy. */
@@ -294,29 +294,31 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
     tx.set(ref, { choferId: chofer.id, choferNombre: chofer.nombre || "", fecha, estado: "Abierta", checkInEn: ahora(), dispositivoId: chofer.dispositivoId,
       selfieRuta: txt(d.selfieRuta, 400), fotoPlacasRuta: txt(d.fotoPlacasRuta, 400), fotoOdometroRuta: txt(d.fotoOdometroRuta, 400),
       unidadPlaca: txt(d.unidadPlaca, 20).toUpperCase(), odometroKm: Number(d.odometroKm), combustiblePct: Number(d.combustiblePct),
-      ubicacion: pos, precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, ubicacionTMs: Number.isFinite(posTMs) ? posTMs : null,
+      ubicacion: U.hay ? pos : null, precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, ubicacionTMs: Number.isFinite(posTMs) ? posTMs : null,
+      ubicacionPendiente: U.pendiente, ubicacionPendienteMotivo: U.motivos.join(", ") || null,
       ubicacionSimulada: d.simulada === true, fotos, dudas, verificacionFacial: "no_aplicada", appVersion: txt(d.appVersion, 20) || null,
       horaEntradaEsperada: foraneo ? UMBRALES_CHOFER.horaCheckInForaneo : UMBRALES_CHOFER.horaCheckIn, minutosDespuesEntrada: ll.minutosDespues, llegoTarde: ll.tarde, tardeMin: ll.tardeMin,
-      lugarEntrada: lugar, kmDesdeZocaloEntrada: kmDesdeZocalo(pos), fueraDeCdmxEntrada: fueraDeCdmx(pos), placaRuta: placaRuta || null });
+      lugarEntrada: lugar, kmDesdeZocaloEntrada: U.hay ? kmDesdeZocalo(pos) : null, fueraDeCdmxEntrada: U.hay ? fueraDeCdmx(pos) : null, placaRuta: placaRuta || null });
     return true;
   });
   if(creada){
     /* Todo lo que sigue es independiente: se hace al mismo tiempo para responder rápido al chofer. */
     await Promise.all([
       cerrarSinSalida(db().collection("jornadas").where("choferId", "==", chofer.id), fecha).catch(e => console.warn("cerrar días", e?.message)),
-      db().doc("ubicaciones/" + chofer.id).set({ choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: "", servicioFolio: "", lat: pos.lat, lng: pos.lng,
-        tMs: Number.isFinite(posTMs) && posTMs <= Date.now() + 60000 ? posTMs : Date.now(), precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, confiable: d.simulada !== true, origen: "check-in", actualizadoEn: ahora() }),
+      U.hay ? db().doc("ubicaciones/" + chofer.id).set({ choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: "", servicioFolio: "", lat: pos.lat, lng: pos.lng,
+        tMs: Number.isFinite(posTMs) && posTMs <= Date.now() + 60000 ? posTMs : Date.now(), precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, confiable: d.simulada !== true && !U.pendiente, origen: "check-in", actualizadoEn: ahora() }) : null,
       dudas.length ? alerta({ type: d.simulada === true ? "ubicacion_simulada" : "checkin_dudoso", choferId: chofer.id, choferNombre: chofer.nombre || "",
-        msg: `Check-in de ${chofer.nombre || "chofer"} con dudas: ${dudas.join(", ")}`, lat: pos.lat, lng: pos.lng }) : null,
+        msg: `Check-in de ${chofer.nombre || "chofer"} con dudas: ${dudas.join(", ")}`, ...U.ll }) : null,
+      U.pendiente ? avisoUbicacionPendiente(chofer, "entrada", U.motivos, { placa, ...U.ll, ref: { coleccion: "jornadas", id: `${chofer.id}_${fecha}` } }) : null,
       /* Aviso al celular del director: quién, a qué hora, si llegó tarde y DÓNDE está (toca y abre el mapa). */
       alerta({ type: ll.tarde ? "checkin_tarde" : "checkin_registrado", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "",
-        msg: `${chofer.nombre || "Chofer"} · ${horaCDMX(Date.now())}${ll.tarde ? ` · ${ll.tardeMin} min tarde` : ""} · ${textoLugar(lugar, pos)}${placa ? " · " + placa : ""}`, lat: pos.lat, lng: pos.lng }),
-      otraUnidad ? alerta({ type: "unidad_no_coincide", choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng,
+        msg: `${chofer.nombre || "Chofer"} · ${horaCDMX(Date.now())}${ll.tarde ? ` · ${ll.tardeMin} min tarde` : ""} · ${U.hay ? textoLugar(lugar, pos) : "ubicación pendiente de validar"}${placa ? " · " + placa : ""}`, ...U.ll }),
+      otraUnidad ? alerta({ type: "unidad_no_coincide", choferId: chofer.id, choferNombre: chofer.nombre || "", ...U.ll,
         msg: `${chofer.nombre || "Chofer"} hizo check-in con la camioneta ${placa}, pero su ruta de hoy es con ${placaRuta}.` }) : null,
-      revisarZona(chofer, pos, "en su check-in").catch(e => console.warn("zona", e?.message)),
+      U.hay ? revisarZona(chofer, pos, "en su check-in").catch(e => console.warn("zona", e?.message)) : null,
     ]);
   }
-  return { ok: true, fecha, yaExistia: !creada, llegoTarde: ll.tarde, tardeMin: ll.tardeMin };
+  return { ok: true, fecha, yaExistia: !creada, llegoTarde: ll.tarde, tardeMin: ll.tardeMin, ubicacionPendiente: U.pendiente };
 });
 
 /** El chofer inicia la ruta: exige check-in de hoy. */
@@ -462,16 +464,19 @@ export const choferCerrarParada = onCall(OPC, async req => {
     const todas = await tx.get(db().collection(`servicios/${servicio.id}/paradas`));
     if(!ps.exists) throw falla("not-found", "Parada no encontrada");
     const parada = { id: ps.id, ...ps.data() };
-    const v = evaluarCierreParada({ parada, posicion, ahoraMs: momento, evidencia, incidencia, excepcion: parada.excepcion ? { ...parada.excepcion, paradaId: parada.id } : null });
+    let v = evaluarCierreParada({ parada, posicion, ahoraMs: momento, evidencia, incidencia, excepcion: parada.excepcion ? { ...parada.excepcion, paradaId: parada.id } : null });
+    /* GPS sin señal, viejo o impreciso (no "lejos" con buena señal): si el chofer lo confirma, se cierra con ubicación pendiente de validar. */
+    let ubicPend = "";
+    if(!v.permitido && req.data?.ubicacionPendiente === true && UBICACION_PENDIENTE_OK.includes(v.ubicacion)){ ubicPend = v.motivo; v = { permitido: true, motivo: "", porExcepcion: false, distanciaM: v.distanciaM ?? null }; }
     if(!v.permitido){
       eventoServicio(tx, servicio.id, { tipo: "cierre_rechazado", paradaId, motivo: v.motivo, distanciaM: v.distanciaM ?? null, ...actorChofer(chofer) });
       return { ...v, parada };
     }
     tx.update(refParada, { estado: incidencia ? "Incidencia" : "Entregada", incidencia, evidencia, cerradaEn: ahora(), cerradaPor: chofer.id,
       distanciaAlCerrarM: v.distanciaM ?? null, cerradaPorExcepcion: v.porExcepcion === true, cerradaDiferida: diferida, cerradaEnEquipoMs: diferida ? cerradaMs : null,
-      llegadaGpsMs: llegadaGpsMs ?? null, cerradaMs: momento });
+      llegadaGpsMs: llegadaGpsMs ?? null, cerradaMs: momento, ubicacionPendiente: !!ubicPend, ubicacionPendienteMotivo: ubicPend || null });
     eventoServicio(tx, servicio.id, { tipo: incidencia ? "parada_incidencia" : "parada_entregada", paradaId, paradaNombre: parada.nombre || "", receptor: evidencia.receptor,
-      incidencia, distanciaM: v.distanciaM ?? null, porExcepcion: v.porExcepcion === true, diferida, ...actorChofer(chofer) });
+      incidencia, distanciaM: v.distanciaM ?? null, porExcepcion: v.porExcepcion === true, diferida, ubicacionPendiente: !!ubicPend, ...actorChofer(chofer) });
     const pendientes = todas.docs.filter(d => d.id !== paradaId && !["Entregada", "Incidencia", "Quitada"].includes(d.data().estado)).length;
     /* Paradas con problema (contando esta): la ruta termina igual, pero queda marcado y se avisa si no se entregó nada. */
     const conProblema = todas.docs.filter(d => d.id !== paradaId && d.data().estado === "Incidencia").length + (incidencia ? 1 : 0);
@@ -481,18 +486,45 @@ export const choferCerrarParada = onCall(OPC, async req => {
         paradasConProblema: conProblema, paradasEntregadas: entregadas, sinEntregas: entregadas === 0 });
       eventoServicio(tx, servicio.id, { tipo: "estado", de: "En ruta", a: "Entregada", ...actorChofer(chofer) });
     }
-    return { ...v, parada, pendientes, sinEntregas: pendientes === 0 && entregadas === 0 };
+    return { ...v, parada, pendientes, sinEntregas: pendientes === 0 && entregadas === 0, ubicPend };
   });
   if(!resultado.permitido){
     if(resultado.fueraDeGeocerca) await alerta({ type: "cierre_fuera_de_punto", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id,
       msg: `Intentó cerrar "${resultado.parada.nombre || paradaId}" a ${resultado.distanciaM} m del punto` });
-    throw falla("failed-precondition", resultado.motivo);
+    /* `details.ubicacion` le dice a la app si puede ofrecer "cerrar con ubicación pendiente". */
+    throw new HttpsError("failed-precondition", resultado.motivo, { ubicacion: resultado.ubicacion || null, puedePendiente: UBICACION_PENDIENTE_OK.includes(resultado.ubicacion) });
   }
+  if(resultado.ubicPend) await avisoUbicacionPendiente(chofer, `cierre de "${resultado.parada.nombre || paradaId}" (${servicio.folio || ""})`, [resultado.ubicPend],
+    { servicioId: servicio.id, placa: servicio.unidadPlaca || "", ref: { coleccion: "servicios", id: servicio.id } }).catch(e => console.warn("aviso ubicación", e?.message));
   if(incidencia) await alerta({ type: "incidencia", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id, msg: `${incidencia} en "${resultado.parada.nombre || paradaId}"` });
   if(resultado.pendientes === 0) await alerta({ type: "ruta_terminada", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id,
     msg: `${fechaCDMX()} ${hhmmCDMX()} · ${chofer.nombre || "Chofer"} terminó ${servicio.folio || "su ruta"}${servicio.empresa ? " (" + servicio.empresa + ")" : ""}${servicio.unidadPlaca ? " · placas " + servicio.unidadPlaca : ""} · Entregada${incidencia || resultado.sinEntregas ? " con incidencia" : ""}` }).catch(e => console.warn("aviso fin", e?.message));
   if(resultado.sinEntregas) await alerta({ type: "incidencia", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id, msg: `Ruta ${servicio.folio || ""} terminada SIN ninguna entrega: revisar antes de facturar` });
-  return { ok: true, pendientes: resultado.pendientes, porExcepcion: resultado.porExcepcion === true };
+  return { ok: true, pendientes: resultado.pendientes, porExcepcion: resultado.porExcepcion === true, ubicacionPendiente: !!resultado.ubicPend };
+});
+
+/** Reintentar la ubicación de un registro que quedó "pendiente de validar" (entrada, salida o cierre de parada).
+ *  Se guarda aparte (no se cambia lo registrado ni la hora): el director la ve al revisar. */
+export const choferReintentarUbicacion = onCall(OPC, async req => {
+  const { chofer } = await choferDe(req);
+  const U = revisarUbicacion(req.data);
+  if(!U.hay) throw falla("failed-precondition", "Todavía no hay señal de GPS. Sal a cielo abierto y vuelve a intentar.");
+  if(U.pendiente) throw falla("failed-precondition", "La ubicación aún no es buena (" + U.motivos.join(", ") + "). Intenta en un momento.");
+  const tipo = txt(req.data?.tipo, 20), nueva = { lat: U.pos.lat, lng: U.pos.lng, precisionM: Math.round(U.precisionM) || null, tMs: Number.isFinite(U.posTMs) ? U.posTMs : Date.now(), en: ahora() };
+  let ref, campo, bandera, extra = {};
+  if(tipo === "entrada" || tipo === "salida"){
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(req.data?.fecha || "")) ? req.data.fecha : fechaCDMX();
+    ref = db().doc(`jornadas/${chofer.id}_${fecha}`); campo = tipo === "entrada" ? "ubicacionReintentoEntrada" : "ubicacionReintentoSalida"; bandera = tipo === "entrada" ? "ubicacionPendiente" : "ubicacionSalidaPendiente";
+  } else if(tipo === "parada"){
+    const { servicio } = await servicioDelChofer(req.data?.servicioId, chofer);
+    ref = db().doc(`servicios/${servicio.id}/paradas/${txt(req.data?.paradaId, 80)}`); campo = "ubicacionReintento"; bandera = "ubicacionPendiente";
+  } else throw falla("invalid-argument", "Registro no válido");
+  const snap = await ref.get();
+  if(!snap.exists) throw falla("not-found", "No se encontró el registro");
+  if(snap.data()[bandera] !== true) return { ok: true, noHaciaFalta: true };
+  if(tipo === "parada" && Number.isFinite(Number(snap.data().lat))) extra = { distanciaReintentoM: Math.round(distanciaM({ lat: Number(snap.data().lat), lng: Number(snap.data().lng) }, U.pos)) };
+  await ref.update({ [campo]: nueva, ...extra });
+  return { ok: true, ...extra };
 });
 
 /** Fin de la jornada: deja la hora de salida (la pone el servidor). No se puede con una ruta a medias. */
@@ -507,11 +539,11 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
   const foranea = !enRuta.empty && enRuta.docs[0].data().foraneo === true;
   /* Siempre puede registrar su salida. Si deja una ruta local sin terminar, queda anotado y se avisa a la oficina. */
   const rutaPendiente = !enRuta.empty && !foranea ? enRuta.docs[0] : null;
-  const pos = { lat: Number(req.data?.lat), lng: Number(req.data?.lng) }, km = Number(req.data?.odometroKm), precisionM = Number(req.data?.precisionM);
-  if(!coordenadaValida(pos)) throw falla("failed-precondition", "No llegó tu ubicación. Prende el GPS y permite la ubicación para cerrar tu día.");
+  /* Un problema del GPS no impide la salida: se guarda con "ubicación pendiente de validar". */
+  const U = revisarUbicacion(req.data), pos = U.pos, km = Number(req.data?.odometroKm), precisionM = U.precisionM;
   if(!(km > 0 && km < KM_ODOMETRO_MAX)) throw falla("invalid-argument", "Escribe los kilómetros que marca el tablero");
   const { fotos, problemas } = await sellarFotos({ odometroSalida: req.data?.fotoOdometroRuta }, `jornadas/${chofer.id}/`);
-  const dudas = [...problemas, ...(Number.isFinite(precisionM) && precisionM > 150 ? [`GPS impreciso (±${Math.round(precisionM)} m)`] : []),
+  const dudas = [...problemas,
     ...(rutaPendiente ? [`cerró su día con la ruta ${rutaPendiente.data().folio || ""} sin terminar`] : [])];
   const r = await db().runTransaction(async tx => {
     const j = await tx.get(ref);
@@ -520,7 +552,8 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
     const kmIni = Number(j.data().odometroKm);
     const errKm = errorKmSalida(kmIni, km);
     if(errKm) throw falla("invalid-argument", errKm);
-    tx.update(ref, { estado: "Cerrada", checkOutEn: ahora(), ubicacionSalida: pos, precisionSalidaM: Number.isFinite(precisionM) ? Math.round(precisionM) : null,
+    tx.update(ref, { estado: "Cerrada", checkOutEn: ahora(), ubicacionSalida: U.hay ? pos : null, precisionSalidaM: Number.isFinite(precisionM) ? Math.round(precisionM) : null,
+      ubicacionSalidaPendiente: U.pendiente, ubicacionSalidaPendienteMotivo: U.motivos.join(", ") || null,
       odometroFinalKm: km, kmRecorridos: Number.isFinite(kmIni) ? km - kmIni : null, fotosSalida: fotos, dudasSalida: dudas,
       ...(foranea ? { descansoEnRuta: true, servicioForaneoId: enRuta.docs[0].id } : {}),
       ...(rutaPendiente ? { salioConRutaPendiente: rutaPendiente.id } : {}),
@@ -533,7 +566,7 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
   });
   if(!r.yaEstaba){
     if(rutaPendiente) await alerta({ type: "salida_con_ruta_pendiente", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: rutaPendiente.id, folio: rutaPendiente.data().folio || "",
-      msg: `${chofer.nombre || "Chofer"} cerró su día con la ruta ${rutaPendiente.data().folio || ""} (${rutaPendiente.data().empresa || ""}) sin terminar. Revisa qué pasó con las entregas pendientes.`, lat: pos.lat, lng: pos.lng });
+      msg: `${chofer.nombre || "Chofer"} cerró su día con la ruta ${rutaPendiente.data().folio || ""} (${rutaPendiente.data().empresa || ""}) sin terminar. Revisa qué pasó con las entregas pendientes.`, ...U.ll });
     /* Kilómetros del tablero contra los que registró el GPS durante el día: si no cuadran, alguien miente. */
     let kmGps = null, puntosGps = 0;
     try {
@@ -543,8 +576,8 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
       const puntos = lotes.flatMap(l => l.data().puntos || []).filter(p => !r.desdeMs || p.tMs >= r.desdeMs);
       puntosGps = puntos.length; kmGps = kmDePuntos(puntos);
     } catch(e){ console.warn("km gps", e?.message); }
-    const lugar = await dondeEsta(pos);
-    await ref.update({ kmGps, puntosGps, lugarSalida: lugar, kmDesdeZocaloSalida: kmDesdeZocalo(pos), fueraDeCdmxSalida: fueraDeCdmx(pos) });
+    const lugar = U.hay ? await dondeEsta(pos) : "";
+    await ref.update({ kmGps, puntosGps, lugarSalida: lugar, kmDesdeZocaloSalida: U.hay ? kmDesdeZocalo(pos) : null, fueraDeCdmxSalida: U.hay ? fueraDeCdmx(pos) : null });
     const dudaKm = puntosGps >= 20 ? dudaKilometros(r.kmRec, kmGps) : "";
     /* Km sin explicar: lo recorrido (tablero, o GPS si no hay tablero) contra lo que suman sus rutas del día (estimado del mapa). */
     try {
@@ -552,19 +585,20 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
       const kmRutas = rutasDia.filter(d => d.data().estado !== "Cancelada").reduce((s, d) => s + (Number(d.data().rutaKm) || 0), 0);
       const kmHechos = Number(r.kmRec) > 0 ? Number(r.kmRec) : Number(kmGps) || 0;
       const sobran = Math.round(kmHechos - kmRutas * 1.5);
-      if(kmHechos > 20 && sobran > 20) await alerta({ type: "km_sin_explicar", choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng,
+      if(kmHechos > 20 && sobran > 20) await alerta({ type: "km_sin_explicar", choferId: chofer.id, choferNombre: chofer.nombre || "", ...U.ll,
         msg: `${chofer.nombre || "Chofer"} recorrió ${Math.round(kmHechos)} km hoy y sus rutas suman ${Math.round(kmRutas)} km: unos ${Math.round(kmHechos - kmRutas)} km sin explicar.` });
     } catch(e){ console.warn("km sin explicar", e?.message); }
-    if(dudaKm) await alerta({ type: "km_no_coinciden", choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng,
+    if(dudaKm) await alerta({ type: "km_no_coinciden", choferId: chofer.id, choferNombre: chofer.nombre || "", ...U.ll,
       msg: `${chofer.nombre || "Chofer"}: ${dudaKm}. Revisa las fotos del tablero.` });
-    await alerta({ type: "checkout_registrado", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "", lat: pos.lat, lng: pos.lng,
-      msg: `${chofer.nombre || "Chofer"} · ${horaCDMX(Date.now())} · ${r.kmRec != null ? r.kmRec + " km" : "sin km"}${kmGps ? ` (GPS ${kmGps} km)` : ""} · ${textoLugar(lugar, pos)}` });
-    await revisarZona(chofer, pos, "en su check-out").catch(e => console.warn("zona", e?.message));
-    await db().doc("ubicaciones/" + chofer.id).set({ choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: "", servicioFolio: "", lat: pos.lat, lng: pos.lng,
+    await alerta({ type: "checkout_registrado", informativa: true, atendida: true, choferId: chofer.id, choferNombre: chofer.nombre || "", ...U.ll,
+      msg: `${chofer.nombre || "Chofer"} · ${horaCDMX(Date.now())} · ${r.kmRec != null ? r.kmRec + " km" : "sin km"}${kmGps ? ` (GPS ${kmGps} km)` : ""} · ${U.hay ? textoLugar(lugar, pos) : "ubicación pendiente de validar"}` });
+    if(U.pendiente) await avisoUbicacionPendiente(chofer, "salida", U.motivos, { ...U.ll, ref: { coleccion: "jornadas", id: ref.id } });
+    if(U.hay) await revisarZona(chofer, pos, "en su check-out").catch(e => console.warn("zona", e?.message));
+    if(U.hay) await db().doc("ubicaciones/" + chofer.id).set({ choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: "", servicioFolio: "", ...U.ll,
       tMs: Date.now(), precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, confiable: true, origen: "check-out", jornadaCerrada: true, actualizadoEn: ahora() });
-    if(dudas.length) await alerta({ type: "checkin_dudoso", choferId: chofer.id, choferNombre: chofer.nombre || "", msg: `Check-out de ${chofer.nombre || "chofer"} con dudas: ${dudas.join(", ")}`, lat: pos.lat, lng: pos.lng });
+    if(dudas.length) await alerta({ type: "checkin_dudoso", choferId: chofer.id, choferNombre: chofer.nombre || "", msg: `Check-out de ${chofer.nombre || "chofer"} con dudas: ${dudas.join(", ")}`, ...U.ll });
   }
-  return { ok: true, yaEstaba: r.yaEstaba };
+  return { ok: true, yaEstaba: r.yaEstaba, ubicacionPendiente: U.pendiente, fecha: r.fecha || null };
 });
 
 /** Gasto del chofer (gasolina, caseta, comida…): foto del ticket obligatoria, ubicación y, en gasolina, litros y km del tablero.
