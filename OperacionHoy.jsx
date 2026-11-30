@@ -21,6 +21,8 @@ const TableroVivo = lazy(() => import("./TableroVivo.jsx"));
 const ReporteDia = lazy(() => import("./ReporteDia.jsx"));
 const ClaveApp = lazy(() => import("./ClaveApp.jsx"));
 import { NATIVO } from "./nativo.js";
+import { AVISOS_PARA_OPERACIONES } from "./functions/lib/avisosOficina.js";
+import { errorParaPantalla } from "./errores.js";
 /* Alertas que traen montos ($): solo las ve el director. */
 const ALERTAS_CON_MONTOS = ["gasto_dudoso", "cotizacion_por_aprobar", "resumen_diario"];
 const PESTANAS = ["tablero", "reporte", "ahora", "asignar", "rutas", "mapa", "asistencia", "alertas", "choferes", "gastos", "historial", "desempeno", "auditoria"];
@@ -69,7 +71,7 @@ const hace = min => min === null ? "sin datos" : min < 1 ? "ahora" : min < 60 ? 
 const mapa = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`;
 const tarjeta = { background: "#fff", border: "1px solid " + BORDER, borderRadius: 14, padding: "12px 14px" };
 /* Nunca se muestra un código interno ("checkin_dudoso") ni un título vacío. */
-const TITULOS_ALERTA = { sos: "SOS del chofer", checkin_dudoso: "Check-in con dudas", ubicacion_simulada: "Ubicación falsa (simulada)", velocidad_imposible: "Salto imposible de ubicación",
+const TITULOS_ALERTA = { sos: "El chofer pidió ayuda", plan_pendiente: "Choferes sin ruta en el plan del día", ubicacion_pendiente: "Ubicación pendiente de validar", checkin_dudoso: "Check-in con dudas", ubicacion_simulada: "Ubicación falsa (simulada)", velocidad_imposible: "Salto imposible de ubicación",
   reloj_adelantado: "Reloj del celular manipulado", dispositivo_no_autorizado: "Celular no autorizado", incidencia: "Incidencia en una entrega", cierre_fuera_de_punto: "Entrega cerrada fuera del punto",
   detenido: "Chofer detenido mucho tiempo", fuera_de_ruta: "Chofer fuera de ruta", sin_ubicacion: "La app del chofer no manda ubicación", sin_checkin: "Chofer con ruta y sin check-in",
   sin_checkout: "Jornada sin check-out", ruta_excedida: "Ruta foránea pasada de días", cambio_sin_enterado: "El chofer no ha confirmado un cambio de ruta",
@@ -153,8 +155,17 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
       setParadas(p => ({ ...p, [id]: s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : [] })); }
   };
   /* Una sola lista: alertas de la operación + (solo director) las de auditoría. Cada una recuerda su colección. */
-  const alertas = useMemo(() => [...alertasBase.map(a => ({ ...a, _col: "alertas" })), ...alertasDir.map(a => ({ ...a, _col: "alertas_director" }))]
-    .sort((a, b) => ms(b.ts || b.createdAt) - ms(a.ts || a.createdAt)), [alertasBase, alertasDir]);
+  /* Operaciones (Ilse) ve solo lo que puede atender: avisos de choferes y del plan, sin choferes de prueba ni avisos de administración.
+     La misma alerta repetida se ve una vez. Nada se borra: el director sigue viendo todo. */
+  const pruebas = useMemo(() => new Set(choferes.filter(c => c.prueba).map(c => c.id)), [choferes]);
+  const alertas = useMemo(() => {
+    const todas = [...alertasBase.map(a => ({ ...a, _col: "alertas" })), ...alertasDir.map(a => ({ ...a, _col: "alertas_director" }))]
+      .filter(a => esAdmin || ((AVISOS_PARA_OPERACIONES.includes(a.type) || a.type === "plan_pendiente") && !pruebas.has(a.choferId) && !/prueba/i.test(String(a.choferNombre || ""))))
+      .sort((a, b) => ms(b.ts || b.createdAt) - ms(a.ts || a.createdAt));
+    const vistas = {};
+    return todas.filter(a => { const k = [a.type, a.choferId || "", a.servicioId || "", String(a.message || a.msg || "")].join("|"); if(vistas[k]) return false; vistas[k] = 1; return true; });
+  }, [alertasBase, alertasDir, esAdmin, pruebas]);
+  const detalleAlerta = a => { const t = String(a.message || a.msg || "").trim(); return t && t !== tituloAlerta(a) ? t : ""; };
   /* Atender una alerta: la nota se escribe en la misma tarjeta (sin ventanas del navegador). */
   const [atendiendo, setAtendiendo] = useState(""), [nota, setNota] = useState(""), [errAtender, setErrAtender] = useState("");
   const atender = async a => {
@@ -162,7 +173,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
     try {
       await updateDoc(doc(db, a._col || "alertas", a.id), { atendida: true, atendidaPor: usuario?.nombre || "", atendidaPorUid: usuario?.uid || "", atendidaEn: serverTimestamp(), notaAtencion: nota.trim() });
       setAtendiendo(""); setNota("");
-    } catch(e){ setErrAtender("No se pudo guardar: " + String(e?.message || "").replace(/^.*?:\s*/, "")); }
+    } catch(e){ setErrAtender(errorParaPantalla(e, "atender-alerta", { app, rol: usuario?.rol })); }
   };
 
   const activos = useMemo(() => choferes.filter(c => c.status !== "Inactivo" && c.activo !== false && !c.baja), [choferes]);
@@ -218,7 +229,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
           {proximas.length > 0 && <div onClick={() => setPestana("rutas")} style={{ ...tarjeta, borderColor: BLUE, background: BLUE + "08", marginBottom: 8, cursor: "pointer" }}>
             <b style={{ color: BLUE }}>📅 {proximas.length} {proximas.length === 1 ? "ruta próxima" : "rutas próximas"}</b> · <span style={{ fontSize: 14 }}>la siguiente: {diaBonito(proximas[0].fechaServicio)} · {proximas[0].folio} · {proximas[0].empresa}{proximas[0].choferNombre ? " · " + proximas[0].choferNombre : " · sin chofer"}. Toca para ver todas.</span></div>}
           {alertas.slice(0, 3).map(a => <div key={a.id} onClick={() => setPestana("alertas")} style={{ ...tarjeta, borderColor: ROSE, background: ROSE + "08", marginBottom: 8, cursor: "pointer" }}>
-            <b style={{ color: ROSE }}>{tituloAlerta(a)}</b> · <span style={{ fontSize: 14 }}>{a.message || a.msg || "Toca para ver"}</span></div>)}
+            <b style={{ color: ROSE }}>{tituloAlerta(a)}</b>{detalleAlerta(a) && <> · <span style={{ fontSize: 14 }}>{detalleAlerta(a)}</span></>}</div>)}
           <div style={{ ...tarjeta, padding: 0, overflow: "auto", marginTop: 6 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
               {["Chofer", "Hoy", "Ruta", "Última ubicación", ""].map(h => <th key={h} style={{ padding: "8px 10px" }}>{h}</th>)}</tr></thead>
@@ -318,7 +329,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
                 {esAdmin ? <button onClick={() => { setAtendiendo(atendiendo === a.id ? "" : a.id); setNota(""); setErrAtender(""); }} style={{ ...boton(GREEN, false), padding: "4px 10px", minHeight: 30, fontSize: 12 }}>✓ Atendida</button>
                   : <span style={{ fontSize: 11, color: MUTED }}>La cierra el director</span>}</span>
             </div>
-            <div style={{ fontSize: 14, color: TEXT, marginTop: 4 }}>{a.message || a.msg || "Sin detalle: revisa la ubicación del chofer."}</div>
+            {detalleAlerta(a) && <div style={{ fontSize: 14, color: TEXT, marginTop: 4 }}>{detalleAlerta(a)}</div>}
             {atendiendo === a.id && <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input autoFocus value={nota} onChange={e => setNota(e.target.value)} onKeyDown={e => e.key === "Enter" && atender(a)} placeholder="¿Qué se hizo? (queda en el registro)"
                 style={{ flex: "1 1 220px", minWidth: 0, border: "1.5px solid " + BORDER, borderRadius: 10, padding: "9px 12px", fontSize: 15 }}/>

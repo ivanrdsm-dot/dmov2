@@ -8,6 +8,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { alertasEsperadas, planVigilante, TIPOS_ALERTA } from "./lib/vigilante.js";
 import { enHorarioLaboral } from "./lib/solicitudes.js";
 import { alertasChoferes, alertasOficina, alertaPlanPendiente, TIPOS_ALERTA_CHOFER } from "./lib/vigilancia.js";
+import { coleccionDeAlerta } from "./lib/avisosOficina.js";
 
 const TITULOS = { ...TIPOS_ALERTA, ...TIPOS_ALERTA_CHOFER };
 const fechaCDMX = (t = Date.now()) => new Date(t - 6 * 3600000).toISOString().slice(0, 10);
@@ -46,7 +47,7 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
   const enRuta = await Promise.all(enRutaQ.docs.map(async d => {
     const x = d.data(), ps = (await d.ref.collection("paradas").get()).docs.map(p => p.data()).filter(p => p.estado === "Pendiente");
     return { id: d.id, folio: x.folio || "", choferId: x.choferId || "", choferNombre: x.choferNombre || "", enRutaMs: ms(x.estadoTs?.["En ruta"]), paradas: ps,
-      foraneo: x.foraneo === true, regresoEstimado: x.regresoEstimado || "", cambioPendiente: x.cambioPendiente || null, segundoChoferId: x.segundoChoferId || "", segundoChoferNombre: x.segundoChoferNombre || "" };
+      unidadPlaca: x.unidadPlaca || "", empresa: x.empresa || "", foraneo: x.foraneo === true, regresoEstimado: x.regresoEstimado || "", cambioPendiente: x.cambioPendiente || null, segundoChoferId: x.segundoChoferId || "", segundoChoferNombre: x.segundoChoferNombre || "" };
   }));
   /* Hasta 2 choferes por ruta: el segundo también va "en ruta" (no le llegan falsas alertas de salida o de "sin ruta"). */
   enRuta.push(...enRuta.filter(s => s.segundoChoferId).map(s => ({ ...s, choferId: s.segundoChoferId, choferNombre: s.segundoChoferNombre })));
@@ -60,6 +61,14 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
     .concat(alertasOficina({ asistencias: ofiQ.docs.map(d => d.data()), salida: salidaOficina }, ahora))
     .concat(alertaPlanPendiente({ asistencias: ofiQ.docs.map(d => ({ ...d.data(), checkInMs: ms(d.data().checkInEn) })), choferes: chofQ.docs.map(d => ({ id: d.id, ...d.data() })),
       conRutaHoy, enRuta, sinRuta, salida: salidaOficina }, ahora));
+  /* 18:30: aviso al director de quién sigue en ruta (uno al día, con folio, placas y desde qué hora). */
+  if(ahora >= Date.parse(`${hoy}T18:30:00-06:00`)){
+    const pruebas = new Set(chofQ.docs.filter(d => d.data().prueba).map(d => d.id));
+    const siguen = enRuta.filter(s => !pruebas.has(s.choferId)).filter((s, i, xs) => xs.findIndex(x => x.choferId === s.choferId) === i);
+    if(siguen.length) await db.collection(coleccionDeAlerta("siguen_en_ruta")).doc(`info-enruta-${hoy}`).create({ type: "siguen_en_ruta", informativa: true, atendida: true, origen: "vigilante", ts: FieldValue.serverTimestamp(),
+      titulo: "Choferes que siguen en ruta", msg: `${hoy} 18:30 · Siguen en ruta: ` + siguen.map(s => `${s.choferNombre || "Chofer"} (${s.folio}${s.unidadPlaca ? ", placas " + s.unidadPlaca : ""}${s.enRutaMs ? ", desde " + new Date(s.enRutaMs).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false }) : ""})`).join("; ") })
+      .catch(() => {});
+  }
   const conectores = {};
   for(const [k, v] of Object.entries(con.exists ? con.data() : {})) conectores[k] = { ...v, ultimoLatido: ms(v?.ultimoLatido) };
   const esperadas = alertasEsperadas({

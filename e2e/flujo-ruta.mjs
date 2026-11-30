@@ -49,7 +49,8 @@ before(async () => {
   await db.doc("dmov_usuarios/admin1").set({ uid: "admin1", rol: "admin", activo: true, nombre: "Admin Prueba", email: "admin@example.invalid" });
   await db.doc("dmov_usuarios/ilse1").set({ uid: "ilse1", rol: "operaciones", activo: true, nombre: "Ilse Prueba", email: "ilse@example.invalid" });
   await db.doc("choferes/ch1").set({ nombre: "Chofer Prueba", tel: TEL, status: "Disponible" });
-  await db.doc("unidades/ABC1234").set({ placa: "ABC1234", tipo: "VW Transporter", status: "Activa" });   // la camioneta de la prueba existe en Flota
+  await db.doc("unidades/ABC1234").set({ placa: "ABC1234", tipo: "VW Transporter", status: "Activa", autorizada: true });   // la camioneta de la prueba está autorizada
+  await db.doc("unidades/NOAUT99").set({ placa: "NOAUT99", tipo: "VW Transporter", status: "Activa", autorizada: false });   // otra que NO está en la lista
   /* Segundo chofer de la ruta (hasta 2 por ruta) y un tercero ajeno a ella. */
   for(const [id, tel] of [["ch2", "5512340002"], ["ch3", "5512340003"]]){
     const u = await auth.createUser({ email: correoDeChofer(tel), password: "clave-" + id + "-123" });
@@ -203,6 +204,7 @@ test("5 · empieza su día con 3 fotos; sin check-in no puede salir", async () =
   const [s, pl, od] = [await subir("selfie.jpg"), await subir("placas.jpg"), await subir("odometro.jpg")];
   const datos = { dispositivoId: "equipo-prueba-0001", selfieRuta: s, fotoPlacasRuta: pl, fotoOdometroRuta: od, unidadPlaca: "ABC1234", odometroKm: 85000, combustiblePct: 75, simulada: false };
   await assert.rejects(chofer.llamar("choferCheckIn", datos), /ubicación/);                                       // sin GPS no hay check-in
+  await assert.rejects(chofer.llamar("choferCheckIn", { ...datos, unidadPlaca: "NOAUT99", lat: BODEGA.lat, lng: BODEGA.lng }), /no está en la lista autorizada/);   // placa no autorizada
   await assert.rejects(chofer.llamar("choferCheckIn", { ...datos, lat: BODEGA.lat, lng: BODEGA.lng, selfieRuta: await subir("vacia.jpg", JPG) }), /vacía|pequeña/);   // foto falsa
   await chofer.llamar("choferCheckIn", { ...datos, lat: BODEGA.lat, lng: BODEGA.lng, precisionM: 12, posTMs: Date.now() - 2 * MIN });
   const j = await getDoc(doc(chofer.db, "jornadas", `ch1_${fechaCDMX()}`));

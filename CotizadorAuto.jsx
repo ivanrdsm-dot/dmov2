@@ -26,7 +26,7 @@ export default function CotizadorAuto({ tarifarioStore, serviciosStore, cotizaci
   useEffect(() => { if(origen) setG(x => ({ ...x, solicitante: origen.remitenteNombre || "", contacto: origen.remitenteCorreo || "", notas: origen.asunto || "" })); }, [origen]);
   const [tarifas, setTarifas] = useState([]), [unidades, setUnidades] = useState([]), [verCatalogo, setVerCatalogo] = useState(false);
   useEffect(() => tarifarioStore.suscribir(setTarifas, () => setTarifas([])), [tarifarioStore]);
-  useEffect(() => serviciosStore.suscribirCatalogo("unidades", setUnidades), [serviciosStore]);
+  useEffect(() => serviciosStore.suscribirCatalogo("unidades", us => setUnidades(us.filter(u => u.autorizada === true))), [serviciosStore]);   // solo placas autorizadas
   const s = k => e => setF(x => ({ ...x, [k]: e.target.value }));
   const tipos = useMemo(() => tiposParaCotizar(unidades), [unidades]);
   const destinos = useMemo(() => tarifas.filter(t => t.tipo === "nacional" && t.activo !== false).map(t => t.nombre).sort((a, b) => a.localeCompare(b, "es")), [tarifas]);

@@ -39,6 +39,7 @@ export const TIPOS_ALERTA_CHOFER = {
   salida_con_ruta_pendiente: "Cerró su día con la ruta sin terminar",
   oficina_sin_salida: "Oficina sin registrar su salida",
   plan_pendiente: "Choferes sin ruta en el plan del día",
+  ruta_iniciada: "Ruta iniciada", ruta_terminada: "Ruta terminada", siguen_en_ruta: "Choferes que siguen en ruta", ubicacion_pendiente: "Ubicación pendiente de validar",
 };
 /* Por qué un chofer no sale a ruta hoy (lo registra la oficina en el plan del día). "Espera pedido" vale 2 horas. */
 export const MOTIVOS_SIN_RUTA = { sin_servicio: "Sin servicio para él hoy", espera_pedido: "Espera pedido (se asigna más tarde)", taller: "Taller o mantenimiento", descanso: "Descanso o permiso", bodega: "Apoyo en bodega u oficina", otro: "Otro" };
@@ -48,7 +49,7 @@ export const justificacionVigente = (j, ahoraMs) => !!j && (j.motivo !== "espera
 /* Título legible de CUALQUIER alerta (nunca se muestra el código interno ni sale en blanco). */
 export const TITULO_ALERTA = {
   ...TIPOS_ALERTA_CHOFER,
-  sos: "SOS del chofer", checkin_dudoso: "Check-in con dudas", ubicacion_simulada: "Ubicación falsa (simulada)",
+  sos: "El chofer pidió ayuda", checkin_dudoso: "Check-in con dudas", ubicacion_simulada: "Ubicación falsa (simulada)",
   velocidad_imposible: "Salto imposible de ubicación", reloj_adelantado: "Reloj del celular manipulado",
   dispositivo_no_autorizado: "Celular no autorizado", incidencia: "Incidencia en una entrega", cierre_fuera_de_punto: "Entrega cerrada fuera del punto",
   checkin_registrado: "Check-in", checkin_tarde: "Check-in tarde", checkout_registrado: "Check-out", ruta_asignada: "Ruta asignada", cambio_a_app: "Ya usa la app nativa", oficina_lejos: "Oficina lejos de donde marcó su entrada", cotizacion_por_aprobar: "Cotización por aprobar", checkin_oficina: "Entrada de oficina", checkin_oficina_tarde: "Entrada de oficina tarde", checkout_oficina: "Salida de oficina", gasto_dudoso: "Gasto o gasolina que no cuadra",

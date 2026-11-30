@@ -388,7 +388,7 @@ export default function Servicios({ store, usuario, clientes = [], choferes = []
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
   useEffect(() => store.suscribir(x => { setLista(x); setCargando(false); setError(""); }, e => { setError(e.message); setCargando(false); }), [store]);
-  useEffect(() => store.suscribirCatalogo("unidades", setUnidades), [store]);
+  useEffect(() => store.suscribirCatalogo("unidades", us => setUnidades(us.filter(u => u.autorizada === true))), [store]);   // solo placas autorizadas
   useEffect(() => store.suscribirCatalogo("puntos_entrega", setPuntos), [store]);
   useEffect(() => store.suscribirCatalogo("proveedores", setProveedores), [store]);
   useEffect(() => store.suscribirCatalogo("choferes", setChoferesApp), [store]);

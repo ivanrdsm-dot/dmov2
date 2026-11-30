@@ -95,6 +95,7 @@ describe("kilómetros de salida (casos reales del 26-nov)", () => {
     expect(errorKmSalida(15512, 15512 + KM_MAX_DIA)).toBe("");
     expect(errorKmSalida(15512, 15512 + KM_MAX_DIA + 1)).toMatch(/no es posible/);
     expect(errorKmSalida(15512, 0)).toMatch(/Escribe los kilómetros/);
-    expect(errorKmSalida(0, 1234567)).toBe("");                                    // sin km de la mañana no se puede comparar (la entrada ya no acepta 0)
+    expect(errorKmSalida(0, 123456)).toBe("");
+    expect(errorKmSalida(0, 1234567)).toMatch(/Escribe los kilómetros/);   // más de 1,000,000 km no es un odómetro real                                    // sin km de la mañana no se puede comparar (la entrada ya no acepta 0)
   });
 });
