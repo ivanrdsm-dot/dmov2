@@ -19,13 +19,14 @@ const Desempeno = lazy(() => import("./Desempeno.jsx"));
 const Auditoria = lazy(() => import("./Auditoria.jsx"));
 const TableroVivo = lazy(() => import("./TableroVivo.jsx"));
 const ReporteDia = lazy(() => import("./ReporteDia.jsx"));
+const CorteOperativo = lazy(() => import("./CorteOperativo.jsx"));
 const ClaveApp = lazy(() => import("./ClaveApp.jsx"));
 import { NATIVO } from "./nativo.js";
 import { AVISOS_PARA_OPERACIONES } from "./functions/lib/avisosOficina.js";
 import { errorParaPantalla } from "./errores.js";
 /* Alertas que traen montos ($): solo las ve el director. */
 const ALERTAS_CON_MONTOS = ["gasto_dudoso", "cotizacion_por_aprobar", "resumen_diario"];
-const PESTANAS = ["tablero", "reporte", "ahora", "asignar", "rutas", "mapa", "asistencia", "alertas", "choferes", "gastos", "historial", "desempeno", "auditoria"];
+const PESTANAS = ["tablero", "reporte", "ahora", "corte", "indicadores", "asignar", "rutas", "mapa", "asistencia", "alertas", "choferes", "gastos", "historial", "desempeno", "auditoria"];
 const Cargando = () => <div style={{ padding: 40, color: MUTED }}>Cargando…</div>;
 
 /* 📲 Acceso del chofer a su app (solo director): crea/renueva su cuenta y abre WhatsApp con su enlace. */
@@ -180,12 +181,13 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
   const r = resumenOperacion({ choferes: activos, jornadas, servicios: servicios.filter(x => x.choferId), ubicaciones: ubic, alertas, dia, ahoraMs: Date.now() });
   const gastosSemana = gastos.filter(g => Date.now() - ms(g.fechaTs || g.createdAt) < 7 * 86400000);
 
-  const P = [["tablero", "Tablero"], ...(esAdmin ? [["reporte", "Reporte del día"]] : []), ["ahora", "Ahora"], ["asignar", "Asignar ruta"], ["rutas", "Rutas y paradas"], ["mapa", "Mapa en vivo"], ["asistencia", "Asistencia"],
+  const P = [["tablero", "Tablero"], ...(esAdmin ? [["reporte", "Reporte del día"]] : []), ["ahora", "Ahora"], ["corte", "Corte del día"], ...(esAdmin ? [["indicadores", "Indicadores"]] : []), ["asignar", "Asignar ruta"], ["rutas", "Rutas y paradas"], ["mapa", "Mapa en vivo"], ["asistencia", "Asistencia"],
     ["alertas", `Alertas${alertas.length ? " (" + alertas.length + ")" : ""}`], ["choferes", "Choferes"], ...(esAdmin ? [["gastos", "Gastos"]] : []), ["historial", "Historial"],
     ...(esAdmin ? [["desempeno", "Desempeño"], ["auditoria", "Auditoría"]] : [])];   // incentivos y auditoría: solo el director
   /* Al ir de una pestaña a otra desde dentro de un módulo (p. ej. Asignar ruta → "En vivo"). */
   const irA = v => ({ despacho: "mapa", choferes: "choferes", operacion: "ahora", historialRutas: "historial" }[v] ? setPestana({ despacho: "mapa", choferes: "choferes", operacion: "ahora", historialRutas: "historial" }[v]) : onVer?.(v));
-  const embebida = pestana === "asignar" ? <Suspense fallback={<Cargando/>}><AsignarRuta db={db} app={app} usuario={usuario} mapboxToken={mapboxToken} onVer={irA}/></Suspense>
+  const embebida = pestana === "corte" || (pestana === "indicadores" && esAdmin) ? <Suspense fallback={<Cargando/>}><CorteOperativo db={db} usuario={usuario} vista={pestana}/></Suspense>
+    : pestana === "asignar" ? <Suspense fallback={<Cargando/>}><AsignarRuta db={db} app={app} usuario={usuario} mapboxToken={mapboxToken} onVer={irA}/></Suspense>
     : pestana === "historial" ? <Suspense fallback={<Cargando/>}><HistorialRutas db={db}/></Suspense>
     : pestana === "desempeno" && esAdmin ? <Suspense fallback={<Cargando/>}><Desempeno db={db} app={app}/></Suspense>
     : pestana === "auditoria" && esAdmin ? <Suspense fallback={<Cargando/>}><Auditoria db={db}/></Suspense>
@@ -195,6 +197,8 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
     : null;
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, minWidth: 0, background: "#f1f4fb" }}>
+      {/* En el celular cada fila de tabla es una tarjeta: nada se sale de la pantalla. */}
+      <style>{`@media (max-width: 680px){ .dm-tabla{ min-width: 0 !important } .dm-tabla thead{ display: none } .dm-tabla tr{ display: block; padding: 8px 4px } .dm-tabla td{ display: block; padding: 3px 10px !important } }`}</style>
       <div style={{ padding: "14px 18px 0", background: "#fff", borderBottom: "1px solid " + BORDER }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -227,17 +231,17 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
               <div key={t} style={tarjeta}><div style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>{t}</div><div style={{ fontFamily: DISP, fontSize: 30, fontWeight: 800, color: c }}>{v}</div></div>)}
           </div>
           {proximas.length > 0 && <div onClick={() => setPestana("rutas")} style={{ ...tarjeta, borderColor: BLUE, background: BLUE + "08", marginBottom: 8, cursor: "pointer" }}>
-            <b style={{ color: BLUE }}>📅 {proximas.length} {proximas.length === 1 ? "ruta próxima" : "rutas próximas"}</b> · <span style={{ fontSize: 14 }}>la siguiente: {diaBonito(proximas[0].fechaServicio)} · {proximas[0].folio} · {proximas[0].empresa}{proximas[0].choferNombre ? " · " + proximas[0].choferNombre : " · sin chofer"}. Toca para ver todas.</span></div>}
+            <b style={{ color: BLUE }}>{proximas.length} {proximas.length === 1 ? "ruta próxima" : "rutas próximas"}</b> · <span style={{ fontSize: 14 }}>la siguiente: {diaBonito(proximas[0].fechaServicio)} · {proximas[0].folio} · {proximas[0].empresa}{proximas[0].choferNombre ? " · " + proximas[0].choferNombre : " · sin chofer"}. Toca para ver todas.</span></div>}
           {alertas.slice(0, 3).map(a => <div key={a.id} onClick={() => setPestana("alertas")} style={{ ...tarjeta, borderColor: ROSE, background: ROSE + "08", marginBottom: 8, cursor: "pointer" }}>
             <b style={{ color: ROSE }}>{tituloAlerta(a)}</b>{detalleAlerta(a) && <> · <span style={{ fontSize: 14 }}>{detalleAlerta(a)}</span></>}</div>)}
           <div style={{ ...tarjeta, padding: 0, overflow: "auto", marginTop: 6 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
+            <table className="dm-tabla" style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
               {["Chofer", "Hoy", "Ruta", "Última ubicación", ""].map(h => <th key={h} style={{ padding: "8px 10px" }}>{h}</th>)}</tr></thead>
               <tbody>{r.filas.map(f => <tr key={f.id} style={{ borderTop: "1px solid " + BORDER, fontSize: 14 }}>
                 <td style={{ padding: "8px 10px", fontWeight: 700 }}>{f.nombre}</td>
                 <td style={{ padding: "8px 10px" }}><Chip color={COLOR_ASIS[f.asistencia] || MUTED}>{f.asistencia}</Chip>{f.checkIn > 0 && <span style={{ fontSize: 12, color: f.jornada?.llegoTarde ? ROSE : MUTED }}> desde {hora(f.checkIn)}{f.jornada?.llegoTarde ? ` · ${f.jornada.tardeMin} min tarde` : ""}</span>}</td>
                 <td style={{ padding: "8px 10px", fontFamily: MONO, fontSize: 12 }}>{f.ruta ? `${f.ruta.folio} · ${f.ruta.estado}` : "—"}</td>
-                <td style={{ padding: "8px 10px", fontSize: 13, color: f.sinSenal ? AMBER : TEXT }}>{f.ubicacion ? <>{hace(f.minUbicacion)}{f.sinSenal && " ⚠️"}</> : <span style={{ color: MUTED }}>sin datos</span>}</td>
+                <td style={{ padding: "8px 10px", fontSize: 13, color: f.sinSenal ? AMBER : TEXT }}>{f.ubicacion ? <>{hace(f.minUbicacion)}{f.sinSenal && " · sin señal"}</> : <span style={{ color: MUTED }}>sin datos</span>}</td>
                 <td style={{ padding: "8px 10px" }}>{f.ubicacion && <a href={mapa(f.ubicacion.lat, f.ubicacion.lng)} target="_blank" rel="noreferrer" style={{ color: BLUE, fontWeight: 700, fontSize: 13 }}>Ver en mapa</a>}</td>
               </tr>)}</tbody></table>
           </div>
@@ -246,9 +250,9 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
         {pestana === "asistencia" && <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {esAdmin && oficinaAsis.map(o => <div key={o.id} style={{ ...tarjeta, borderLeft: "4px solid " + BLUE }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <b style={{ fontSize: 16 }}>🏢 {o.nombre}</b><Chip color={BLUE}>Oficina</Chip>
-              {o.llegoTarde && <Chip color={ROSE}>⏰ Llegó {o.tardeMin} min tarde</Chip>}
-              {(o.dudas || []).length > 0 && <Chip color={AMBER}>⚠️ {o.dudas.join(", ")}</Chip>}
+              <b style={{ fontSize: 16 }}>{o.nombre}</b><Chip color={BLUE}>Oficina</Chip>
+              {o.llegoTarde && <Chip color={ROSE}>Llegó {o.tardeMin} min tarde</Chip>}
+              {(o.dudas || []).length > 0 && <Chip color={AMBER}>{o.dudas.join(", ")}</Chip>}
             </div>
             <div style={{ fontSize: 13, color: MUTED, marginTop: 4, lineHeight: 1.6 }}>
               Entrada: <b style={{ color: TEXT }}>{hora(o.checkInEn)}</b>{o.horaEntradaEsperada ? ` (entrada ${o.horaEntradaEsperada})` : ""} · {o.lugarEntrada || "—"}
@@ -268,10 +272,10 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
             return <div key={f.id} style={tarjeta}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <b style={{ fontSize: 16 }}>{f.nombre}</b><Chip color={COLOR_ASIS[f.asistencia] || MUTED}>{f.asistencia}</Chip>
-                {j?.llegoTarde && <Chip color={ROSE}>⏰ Llegó {j.tardeMin} min tarde</Chip>}
+                {j?.llegoTarde && <Chip color={ROSE}>Llegó {j.tardeMin} min tarde</Chip>}
                 {j?.fueraDeCdmxEntrada && <Chip color={ROSE}>🗺️ Entrada fuera de CDMX ({j.kmDesdeZocaloEntrada} km)</Chip>}
-                {(j?.dudas || []).length > 0 && <Chip color={AMBER}>⚠️ {j.dudas.join(", ")}</Chip>}
-                {(j?.dudasSalida || []).length > 0 && <Chip color={AMBER}>⚠️ salida: {j.dudasSalida.join(", ")}</Chip>}
+                {(j?.dudas || []).length > 0 && <Chip color={AMBER}>{j.dudas.join(", ")}</Chip>}
+                {(j?.dudasSalida || []).length > 0 && <Chip color={AMBER}>salida: {j.dudasSalida.join(", ")}</Chip>}
               </div>
               {j ? <div style={{ fontSize: 13, color: MUTED, marginTop: 4, lineHeight: 1.6 }}>
                 Entrada: <b style={{ color: TEXT }}>{hora(j.checkInEn)}</b>{j.horaEntradaEsperada ? ` (entrada ${j.horaEntradaEsperada})` : ""}{j.ubicacion && <> · <a href={mapa(j.ubicacion.lat, j.ubicacion.lng)} target="_blank" rel="noreferrer" style={{ color: BLUE }}>{j.lugarEntrada || "dónde"}</a>{j.precisionM ? ` (±${j.precisionM} m)` : ""}</>}
@@ -297,7 +301,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
 
         {pestana === "rutas" && <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {proximas.length > 0 && <div style={{ ...tarjeta, borderLeft: "4px solid " + BLUE }}>
-            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>📅 Próximas rutas ({proximas.length})</div>
+            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>Próximas rutas ({proximas.length})</div>
             {proximas.map(s => <div key={s.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "7px 0", borderTop: "1px solid " + BORDER, fontSize: 14 }}>
               <b style={{ minWidth: 92 }}>{diaBonito(s.fechaServicio)}</b><b style={{ fontFamily: MONO, fontSize: 13 }}>{s.folio}</b><span>{s.empresa}</span>
               <span style={{ color: s.choferNombre ? MUTED : ROSE }}>· {s.choferNombre || "sin chofer"}{s.segundoChoferNombre ? " y " + s.segundoChoferNombre : ""}{s.unidadPlaca ? " · " + s.unidadPlaca : ""}</span>
@@ -343,7 +347,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
             <button onClick={() => setVerFichas("choferes")} style={boton(BLUE, false)}>✏️ Editar fichas de choferes</button>
             <button onClick={() => setVerFichas("unidades")} style={boton(BLUE, false)}>🚚 Camionetas</button></div>}
           <div style={{ ...tarjeta, padding: 0, overflow: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
+            <table className="dm-tabla" style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
               {["Chofer", "Celular", "App", "Hoy", ""].map(h => <th key={h} style={{ padding: "8px 10px" }}>{h}</th>)}</tr></thead>
               <tbody>{activos.slice().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))).map(c => { const f = r.filas.find(x => x.id === c.id);
                 return <tr key={c.id} style={{ borderTop: "1px solid " + BORDER, fontSize: 14 }}>
@@ -362,14 +366,14 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
             <div style={tarjeta}><div style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>Por aprobar</div><div style={{ fontFamily: DISP, fontSize: 26, fontWeight: 800, color: AMBER }}>{gastos.filter(g => !g.estado || g.estado === "pendiente").length}</div></div>
           </div>
           <div style={{ ...tarjeta, padding: 0, overflow: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 600 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
+            <table className="dm-tabla" style={{ width: "100%", borderCollapse: "collapse", minWidth: 600 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
               {["Fecha", "Chofer", "Tipo", "Monto", "Detalle", "Ticket", "Estado"].map(h => <th key={h} style={{ padding: "8px 10px" }}>{h}</th>)}</tr></thead>
               <tbody>{gastos.slice(0, 150).map(g => <tr key={g.id} style={{ borderTop: "1px solid " + BORDER, fontSize: 13 }}>
                 <td style={{ padding: "7px 10px", whiteSpace: "nowrap" }}>{ms(g.fechaTs || g.createdAt) ? new Date(ms(g.fechaTs || g.createdAt)).toLocaleDateString("es-MX", { day: "2-digit", month: "short" }) : "—"}</td>
                 <td style={{ padding: "7px 10px" }}>{g.choferNombre}</td><td style={{ padding: "7px 10px" }}>{g.tipo}</td>
                 <td style={{ padding: "7px 10px", fontFamily: MONO }}>{dinero(g.monto)}</td>
                 <td style={{ padding: "7px 10px", color: MUTED, minWidth: 180 }}>{[g.litros && `${g.litros} L`, g.precioLitro && `${dinero(g.precioLitro)}/L`, g.rendimientoKmL && `${g.rendimientoKmL} km/L`, g.unidadPlaca, g.lugar, g.nota].filter(Boolean).join(" · ") || "—"}
-                  {(g.dudas || []).length > 0 && <div style={{ color: ROSE, fontWeight: 700 }}>⚠️ {g.dudas.join("; ")}</div>}
+                  {(g.dudas || []).length > 0 && <div style={{ color: ROSE, fontWeight: 700 }}>{g.dudas.join("; ")}</div>}
                   {g.lecturaIA?.ok && <div style={{ color: (g.dudasIA || []).length ? ROSE : GREEN, fontWeight: 700 }}>🤖 Ticket: {g.lecturaIA.total != null ? dinero(g.lecturaIA.total) : "sin total"}{g.lecturaIA.litros ? ` · ${g.lecturaIA.litros} L` : ""}{g.lecturaIA.fecha ? ` · ${g.lecturaIA.fecha}` : ""}{(g.dudasIA || []).length ? ` · no cuadra: ${g.dudasIA.join("; ")}` : " · cuadra ✓"}</div>}</td>
                 <td style={{ padding: "7px 10px" }}>{g.ticketRuta ? <Miniatura ruta={g.ticketRuta} etiqueta={"Ticket · " + (g.choferNombre || "")}/> : g.ticketURL ? <a href={g.ticketURL} target="_blank" rel="noreferrer" style={{ color: BLUE }}>ver</a> : "—"}</td>
                 <td style={{ padding: "7px 10px" }}><Chip color={g.estado === "aprobado" ? GREEN : g.estado === "rechazado" ? ROSE : AMBER}>{g.estado || "pendiente"}</Chip></td></tr>)}</tbody></table>
