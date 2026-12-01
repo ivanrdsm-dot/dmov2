@@ -39,6 +39,7 @@ export const TIPOS_ALERTA_CHOFER = {
   salida_con_ruta_pendiente: "Cerró su día con la ruta sin terminar",
   oficina_sin_salida: "Oficina sin registrar su salida",
   plan_pendiente: "Choferes sin ruta en el plan del día",
+  ruta_sin_iniciar: "Ruta sin iniciar",
   ruta_iniciada: "Ruta iniciada", ruta_terminada: "Ruta terminada", siguen_en_ruta: "Choferes que siguen en ruta", ubicacion_pendiente: "Ubicación pendiente de validar",
 };
 /* Por qué un chofer no sale a ruta hoy (lo registra la oficina en el plan del día). "Espera pedido" vale 2 horas. */
@@ -129,6 +130,24 @@ export function alertaPlanPendiente({ asistencias = [], choferes = [], conRutaHo
   if(!faltan.length) return [];
   return [{ id: `ofi-plan-${hoy}`, type: "plan_pendiente", folio: "", choferId: "", choferNombre: "", servicioId: "", ref: { coleccion: "dia_sin_ruta", id: hoy },
     message: `${faltan.length === 1 ? "Falta 1 chofer" : `Faltan ${faltan.length} choferes`} por ruta hoy: ${faltan.join(", ")}. Asígnales ruta o di por qué no salen en el Plan del día.` }];
+}
+/** Ruta de hoy que no se ha iniciado: 60 min después de su hora de salida, o a las 10:00 si no tiene hora.
+ *  Avisa a operaciones y al director; se quita sola cuando el chofer la inicia. Solo en horario (hasta las 19:00). */
+export const RUTA_SIN_INICIAR = { toleranciaMin: 60, sinHora: "10:00", hasta: "19:00" };
+export function alertasRutasSinIniciar({ servicios = [], pruebas = [] }, ahoraMs, R = RUTA_SIN_INICIAR){
+  const hoy = fechaCDMX(ahoraMs);
+  if(ahoraMs >= msDeHora(hoy, R.hasta)) return [];
+  return servicios.filter(s => s.fechaServicio === hoy && s.estado === "Asignada" && !s.historico && !s.eliminado && s.choferId && !pruebas.includes(s.choferId))
+    .filter(s => { const h = /^\d{2}:\d{2}$/.test(String(s.horaServicio || "")) ? s.horaServicio : null;
+      return ahoraMs >= (h ? msDeHora(hoy, h) + R.toleranciaMin * 60000 : msDeHora(hoy, R.sinHora)); })
+    .map(s => ({ id: `chf-sininicio-${s.id}-${hoy}`, type: "ruta_sin_iniciar", folio: s.folio || "", choferId: s.choferId, choferNombre: s.choferNombre || "", servicioId: s.id,
+      ref: { coleccion: "servicios", id: s.id },
+      message: `${s.folio || "Ruta"}${s.empresa ? " (" + s.empresa + ")" : ""} de ${s.choferNombre || "el chofer"}${s.segundoChoferNombre ? " y " + s.segundoChoferNombre : ""}${s.unidadPlaca ? " · placas " + s.unidadPlaca : ""} no se ha iniciado${s.horaServicio ? "; su salida era a las " + s.horaServicio : ""}. Confirma con el chofer.` }));
+}
+/** Jornadas de días anteriores que siguen abiertas: se cierran sin salida registrada (no cuentan horas ni tiempo extra). */
+export function jornadasPorCerrar(jornadas = [], ahoraMs, maxHoras = UMBRALES_CHOFER.jornadaMaxHoras){
+  const hoy = fechaCDMX(ahoraMs);
+  return jornadas.filter(j => j.estado === "Abierta" && String(j.fecha || "") < hoy && (!(Number(j.checkInMs) > 0) || ahoraMs - Number(j.checkInMs) >= maxHoras * 3600000));
 }
 export function alertasChoferes({ ubicaciones = {}, enRuta = [], conRutaHoy = [], jornadas = [], sinRuta = [] }, ahoraMs, U = UMBRALES_CHOFER){
   const out = [];

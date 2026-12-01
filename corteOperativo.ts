@@ -11,7 +11,7 @@ const normPlaca = (p: unknown) => String(p ?? "").toUpperCase().replace(/[^A-Z0-
 export const FINALES = ["Entregada", "Completada", "Cerrada", "Facturada", "Cobrada"];
 export const vivo = (c: any) => !c?.baja && c?.activo !== false && c?.status !== "Inactivo" && !c?.prueba;
 const inicioDe = (s: any) => ms(s?.estadoTs?.["En ruta"]);
-const finDe = (s: any) => FINALES.map(e => ms(s?.estadoTs?.[e])).find(Boolean) ?? null;
+const finDe = (s: any) => s?.cierreManual ? null : FINALES.map(e => ms(s?.estadoTs?.[e])).find(Boolean) ?? null;   // cierre manual: sin hora real de fin
 const delChofer = (s: any, id: string) => s?.choferId === id || s?.segundoChoferId === id;
 
 export type EstadoChofer = "pendiente" | "en ruta" | "ruta completada" | "incidencia" | "sin actividad";
@@ -47,7 +47,7 @@ export function corteDelDia({ dia, ahoraMs, choferes = [], jornadas = [], servic
       ...(j?.ubicacionPendiente ? ["Entrada con ubicación pendiente de validar"] : []),
       ...(j?.ubicacionSalidaPendiente ? ["Salida con ubicación pendiente de validar"] : []),
       ...rutas.filter(r => r.ubicacionPendiente).map(r => `${r.folio}: entrega con ubicación pendiente de validar`),
-      ...(Array.isArray(j?.dudas) ? j.dudas.map((d: string) => "Entrada: " + d) : []),
+      ...(Array.isArray(j?.dudas) ? j.dudas.filter((d: string) => !/\b\d{1,3}(,\d{3}){2,}\s*km/.test(String(d))).map((d: string) => "Entrada: " + d) : []),
       ...(j?.salioConRutaPendiente ? ["Registró su salida con una ruta sin terminar"] : []),
       ...rutas.filter(r => r.deOtroDia).map(r => `${r.folio}: ruta del ${r.fecha} sigue abierta (sin registro de cierre)`),
     ];
@@ -187,3 +187,10 @@ export function tendenciaMensual(meses: string[], datos: { choferes: any[]; jorn
   });
 }
 export { fechaMs };
+
+/** Rutas de días anteriores que siguen abiertas (nunca salieron o no se cerraron), de la más vieja a la más nueva. */
+export function rutasAtrasadas(servicios: any[], dia: string){
+  return servicios.filter(s => ["Asignada", "En ruta"].includes(s.estado) && String(s.fechaServicio || "") < dia && !s.historico && !s.eliminado)
+    .filter((s, i, xs) => xs.findIndex(x => x.id === s.id) === i)
+    .sort((a, b) => String(a.fechaServicio).localeCompare(String(b.fechaServicio)) || String(a.folio).localeCompare(String(b.folio)));
+}

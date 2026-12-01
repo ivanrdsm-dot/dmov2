@@ -5,8 +5,10 @@
    Tarjetas (sin tablas que se salgan de la pantalla del celular). Lógica en corteOperativo.ts. */
 import { useEffect, useMemo, useState } from "react";
 import { collection, getDocs, onSnapshot, query, where, limit } from "firebase/firestore";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import { errorParaPantalla } from "./errores.js";
 import { CircleCheck, CircleAlert, Clock, Filter, Info } from "lucide-react";
-import { corteDelDia, checklistDelDia, indicadores, periodoEquivalente, tendenciaMensual, vivo } from "./corteOperativo.ts";
+import { corteDelDia, checklistDelDia, indicadores, periodoEquivalente, tendenciaMensual, vivo, rutasAtrasadas } from "./corteOperativo.ts";
 
 const AZUL = "#042552", NARANJA = "#F27B13", VERDE = "#047857", ROJO = "#b91c1c", AMBAR = "#b45309", GRIS = "#56637a", LINEA = "#dbe3ef";
 const SANS = "-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,Segoe UI,Roboto,sans-serif";
@@ -24,11 +26,40 @@ function Filtros({ children }){
 }
 const Etq = ({ t, children }) => <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600, color: GRIS }}>{t}{children}</label>;
 
+/* ── Rutas de días anteriores abiertas: Ilse las ve; el director las cancela o las da por hechas (con motivo). ── */
+function RutaAtrasada({ s, app, esAdmin }){
+  const [accion, setAccion] = useState(""), [motivo, setMotivo] = useState(""), [paso, setPaso] = useState(""), [error, setError] = useState(""), [hecho, setHecho] = useState("");
+  const mandar = async () => {
+    if(motivo.trim().length < 5){ setError("Escribe qué pasó con la ruta."); return; }
+    setPaso("Guardando…"); setError("");
+    try { const r = await httpsCallable(getFunctions(app, "us-central1"), "oficinaCerrarRutaVieja")({ servicioId: s.id, accion, motivo: motivo.trim() }); setHecho(r.data?.estado === "Cancelada" ? "Cancelada" : "Cerrada como hecha"); }
+    catch(e){ setError(errorParaPantalla(e, "cerrar-ruta-vieja", { app, rol: "admin" })); }
+    setPaso("");
+  };
+  return <div style={{ padding: "8px 0", borderTop: "1px solid " + LINEA, fontSize: 14 }}>
+    <b style={{ fontVariantNumeric: "tabular-nums" }}>{s.folio || s.id}</b> · {s.choferNombre || "Sin chofer"}{s.segundoChoferNombre ? " y " + s.segundoChoferNombre : ""}{s.empresa ? " · " + s.empresa : ""}
+    <div style={{ fontSize: 13, color: GRIS }}>Del {s.fechaServicio} · {s.estado === "Asignada" ? "nunca salió" : "sigue en ruta"}{s.unidadPlaca ? " · placas " + s.unidadPlaca : ""}</div>
+    {hecho ? <div style={{ color: VERDE, fontWeight: 600, marginTop: 4 }}>{hecho}. Quedó registrado con tu nombre y el motivo.</div>
+      : esAdmin && <>
+        <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+          <button onClick={() => { setAccion("terminar"); setError(""); }} style={{ ...sel, width: "auto", cursor: "pointer", fontWeight: 600, borderColor: accion === "terminar" ? VERDE : LINEA, color: accion === "terminar" ? VERDE : AZUL }}>Sí se hizo: cerrar</button>
+          <button onClick={() => { setAccion("cancelar"); setError(""); }} style={{ ...sel, width: "auto", cursor: "pointer", fontWeight: 600, borderColor: accion === "cancelar" ? ROJO : LINEA, color: accion === "cancelar" ? ROJO : AZUL }}>No se hizo: cancelar</button>
+        </div>
+        {accion && <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+          <input value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={300} placeholder={accion === "cancelar" ? "¿Por qué no se hizo?" : "¿Cómo sabes que se hizo? (p. ej. el cliente confirmó)"} style={sel}/>
+          <button onClick={mandar} disabled={!!paso} style={{ border: 0, borderRadius: 10, padding: "11px 0", fontWeight: 700, fontSize: 15, color: "#fff", background: accion === "cancelar" ? ROJO : VERDE, cursor: "pointer", fontFamily: SANS }}>
+            {paso || (accion === "cancelar" ? "Cancelar la ruta" : "Cerrar como hecha")}</button>
+        </div>}
+        {error && <div style={{ color: ROJO, fontSize: 13, marginTop: 4 }}>{error}</div>}
+      </>}
+  </div>;
+}
+
 /* ── Corte del día ─────────────────────────────────────────────────────── */
-function Corte({ db, esAdmin }){
+function Corte({ db, app, esAdmin }){
   const [dia, setDia] = useState(hoyCDMX()), [f, setF] = useState({ chofer: "", placa: "", estado: "", cliente: "" });
   const [choferes, setChoferes] = useState(null), [jornadas, setJornadas] = useState([]), [delDia, setDelDia] = useState([]), [enRuta, setEnRuta] = useState([]), [sinRuta, setSinRuta] = useState([]);
-  const [paradas, setParadas] = useState({}), [admin, setAdmin] = useState([]), [abierto, setAbierto] = useState("");
+  const [paradas, setParadas] = useState({}), [admin, setAdmin] = useState([]), [abierto, setAbierto] = useState(""), [asignadas, setAsignadas] = useState([]);
   useEffect(() => {
     const us = [
       onSnapshot(query(collection(db, "choferes"), limit(300)), s => setChoferes(docs(s)), () => setChoferes([])),
@@ -36,6 +67,7 @@ function Corte({ db, esAdmin }){
       onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", dia), limit(300)), s => setDelDia(docs(s)), () => setDelDia([])),
       onSnapshot(query(collection(db, "servicios"), where("estado", "==", "En ruta"), limit(200)), s => setEnRuta(docs(s)), () => setEnRuta([])),
       onSnapshot(query(collection(db, "dia_sin_ruta"), where("fecha", "==", dia), limit(300)), s => setSinRuta(docs(s)), () => setSinRuta([])),
+      onSnapshot(query(collection(db, "servicios"), where("estado", "==", "Asignada"), limit(300)), s => setAsignadas(docs(s)), () => setAsignadas([])),
       /* Lo que debe revisar el director (Ilse no lo ve). */
       ...(esAdmin ? [onSnapshot(query(collection(db, "alertas_director"), where("atendida", "==", false), limit(200)), s => setAdmin(docs(s)), () => setAdmin([]))] : []),
     ];
@@ -57,7 +89,13 @@ function Corte({ db, esAdmin }){
   const vistas = filas.filter(x => (!f.chofer || x.id === f.chofer) && (!f.placa || x.placas.includes(f.placa)) && (!f.estado || x.estado === f.estado)
     && (!f.cliente || x.rutas.some(r => r.cliente === f.cliente)));
   const cambia = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const atrasadas = rutasAtrasadas([...enRuta, ...asignadas], hoyCDMX());
   return <div style={{ fontFamily: SANS, color: AZUL }}>
+    {atrasadas.length > 0 && <div style={{ ...tarjeta, marginBottom: 10, borderLeft: "4px solid " + AMBAR }}>
+      <div style={{ fontWeight: 700, fontSize: 16, color: AMBAR }}>Rutas de días anteriores sin cerrar ({atrasadas.length})</div>
+      <div style={{ fontSize: 13, color: GRIS, margin: "2px 0 4px" }}>{esAdmin ? "Confirma con el chofer o el cliente y ciérrala o cancélala con el motivo. Queda el rastro; no se borra nada." : "El director las revisa y las cierra o cancela."}</div>
+      {atrasadas.map(s => <RutaAtrasada key={s.id} s={s} app={app} esAdmin={esAdmin}/>)}
+    </div>}
     <Filtros>
       <Etq t="Fecha"><input type="date" value={dia} max={hoyCDMX()} onChange={e => setDia(e.target.value || hoyCDMX())} style={sel}/></Etq>
       <Etq t="Chofer"><select value={f.chofer} onChange={cambia("chofer")} style={sel}><option value="">Todos</option>{filas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Etq>
@@ -178,7 +216,7 @@ function Indicadores({ db }){
   </div>;
 }
 
-export default function CorteOperativo({ db, usuario, vista = "corte" }){
+export default function CorteOperativo({ db, app, usuario, vista = "corte" }){
   const esAdmin = usuario?.rol === "admin";
-  return vista === "indicadores" && esAdmin ? <Indicadores db={db}/> : <Corte db={db} esAdmin={esAdmin}/>;
+  return vista === "indicadores" && esAdmin ? <Indicadores db={db}/> : <Corte db={db} app={app} esAdmin={esAdmin}/>;
 }

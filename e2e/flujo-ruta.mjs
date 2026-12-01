@@ -318,3 +318,17 @@ test("7 · la oficina lo ve en vivo y el chofer termina su día", async () => {
   // Otro chofer (o alguien sin cuenta) no ve esta ruta.
   await assert.rejects(getDocs(query(collection(cliente("anonimo").db, "servicios"), where("choferId", "==", "ch1"))));
 });
+
+test("8 · una ruta de días anteriores que se quedó abierta: solo el director la cierra o cancela, con motivo y rastro", async () => {
+  const ayer = new Date(Date.now() - 6 * 3600000 - 86400000).toISOString().slice(0, 10);
+  await admin.firestore().doc("servicios/vieja1").set({ folio: "SRV-VIEJA", fechaServicio: ayer, estado: "Asignada", choferId: "ch1", choferNombre: "Chofer Prueba" });
+  await assert.rejects(ilse.llamar("oficinaCerrarRutaVieja", { servicioId: "vieja1", accion: "cancelar", motivo: "El cliente la canceló" }), /administrador/);
+  await assert.rejects(oficina.llamar("oficinaCerrarRutaVieja", { servicioId: "vieja1", accion: "cancelar", motivo: "x" }), /motivo/);
+  const r = await oficina.llamar("oficinaCerrarRutaVieja", { servicioId: "vieja1", accion: "cancelar", motivo: "El cliente la canceló por teléfono" });
+  assert.equal(r.estado, "Cancelada");
+  const s = (await admin.firestore().doc("servicios/vieja1").get()).data();
+  assert.equal(s.estado, "Cancelada"); assert.equal(s.cierreManual.estadoAntes, "Asignada"); assert.equal(s.cierreManual.por, "Admin Prueba");
+  const ev = (await admin.firestore().collection("servicios/vieja1/eventos").get()).docs.map(d => d.data());
+  assert.ok(ev.some(e => e.cierreManual && e.a === "Cancelada" && e.motivo.includes("cliente")), "rastro en la bitácora");
+  await assert.rejects(oficina.llamar("oficinaCerrarRutaVieja", { servicioId: "vieja1", accion: "terminar", motivo: "Sí se hizo" }), /ya está/);   // no se cierra dos veces
+});

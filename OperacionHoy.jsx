@@ -186,7 +186,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
     ...(esAdmin ? [["desempeno", "Desempeño"], ["auditoria", "Auditoría"]] : [])];   // incentivos y auditoría: solo el director
   /* Al ir de una pestaña a otra desde dentro de un módulo (p. ej. Asignar ruta → "En vivo"). */
   const irA = v => ({ despacho: "mapa", choferes: "choferes", operacion: "ahora", historialRutas: "historial" }[v] ? setPestana({ despacho: "mapa", choferes: "choferes", operacion: "ahora", historialRutas: "historial" }[v]) : onVer?.(v));
-  const embebida = pestana === "corte" || (pestana === "indicadores" && esAdmin) ? <Suspense fallback={<Cargando/>}><CorteOperativo db={db} usuario={usuario} vista={pestana}/></Suspense>
+  const embebida = pestana === "corte" || (pestana === "indicadores" && esAdmin) ? <Suspense fallback={<Cargando/>}><CorteOperativo db={db} app={app} usuario={usuario} vista={pestana}/></Suspense>
     : pestana === "asignar" ? <Suspense fallback={<Cargando/>}><AsignarRuta db={db} app={app} usuario={usuario} mapboxToken={mapboxToken} onVer={irA}/></Suspense>
     : pestana === "historial" ? <Suspense fallback={<Cargando/>}><HistorialRutas db={db}/></Suspense>
     : pestana === "desempeno" && esAdmin ? <Suspense fallback={<Cargando/>}><Desempeno db={db} app={app}/></Suspense>
