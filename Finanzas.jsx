@@ -84,10 +84,10 @@ function Resumen({ d, anio, setAnio }){
       {er && <Dato valor={dinero(er.cajaYBancos)} etiqueta="Efectivo (contable)" nota={`Caja y bancos al ${fechaCorta(corte)}`}/>}
       {er && <Dato valor={dinero(er.resultado)} etiqueta={`Resultado ${er.periodo || ""}`} color={num(er.resultado) < 0 ? C.rojo : C.verde} nota="Estado de resultados del despacho"/>}
     </div>
-    {meses.length > 0 && <div className="card" style={{ marginTop: 16 }}><b>Facturado por mes: cobrado y por cobrar</b><Apiladas datos={meses} series={[{ k: "cobrado", nombre: "Cobrado", color: C.verde }, { k: "pendiente", nombre: "Por cobrar", color: "#f0a33a" }]}/></div>}
+    {meses.length > 0 && <div className="card" style={{ marginTop: 16 }}><b>Facturado por mes: cobrado y por cobrar</b><Apiladas descripcion="Lo facturado cada mes (con IVA), separado en lo que ya se cobró y lo que falta por cobrar. Sale de las facturas registradas en el sistema." datos={meses} series={[{ k: "cobrado", nombre: "Cobrado", color: C.verde }, { k: "pendiente", nombre: "Por cobrar", color: "#f0a33a" }]}/></div>}
     <div className="rej" style={{ marginTop: 16 }}>
-      <div className="card"><b>Quién nos debe más</b><div style={{ marginTop: 12 }}><BarrasH datos={fac.clientes.filter(c => c.pendiente > 0).sort((a, b) => b.pendiente - a.pendiente).slice(0, 6).map(c => ({ k: c.empresa, v: c.pendiente }))} color="#f0a33a"/></div></div>
-      <div className="card"><b>Antigüedad de lo que nos deben</b><div style={{ marginTop: 12 }}><BarrasH datos={ant.tramos.map(t => ({ k: t.nombre, v: t.total, extra: `${t.n} fact.` }))} color={C.naranja}/></div></div>
+      <div className="card"><b>Quién nos debe más</b><div style={{ marginTop: 12 }}><BarrasH descripcion="Lo que cada cliente debe hoy: facturas emitidas que todavía no se cobran." datos={fac.clientes.filter(c => c.pendiente > 0).sort((a, b) => b.pendiente - a.pendiente).slice(0, 6).map(c => ({ k: c.empresa, v: c.pendiente }))} color="#f0a33a"/></div></div>
+      <div className="card"><b>Antigüedad de lo que nos deben</b><div style={{ marginTop: 12 }}><BarrasH descripcion="Lo que nos deben, agrupado por cuántos días lleva vencido (desde la fecha de vencimiento de cada factura)." datos={ant.tramos.map(t => ({ k: t.nombre, v: t.total, extra: `${t.n} fact.` }))} color={C.naranja}/></div></div>
     </div>
     <p className="fuente">Montos de facturas con IVA, por mes de operación. Las cifras contables (efectivo y resultado) salen de los estados financieros del despacho.</p>
   </>;
