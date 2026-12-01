@@ -134,7 +134,7 @@ export { permisosOficina, permisosChofer } from "./permisos.js";
 /* Avisos al celular del cliente (Web Push) */
 export { avisarClientePush } from "./avisosPush.js";
 export { oficinaAvisos, avisarOficinaPush, avisarDirectorPush } from "./avisosOficina.js";
-export { oficinaBuscarLugar, oficinaDetalleLugar, oficinaResolverEnlace } from "./lugares.js";
+export { oficinaBuscarLugar, oficinaDetalleLugar, oficinaDireccionDe, oficinaResolverEnlace } from "./lugares.js";
 
 /* IA (Claude): lee tickets de gastos y escribe el resumen del día. */
 export { leerTicketGasto, resumenDiarioIA, oficinaResumenIA } from "./ia.js";

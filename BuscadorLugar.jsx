@@ -17,7 +17,7 @@ const esLink = t => /^https?:\/\//i.test(String(t || "").trim());
 
 export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }){
   const [q, setQ] = useState(""), [sug, setSug] = useState([]), [fuente, setFuente] = useState(""), [cargando, setCargando] = useState(false), [aviso, setAviso] = useState("");
-  const sesion = useRef(nuevaSesion()), sinGoogle = useRef(false);
+  const sesion = useRef(nuevaSesion());
   const coord = coordenadaDeTexto(q), link = !coord && esLink(q);
   const delCatalogo = useMemo(() => coord || link ? [] : buscarEnCatalogo(lugares, q, 4), [lugares, q, coord, link]);
   const centro = cerca && Number.isFinite(Number(cerca.lat)) ? { lat: Number(cerca.lat), lng: Number(cerca.lng) } : { lat: CDMX[1], lng: CDMX[0] };
@@ -36,16 +36,20 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
     return () => { vivo = false; };
   }, [q, link]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Sugerencias mientras escribe: Google si está configurado; si no, Mapbox. */
+  /* Sugerencias mientras escribe: SIEMPRE Google (el mismo buscador de Google Maps). Si Google tarda, se avisa;
+     nunca se cambia en silencio a otro buscador menos exacto. Mapbox solo si la llave de Google no existe. */
   useEffect(() => {
     if(coord || link || q.trim().length < 3){ setSug([]); return; }
     const t = setTimeout(async () => {
       setCargando(true);
       try {
-        if(llamar && !sinGoogle.current){
-          const r = await llamar("oficinaBuscarLugar", { q, sesion: sesion.current, cerca: centro });
-          if(r.fuente === "google"){ setSug(r.sugerencias || []); setFuente("google"); setCargando(false); return; }
-          sinGoogle.current = true;
+        if(llamar){
+          const r = await llamar("oficinaBuscarLugar", { q, sesion: sesion.current, cerca: centro }).catch(() => ({ fuente: "google", error: true, sugerencias: [] }));
+          if(r.fuente === "google"){
+            setSug(r.sugerencias || []); setFuente("google"); setCargando(false);
+            if(r.error) setAviso("Google no respondió. Vuelve a escribir en un momento o pega el link de Google Maps del lugar.");
+            return;
+          }
         }
         if(token){
           const r = await fetch(`https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(q)}&access_token=${token}&session_token=${sesion.current}&country=MX&language=es&limit=8&proximity=${centro.lng},${centro.lat}`);
@@ -63,7 +67,10 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
     try {
       if(fuente === "google"){
         const d = await llamar("oficinaDetalleLugar", { id: s.id, sesion: sesion.current });
-        onElegir({ nombre: s.nombre || d.nombre || "", direccion: d.direccion || s.detalle || "", lat: d.lat, lng: d.lng, puntoId: "", confirmada: false, fuente: "google" });
+        /* Un estado, ciudad, colonia o código postal no es un punto de entrega: el punto caería en el centro de la zona. */
+        if(d.precision === "zona"){ setAviso(`«${s.nombre}» es una zona (estado, ciudad o colonia), no un lugar exacto. Busca la calle y número, el nombre del negocio, o pega el link de Google Maps.`); setCargando(false); return; }
+        onElegir({ nombre: s.nombre || d.nombre || "", direccion: d.direccion || s.detalle || "", lat: d.lat, lng: d.lng, puntoId: "", confirmada: false, fuente: "google",
+          placeId: d.placeId || s.id, precision: d.precision || "exacta", tamanoM: d.tamanoM ?? null });
       } else {
         const r = await fetch(`https://api.mapbox.com/search/searchbox/v1/retrieve/${encodeURIComponent(s.id)}?access_token=${token}&session_token=${sesion.current}&language=es`);
         const f = (await r.json()).features?.[0], [lng, lat] = f?.geometry?.coordinates || [];
@@ -76,10 +83,7 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
   };
   const elegirCoordenada = async () => {
     let direccion = "";
-    try {
-      const r = await fetch(`https://api.mapbox.com/search/searchbox/v1/reverse?longitude=${coord.lng}&latitude=${coord.lat}&access_token=${token}&language=es&limit=1`);
-      direccion = (await r.json()).features?.[0]?.properties?.full_address || "";
-    } catch {}
+    try { direccion = (await llamar("oficinaDireccionDe", { lat: coord.lat, lng: coord.lng })).direccion || ""; } catch {}
     onElegir({ nombre: "", direccion: direccion || `${coord.lat}, ${coord.lng}`, lat: coord.lat, lng: coord.lng, puntoId: "", confirmada: false, fuente: "coordenada" });
     limpiar();
   };
@@ -95,7 +99,7 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
         {coord && <button onClick={elegirCoordenada} style={opcion}><b>Usar esta ubicación</b> <span style={{ color: MUTED, fontFamily: MONO }}>{coord.lat}, {coord.lng}</span></button>}
         {delCatalogo.map(l => <button key={l.id} onClick={() => { if(!Number.isFinite(Number(l.lat)) || !Number.isFinite(Number(l.lng)) || (Number(l.lat) === 0 && Number(l.lng) === 0)){ setAviso(`"${l.nombre}" está guardado sin ubicación. Búscalo por su dirección o pega el link de Google Maps.`); return; } onElegir({ nombre: l.nombre || "", direccion: l.direccion || "", lat: Number(l.lat), lng: Number(l.lng), puntoId: l.id,
             confirmada: l.pinConfirmado === true, contacto: l.contacto || "", telefono: l.telefono || "" }); limpiar(); }} style={opcion}>
-          <b>{l.nombre}</b> <span style={{ color: MUTED }}>· {l.direccion}</span> <span style={{ color: GREEN, fontSize: 12 }}>· ya guardado</span></button>)}
+          <b>{l.nombre}</b> <span style={{ color: MUTED }}>· {l.direccion}</span> {l.revisarUbicacion ? <span style={{ color: AMBER, fontSize: 12, fontWeight: 600 }}>· revisar ubicación</span> : <span style={{ color: GREEN, fontSize: 12 }}>· ya guardado</span>}</button>)}
         {sug.map(s => <button key={s.id} onClick={() => elegir(s)} style={opcion}><b>{s.nombre}</b> <span style={{ color: MUTED }}>· {s.detalle}</span></button>)}
         {sug.length > 0 && <div style={{ fontSize: 10, color: MUTED, padding: "4px 12px", textAlign: "right" }}>{fuente === "google" ? "Resultados de Google" : "Resultados de Mapbox"}</div>}
       </div>}
@@ -105,6 +109,8 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
 /* ── Mapa para ajustar la marca: se arrastra a la puerta exacta (o se toca el lugar en el mapa) ── */
 export function MapaAjustable({ token, lat, lng, onMover }){
   const contenedor = useRef(null), ref = useRef({});
+  const [satelite, setSatelite] = useState(false);
+  useEffect(() => { ref.current.mapa?.setStyle(satelite ? "mapbox://styles/mapbox/satellite-streets-v12" : "mapbox://styles/mapbox/streets-v12"); }, [satelite]);
   useEffect(() => {
     let vivo = true;
     (async () => {
@@ -122,7 +128,12 @@ export function MapaAjustable({ token, lat, lng, onMover }){
     return () => { vivo = false; ref.current.mapa?.remove(); ref.current = {}; };
   }, [token]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const { marca, mapa } = ref.current; if(marca && Number.isFinite(lat)){ const a = marca.getLngLat(); if(Math.abs(a.lat - lat) > 1e-6 || Math.abs(a.lng - lng) > 1e-6){ marca.setLngLat([lng, lat]); mapa.setCenter([lng, lat]); } } }, [lat, lng]);
-  return <div ref={contenedor} style={{ width: "100%", height: 260, borderRadius: 12, overflow: "hidden", border: "1px solid " + BORDER }}/>;
+  return <div style={{ position: "relative" }}>
+    <div ref={contenedor} style={{ width: "100%", height: 280, borderRadius: 12, overflow: "hidden", border: "1px solid " + BORDER }}/>
+    {/* Satélite: se ve el edificio y la puerta real (como en Google Maps). */}
+    <button type="button" onClick={() => setSatelite(x => !x)} style={{ position: "absolute", left: 8, top: 8, zIndex: 2, border: "1px solid " + BORDER, background: "#fff", borderRadius: 8, padding: "6px 10px", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 1px 3px rgba(0,0,0,.12)" }}>
+      {satelite ? "Ver calles" : "Ver satélite"}</button>
+  </div>;
 }
 
 /* ── Pegar lista: un lugar por renglón. Cada uno queda por confirmar en su mapa. ── */
@@ -143,7 +154,9 @@ async function buscarRenglon(token, lugares, linea, llamar){
       const s0 = r.sugerencias?.[0];
       if(!s0) return null;
       const d = await llamar("oficinaDetalleLugar", { id: s0.id, sesion });
-      return { nombre: s0.nombre || d.nombre || linea, direccion: d.direccion || s0.detalle || "", lat: d.lat, lng: d.lng, puntoId: "", confirmada: false };
+      if(d.precision === "zona") return null;   // una zona no sirve: se queda en el cuadro para buscarla bien
+      return { nombre: s0.nombre || d.nombre || linea, direccion: d.direccion || s0.detalle || "", lat: d.lat, lng: d.lng, puntoId: "", confirmada: false,
+        fuente: "google", placeId: d.placeId || s0.id, precision: d.precision || "exacta", tamanoM: d.tamanoM ?? null };
     }
   }
   if(!token) return null;
@@ -184,7 +197,12 @@ export function PegarLista({ token, lugares, onAgregar, llamar }){
 }
 
 /* ── Tarjeta de una parada nueva: recoger/entregar, nombre, confirmación en el mapa y quién recibe ── */
-export function TarjetaParada({ p, i, token, cambiar, quitar }){
+export function TarjetaParada({ p, i, token, cambiar, quitar, llamar }){
+  /* Al mover la marca, la dirección se vuelve a leer de Google (para que el chofer vea la correcta). */
+  const mover = async c => {
+    cambiar(p.clave, { ...c, ajustadaAMano: true });
+    if(llamar) try { const r = await llamar("oficinaDireccionDe", c); if(r?.direccion) cambiar(p.clave, { direccion: r.direccion }); } catch {}
+  };
   return (
             <div style={{ border: "1.5px solid " + (p.confirmada ? BORDER : A), borderRadius: 14, padding: 12, marginTop: 10 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -194,9 +212,11 @@ export function TarjetaParada({ p, i, token, cambiar, quitar }){
                 <button onClick={() => quitar(p.clave)} style={{ marginLeft: "auto", background: "none", border: "none", color: ROSE, cursor: "pointer", fontWeight: 700 }}>Quitar</button>
               </div>
               <input style={{ ...caja, marginTop: 8 }} value={p.nombre} onChange={e => cambiar(p.clave, { nombre: e.target.value })} placeholder="Nombre del lugar (ej. Walmart Coyoacán)"/>
-              <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>{p.direccion}</div>
+              <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>{p.direccion}{p.fuente === "google" && <span style={{ color: GREEN, fontWeight: 600 }}> · ubicación de Google</span>}</div>
+              {p.precision === "calle" && !p.confirmada && <div style={{ fontSize: 13, color: AMBER, marginTop: 4, fontWeight: 600 }}>Google solo encontró la calle, sin número: pon la marca en la puerta exacta.</div>}
+              {Number(p.tamanoM) > 250 && !p.confirmada && <div style={{ fontSize: 13, color: AMBER, marginTop: 4, fontWeight: 600 }}>Es un lugar grande (unos {Math.round(Number(p.tamanoM) / 10) * 10} m): pon la marca en la puerta o andén donde se entrega.</div>}
               {!p.confirmada && token && <div style={{ marginTop: 8 }}>
-                <MapaAjustable token={token} lat={Number(p.lat)} lng={Number(p.lng)} onMover={c => cambiar(p.clave, { ...c, ajustadaAMano: true })}/>
+                <MapaAjustable token={token} lat={Number(p.lat)} lng={Number(p.lng)} onMover={mover}/>
                 <div style={{ fontSize: 13, color: TEXT, marginTop: 6, fontWeight: 700 }}>Arrastra la marca naranja a la puerta exacta (o toca el lugar en el mapa){p.ajustadaAMano ? " · ajustada" : ""}.</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                   <button onClick={() => cambiar(p.clave, { confirmada: true })} style={{ ...boton(GREEN), flex: 1 }}>Sí, es aquí</button>

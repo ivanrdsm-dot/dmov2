@@ -23,7 +23,9 @@ export async function guardarLugares(db, usuario, paradas, lugares = []){
     const existente = !puntoId && lugares.find(l => l.activo !== false && l.pinConfirmado === true && Number.isFinite(Number(l.lat)) && distanciaM({ lat: Number(l.lat), lng: Number(l.lng) }, p) < 30);
     if(existente) puntoId = existente.id;
     if(!puntoId) puntoId = await catalogo.guardar(usuario, null, { nombre: String(p.nombre).trim(), direccion: p.direccion || `${p.lat}, ${p.lng}`, lat: Number(p.lat), lng: Number(p.lng),
-      coordenada: `${p.lat}, ${p.lng}`, pinConfirmado: true, radioM: "", horario: "", contacto: p.contacto || "", telefono: p.telefono || "", notasAcceso: "", origen: "Asignar ruta" });
+      coordenada: `${p.lat}, ${p.lng}`, pinConfirmado: true, radioM: "", horario: "", contacto: p.contacto || "", telefono: p.telefono || "", notasAcceso: "", origen: "Asignar ruta",
+      /* De dónde salió la ubicación (Google, link, coordenada) y si se ajustó a mano: para revisar cualquier duda. */
+      fuente: p.fuente || "", googlePlaceId: p.placeId || "", precisionGoogle: p.precision || "", ajustadaAMano: p.ajustadaAMano === true });
     else if(p.puntoId && !lugares.find(l => l.id === p.puntoId)?.pinConfirmado){
       const antes = lugares.find(l => l.id === p.puntoId);
       if(antes) await catalogo.guardar(usuario, antes, { ...antes, pinConfirmado: true });
