@@ -4,7 +4,7 @@ export const ALERTAS_AL_CELULAR = {
   sin_checkin: "⏰ Falta check-in", sin_checkout: "🌙 Jornada sin cerrar", checkin_dudoso: "⚠️ Check-in con dudas",
   ubicacion_simulada: "🛑 Ubicación falsa", velocidad_imposible: "🛑 Salto imposible de ubicación", reloj_adelantado: "🛑 Reloj manipulado",
   dispositivo_no_autorizado: "🔒 Celular no autorizado", incidencia: "⚠️ Incidencia en entrega", cierre_fuera_de_punto: "📍 Cierre fuera del punto", ruta_excedida: "🛣️ Ruta foránea pasada de días", cambio_sin_enterado: "🔔 Chofer sin confirmar cambio de ruta",
-  fuera_de_cdmx: "🗺️ Fuera de CDMX sin ruta", km_no_coinciden: "🛑 Kilómetros no coinciden", unidad_no_coincide: "🚚 Otra camioneta", gasto_dudoso: "⛽ Gasto que no cuadra", movimiento_sin_ruta: "🕵️ Se movió sin ruta asignada", oficina_lejos: "🕵️ Oficina lejos de su lugar de entrada", km_sin_explicar: "🕵️ Kilómetros sin explicar", chofer_sin_ruta: "🚚 Chofer sin ruta: regístrala", salida_con_ruta_pendiente: "🏁 Salió con ruta sin terminar", oficina_sin_salida: "🏢 Registra tu salida", plan_pendiente: "Plan del día: faltan choferes",
+  fuera_de_cdmx: "🗺️ Fuera de CDMX sin ruta", km_no_coinciden: "🛑 Kilómetros no coinciden", unidad_no_coincide: "🚚 Otra camioneta", gasto_dudoso: "⛽ Gasto que no cuadra", movimiento_sin_ruta: "🕵️ Se movió sin ruta asignada", oficina_lejos: "🕵️ Oficina lejos de su lugar de entrada", km_sin_explicar: "🕵️ Kilómetros sin explicar", chofer_sin_ruta: "🚚 Chofer sin ruta: regístrala", salida_con_ruta_pendiente: "🏁 Salió con ruta sin terminar", oficina_sin_salida: "🏢 Registra tu salida", plan_pendiente: "Plan del día: faltan choferes", ruta_sin_iniciar: "Ruta sin iniciar",
 };
 /* Avisos que solo informan (no hay que atenderlos): llegan al celular aunque la alerta nazca cerrada. */
 export const AVISOS_INFORMATIVOS = {
@@ -12,7 +12,7 @@ export const AVISOS_INFORMATIVOS = {
 };
 /* Avisos que puede recibir operaciones (Ilse): solo lo necesario para atender la operación, sin direcciones.
    TODO lo demás (check-in/out con dirección y mapa, posibles trampas, gastos, resumen) llega SOLO al director. */
-export const AVISOS_PARA_OPERACIONES = ["sos", "detenido", "fuera_de_ruta", "sin_ubicacion", "sin_checkin", "sin_checkout", "incidencia", "cierre_fuera_de_punto", "ruta_excedida", "cambio_sin_enterado", "chofer_sin_ruta", "salida_con_ruta_pendiente", "oficina_sin_salida", "plan_pendiente"];
+export const AVISOS_PARA_OPERACIONES = ["sos", "detenido", "fuera_de_ruta", "sin_ubicacion", "sin_checkin", "sin_checkout", "incidencia", "cierre_fuera_de_punto", "ruta_excedida", "cambio_sin_enterado", "chofer_sin_ruta", "salida_con_ruta_pendiente", "oficina_sin_salida", "plan_pendiente", "ruta_sin_iniciar"];
 /* Alertas de auditoría (check-ins con dirección, posibles engaños, dinero): se guardan en alertas_director,
    que solo el director puede leer (ni operaciones ni nadie más, ni desde fuera de la app). */
 export const ALERTAS_DEL_DIRECTOR = ["ruta_iniciada", "ruta_terminada", "siguen_en_ruta", "ubicacion_pendiente", "checkin_registrado", "checkin_tarde", "checkout_registrado", "checkin_oficina", "checkin_oficina_tarde", "checkout_oficina", "resumen_diario", "ruta_asignada", "cambio_a_app", "oficina_lejos", "cotizacion_por_aprobar", "gasto_dudoso",
@@ -36,7 +36,7 @@ export function avisoDeAlerta(a){
    Solo eventos registrados o condiciones verificables; nunca errores técnicos. Mientras no haya un canal
    conectado, quedan en "mensajes_salientes" con estado "sin_canal" (no se dice que se mandaron). */
 export const REPORTES_AL_TELEFONO = ["checkin_registrado", "checkin_tarde", "ruta_iniciada", "ruta_terminada", "checkout_registrado", "siguen_en_ruta",
-  "sin_checkin", "sin_checkout", "salida_con_ruta_pendiente", "plan_pendiente", "ubicacion_pendiente", "incidencia"];
+  "sin_checkin", "sin_checkout", "salida_con_ruta_pendiente", "plan_pendiente", "ubicacion_pendiente", "incidencia", "ruta_sin_iniciar"];
 const sinEmoji = t => String(t || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu, "").trim();
 /** Texto del reporte: fecha y hora del evento (CDMX), qué pasó y el detalle (chofer, placas, estado vienen en el mensaje). */
 export function textoReporte(a, ms = Date.now()){

@@ -7,7 +7,7 @@ import { logger } from "firebase-functions";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { alertasEsperadas, planVigilante, TIPOS_ALERTA } from "./lib/vigilante.js";
 import { enHorarioLaboral } from "./lib/solicitudes.js";
-import { alertasChoferes, alertasOficina, alertaPlanPendiente, TIPOS_ALERTA_CHOFER } from "./lib/vigilancia.js";
+import { alertasChoferes, alertasOficina, alertaPlanPendiente, alertasRutasSinIniciar, jornadasPorCerrar, TIPOS_ALERTA_CHOFER } from "./lib/vigilancia.js";
 import { coleccionDeAlerta } from "./lib/avisosOficina.js";
 
 const TITULOS = { ...TIPOS_ALERTA, ...TIPOS_ALERTA_CHOFER };
@@ -60,7 +60,17 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
   const deChoferes = alertasChoferes({ ubicaciones, enRuta, conRutaHoy, jornadas, sinRuta }, ahora)
     .concat(alertasOficina({ asistencias: ofiQ.docs.map(d => d.data()), salida: salidaOficina }, ahora))
     .concat(alertaPlanPendiente({ asistencias: ofiQ.docs.map(d => ({ ...d.data(), checkInMs: ms(d.data().checkInEn) })), choferes: chofQ.docs.map(d => ({ id: d.id, ...d.data() })),
-      conRutaHoy, enRuta, sinRuta, salida: salidaOficina }, ahora));
+      conRutaHoy, enRuta, sinRuta, salida: salidaOficina }, ahora))
+    .concat(alertasRutasSinIniciar({ servicios: hoyQ.docs.map(d => ({ id: d.id, ...d.data() })), pruebas: chofQ.docs.filter(d => d.data().prueba).map(d => d.id) }, ahora));
+  /* Jornadas y entradas de oficina de días anteriores que siguen abiertas: se cierran solas (sin salida registrada). */
+  const porCerrar = [...jornadasPorCerrar(jorAbQ.docs.map(d => ({ ref: d.ref, ...d.data(), checkInMs: ms(d.data().checkInEn) })), ahora),
+    ...jornadasPorCerrar((await db.collection("asistencia_oficina").where("estado", "==", "Abierta").limit(50).get()).docs.map(d => ({ ref: d.ref, ...d.data(), checkInMs: ms(d.data().checkInEn) })), ahora)];
+  if(porCerrar.length){
+    const lote = db.batch();
+    for(const j of porCerrar) lote.update(j.ref, { estado: "Cerrada", sinSalidaRegistrada: true, cerradaAutomaticamenteEn: FieldValue.serverTimestamp(),
+      motivoCierre: "No registró su salida; el sistema la cerró al día siguiente (no se cuentan horas ni tiempo extra)." });
+    await lote.commit().catch(e => logger.warn("cerrar jornadas viejas", { error: e?.message }));
+  }
   /* 18:30: aviso al director de quién sigue en ruta (uno al día, con folio, placas y desde qué hora). */
   if(ahora >= Date.parse(`${hoy}T18:30:00-06:00`)){
     const pruebas = new Set(chofQ.docs.filter(d => d.data().prueba).map(d => d.id));

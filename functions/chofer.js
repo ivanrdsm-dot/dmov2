@@ -503,6 +503,30 @@ export const choferCerrarParada = onCall(OPC, async req => {
   return { ok: true, pendientes: resultado.pendientes, porExcepcion: resultado.porExcepcion === true, ubicacionPendiente: !!resultado.ubicPend };
 });
 
+/** Director: una ruta de días anteriores que se quedó abierta (nunca salió o no se cerró) se cancela o se da por hecha,
+ *  siempre con motivo. Queda el rastro (quién, cuándo, de qué estado venía); no se borra nada. */
+export const oficinaCerrarRutaVieja = onCall(OPC, async req => {
+  const of = await oficinaDe(req, { admin: true });
+  const servicioId = txt(req.data?.servicioId, 80), accion = txt(req.data?.accion, 20), motivo = txt(req.data?.motivo, 300);
+  if(!["cancelar", "terminar"].includes(accion)) throw falla("invalid-argument", "Elige si se cancela o si sí se hizo");
+  if(motivo.length < 5) throw falla("invalid-argument", "Escribe el motivo (qué pasó con la ruta)");
+  const ref = db().doc("servicios/" + servicioId);
+  const r = await db().runTransaction(async tx => {
+    const s = await tx.get(ref);
+    if(!s.exists) throw falla("not-found", "Ruta no encontrada");
+    const x = s.data();
+    if(!["Asignada", "En ruta"].includes(x.estado)) throw falla("failed-precondition", `La ruta ya está en "${x.estado}"`);
+    if(!(String(x.fechaServicio || "") < fechaCDMX())) throw falla("failed-precondition", "Solo se cierran aquí rutas de días anteriores; las de hoy las cierra el chofer en su app");
+    const a = accion === "cancelar" ? "Cancelada" : "Entregada";
+    tx.update(ref, { estado: a, ["estadoTs." + a]: ahora(), actualizadoEn: ahora(),
+      cierreManual: { accion, motivo, por: of.nombre, porUid: of.uid, en: ahora(), estadoAntes: x.estado },
+      ...(accion === "cancelar" ? { motivoCancelacion: motivo } : { sinEvidenciaApp: true }) });
+    eventoServicio(tx, ref.id, { tipo: "estado", de: x.estado, a, motivo, cierreManual: true, ...actorOficina(of) });
+    return { folio: x.folio || "", estado: a };
+  });
+  return { ok: true, ...r };
+});
+
 /** Reintentar la ubicación de un registro que quedó "pendiente de validar" (entrada, salida o cierre de parada).
  *  Se guarda aparte (no se cambia lo registrado ni la hora): el director la ve al revisar. */
 export const choferReintentarUbicacion = onCall(OPC, async req => {

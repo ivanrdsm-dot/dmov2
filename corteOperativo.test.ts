@@ -87,3 +87,49 @@ describe("indicadores con definición y base", () => {
     expect(tendenciaMensual(["2026-10", "2026-11"], { choferes, jornadas, servicios }).map(m => m.rutas)).toEqual([0, 8]);
   });
 });
+
+import { alertasRutasSinIniciar, jornadasPorCerrar } from "./functions/lib/vigilancia.js";
+import { coleccionDeAlerta as colRuta, AVISOS_PARA_OPERACIONES as OPS } from "./functions/lib/avisosOficina.js";
+describe("ruta sin iniciar y jornadas olvidadas", () => {
+  const hoy = "2026-12-01", h = (x: string, d = hoy) => Date.parse(`${d}T${x}:00-06:00`);
+  const s = [{ id: "a", folio: "SRV-1", fechaServicio: hoy, estado: "Asignada", choferId: "eli", choferNombre: "Elías", horaServicio: "08:00", unidadPlaca: "LH23826", empresa: "TACRE" },
+    { id: "b", folio: "SRV-2", fechaServicio: hoy, estado: "Asignada", choferId: "isr", choferNombre: "Israel" },
+    { id: "c", folio: "SRV-3", fechaServicio: hoy, estado: "En ruta", choferId: "enr" },
+    { id: "p", folio: "SRV-P", fechaServicio: hoy, estado: "Asignada", choferId: "prueba-director" }];
+  it("avisa 60 min después de su hora, o a las 10:00 si no tiene hora; nunca de rutas iniciadas ni de prueba", () => {
+    expect(alertasRutasSinIniciar({ servicios: s, pruebas: ["prueba-director"] }, h("08:59"))).toHaveLength(0);
+    const a = alertasRutasSinIniciar({ servicios: s, pruebas: ["prueba-director"] }, h("09:01"));
+    expect(a.map(x => x.id)).toEqual(["chf-sininicio-a-2026-12-01"]);
+    expect(a[0].message).toBe("SRV-1 (TACRE) de Elías · placas LH23826 no se ha iniciado; su salida era a las 08:00. Confirma con el chofer.");
+    expect(alertasRutasSinIniciar({ servicios: s, pruebas: ["prueba-director"] }, h("10:00")).map(x => x.folio)).toEqual(["SRV-1", "SRV-2"]);
+    expect(alertasRutasSinIniciar({ servicios: s }, h("19:30"))).toHaveLength(0);
+    expect(colRuta("ruta_sin_iniciar")).toBe("alertas"); expect(OPS.includes("ruta_sin_iniciar")).toBe(true);
+  });
+  it("cierra jornadas de días anteriores con más de 16 h; no la de hoy ni la de anoche reciente", () => {
+    const j = [{ id: 1, estado: "Abierta", fecha: "2026-11-30", checkInMs: h("07:00", "2026-11-30") }, { id: 2, estado: "Abierta", fecha: hoy, checkInMs: h("07:00") },
+      { id: 3, estado: "Abierta", fecha: "2026-11-30", checkInMs: h("20:00", "2026-11-30") }, { id: 4, estado: "Cerrada", fecha: "2026-11-29" }];
+    expect(jornadasPorCerrar(j, h("09:00")).map(x => x.id)).toEqual([1]);
+    expect(jornadasPorCerrar(j, h("12:30")).map(x => x.id)).toEqual([1, 3]);
+  });
+});
+
+import { rutasAtrasadas } from "./corteOperativo.ts";
+describe("rutas viejas y cierres manuales", () => {
+  it("lista las abiertas de días anteriores, de la más vieja a la más nueva", () => {
+    const xs = [{ id: "1", folio: "SRV-7", fechaServicio: "2026-11-27", estado: "Asignada" }, { id: "2", folio: "SRV-4", fechaServicio: "2026-11-27", estado: "En ruta" },
+      { id: "3", folio: "SRV-6", fechaServicio: "2026-11-25", estado: "Asignada" }, { id: "4", folio: "SRV-14", fechaServicio: "2026-12-01", estado: "Asignada" }, { id: "5", fechaServicio: "2026-11-20", estado: "Entregada" }];
+    expect(rutasAtrasadas(xs, "2026-12-01").map(s => s.folio)).toEqual(["SRV-6", "SRV-4", "SRV-7"]);
+  });
+  it("una ruta cerrada a mano cuenta como completada pero no entra a los tiempos", () => {
+    const t0 = Date.parse("2026-11-03T08:00:00-06:00");
+    const r = indicadores({ desde: "2026-11-01", hasta: "2026-11-30", hoy: "2026-12-01", choferes: [{ id: "a", nombre: "A" }], jornadas: [],
+      servicios: [{ id: "x", fechaServicio: "2026-11-03", estado: "Entregada", choferId: "a", cierreManual: { accion: "terminar" }, estadoTs: { "En ruta": t0, Entregada: t0 + 5 * 86400000 } }] });
+    expect(r.lista.find(x => x.clave === "completadas")!.valor).toBe(100);
+    expect(r.lista.find(x => x.clave === "mediana_ruta")!.valor).toBeNull();
+  });
+  it("las dudas de odómetro contra lecturas imposibles no se cuentan como pendientes", () => {
+    const f = corteDelDia({ dia: "2026-11-30", ahoraMs: Date.parse("2026-11-30T12:00:00-06:00"), choferes: [{ id: "a", nombre: "A" }], servicios: [],
+      jornadas: [{ choferId: "a", fecha: "2026-11-30", checkInEn: Date.parse("2026-11-30T07:00:00-06:00"), dudas: ["odómetro 22,126 km, menor al último de LH23826 (1,234,567 km, VICTOR HUGO 2026-11-26)", "foto del tablero borrosa"] }] });
+    expect(f[0].pendientesCorregir).toEqual(["Entrada: foto del tablero borrosa"]);
+  });
+});
