@@ -47,14 +47,14 @@ export async function crearServicioRuta(db, usuario, datos){
 
 /** `llamar(nombre, datos)` invoca una callable. `p` = { id, datos, choferId, ordenar }. */
 export async function terminarAsignacion(db, usuario, llamar, p){
-  let cotizacionFolio = null;
+  let cotizacionFolio = null, cotizacionLigada = false;
   try { const r = await llamar("oficinaPrepararRuta", { servicioId: p.id, choferId: p.choferId, segundoChoferId: p.segundoChoferId || "", ordenar: p.ordenar !== false });
-    cotizacionFolio = r?.cotizacionFolio || null; }                  // la cotización la arma el servidor con el tarifario
+    cotizacionFolio = r?.cotizacionFolio || null; cotizacionLigada = r?.cotizacionLigada === true; }                  // la cotización la arma el servidor con el tarifario
   catch(e){ if(e?.code !== "functions/already-exists") throw e; }   // ya estaba armada: se sigue
   /* Reintento después de que sí se asignó (no llegó la respuesta): no se vuelve a cambiar el estado. */
-  try { const actual = await getDoc(doc(db, "servicios", p.id)); if(actual.exists() && actual.data().estado !== "Solicitud") return { faltantes: [], cotizacionFolio }; } catch {}
+  try { const actual = await getDoc(doc(db, "servicios", p.id)); if(actual.exists() && actual.data().estado !== "Solicitud") return { faltantes: [], cotizacionFolio, cotizacionLigada }; } catch {}
   const faltantes = requisitosEstado({ ...p.datos, estado: "Solicitud" }, "Asignada");
   await crearServiciosStore(db).cambiarEstado(usuario, { id: p.id, estado: "Solicitud" }, "Asignada",
     { motivo: faltantes.length ? "Asignada desde Asignar ruta; falta: " + faltantes.join(", ") : "Asignada desde Asignar ruta", faltantes });
-  return { faltantes, cotizacionFolio };
+  return { faltantes, cotizacionFolio, cotizacionLigada };
 }

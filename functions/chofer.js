@@ -967,7 +967,7 @@ export const oficinaPrepararRuta = onCall(OPC, async req => {
   let cot = null;
   try { cot = await generarCotizacionRuta(servicioId, of); } catch(e){ console.warn("cotización automática", e?.message); }
   return { ok: true, paradas: paradas.length, ordenada: ordenar, kmAntes: o.kmAntes, kmDespues: o.kmDespues, foraneo: clase?.foraneo ?? null, dias: clase?.dias ?? null,
-    cotizacionFolio: cot?.folio || null };
+    cotizacionFolio: cot?.folio || null, cotizacionLigada: cot?.ligada === true };
 });
 
 /** Edita una ruta YA enviada: agrega paradas (lugares verificados) o quita pendientes.
