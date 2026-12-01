@@ -512,6 +512,16 @@ button:active{transform:scale(.985)}
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes popIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* Gráficas: las barras crecen desde su base, la línea se dibuja y los puntos aparecen. */
+@keyframes crecerY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes crecerX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes dibujar{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes aparecer{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+.g-barra{transform-box:fill-box;transform-origin:50% 100%;animation:crecerY .7s cubic-bezier(.22,1,.36,1) both}
+.g-barraH{transform-origin:0 50%;animation:crecerX .7s cubic-bezier(.22,1,.36,1) both}
+.g-linea{stroke-dasharray:1;stroke-dashoffset:1;animation:dibujar 1.1s cubic-bezier(.4,0,.2,1) .15s forwards}
+.g-punto{transform-box:fill-box;transform-origin:center;animation:aparecer .35s cubic-bezier(.34,1.56,.64,1) both}
+.g-clic{cursor:pointer}.g-clic:hover rect.g-barra{filter:brightness(1.08)}
 .au{animation:fadeUp .32s cubic-bezier(.22,1,.36,1) both}
 .au2{animation:fadeUp .32s .07s cubic-bezier(.22,1,.36,1) both}
 .pi{animation:popIn .2s cubic-bezier(.34,1.56,.64,1) both}
@@ -3632,7 +3642,7 @@ async function exportEstadoResultadosXLSX(er, analisis, periodoLabel){
    ingresos #2563eb · costos #d97706 · ΔE deutan 32.3 — el par verde/rojo
    clásico FALLA para daltónicos (ΔE 5.8) y se evita en series.
    Interacción tipo Power BI: hover con tooltip + clic = cross-filter. */
-const CH_ING="#2563eb", CH_COS="#d97706";
+const CH_ING="#2563eb", CH_COS="#DD6A0E";   // validadas: contraste ≥3:1 y separación para daltonismo (dataviz)
 
 function ChartTip({tip}){
   if(!tip) return null;
@@ -3668,20 +3678,21 @@ function ChartBarrasMensual({serie,selDesde,selHasta,onMes}){
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",display:"block"}}>
         {[0.25,0.5,0.75,1].map(t=>(
-          <line key={t} x1={PAD_L} x2={W} y1={y(max*t)} y2={y(max*t)} stroke={BORDER} strokeWidth="1"/>
+          <g key={t}><line x1={PAD_L} x2={W} y1={y(max*t)} y2={y(max*t)} stroke={BORDER} strokeWidth="1"/>
+            {t%0.5===0&&<text x={W-2} y={y(max*t)-3} textAnchor="end" fontSize="9.5" fill={MUTED}>{fmtK(max*t)}</text>}</g>
         ))}
         {serie.map((d,i)=>{
           const x0=PAD_L+i*bw, grupo=bw*0.62, b=(grupo-2)/2, gx=x0+(bw-grupo)/2;
           const sel=i>=Math.min(iD,iH)&&i<=Math.max(iD,iH);
           return(
-            <g key={d.mes} style={{cursor:"pointer"}}
+            <g key={d.mes} className="g-clic" role="button" aria-label={"Explicar "+d.mes}
                onClick={()=>onMes(d.mes)}
                onMouseMove={(e)=>{const r=e.currentTarget.ownerSVGElement.getBoundingClientRect();setTip({x:(e.clientX-r.left),y:(e.clientY-r.top),maxX:r.width-160,titulo:d.mes+" "+d.anio,rows:[{c:CH_ING,l:"Ingresos",v:F(d.ingresos)},{c:CH_COS,l:"Costos",v:F(d.costos)},{l:"Utilidad",v:F(d.ingresos-d.costos)},{l:"Margen",v:d.ingresos>0?((d.ingresos-d.costos)/d.ingresos*100).toFixed(1)+"%":"—"}]});}}
                onMouseLeave={()=>setTip(null)}>
               <rect x={x0} y={PAD_T} width={bw} height={H-PAD_B-PAD_T} fill={sel?TEXT+"08":"transparent"}/>
-              <rect x={gx} y={y(d.ingresos)} width={b} height={Math.max(2,H-PAD_B-y(d.ingresos))} rx="4" fill={CH_ING}/>
-              <rect x={gx+b+2} y={y(d.costos)} width={b} height={Math.max(2,H-PAD_B-y(d.costos))} rx="4" fill={CH_COS}/>
-              <text x={x0+bw/2} y={H-6} textAnchor="middle" fontSize="10" fontWeight={sel?800:500} fill={sel?TEXT:MUTED} fontFamily="JetBrains Mono, monospace">{d.mes}</text>
+              <rect className="g-barra" style={{animationDelay:i*45+"ms"}} x={gx} y={y(d.ingresos)} width={b} height={Math.max(2,H-PAD_B-y(d.ingresos))} rx="4" fill={CH_ING}/>
+              <rect className="g-barra" style={{animationDelay:i*45+60+"ms"}} x={gx+b+2} y={y(d.costos)} width={b} height={Math.max(2,H-PAD_B-y(d.costos))} rx="4" fill={CH_COS}/>
+              <text x={x0+bw/2} y={H-6} textAnchor="middle" fontSize="10.5" fontWeight={sel?700:500} fill={sel?TEXT:MUTED}>{d.mes}</text>
             </g>
           );
         })}
@@ -3708,18 +3719,18 @@ function ChartLineaMargen({serie,onMes}){
         {[15,30].map(v=>v<=maxV&&(
           <g key={v}>
             <line x1={PAD_L} x2={W} y1={y(v)} y2={y(v)} stroke={v===15?AMBER+"55":GREEN+"45"} strokeWidth="1" strokeDasharray="4 4"/>
-            <text x={W-4} y={y(v)-3} textAnchor="end" fontSize="9" fill={MUTED} fontFamily="JetBrains Mono, monospace">{v}%</text>
+            <text x={W-4} y={y(v)-3} textAnchor="end" fontSize="9.5" fill={MUTED}>{v===15?"15% mínimo sano":"30% excelente"}</text>
           </g>
         ))}
         <line x1={PAD_L} x2={W} y1={y(0)} y2={y(0)} stroke={BORDER} strokeWidth="1"/>
-        <path d={path} fill="none" stroke={VIOLET} strokeWidth="2" strokeLinejoin="round"/>
+        <path className="g-linea" pathLength="1" d={path} fill="none" stroke={CH_ING} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
         {serie.map((d,i)=>d.margen!=null&&(
-          <g key={d.mes} style={{cursor:"pointer"}} onClick={()=>onMes(d.mes)}
-             onMouseMove={(e)=>{const r=e.currentTarget.ownerSVGElement.getBoundingClientRect();setTip({x:e.clientX-r.left,y:e.clientY-r.top,maxX:r.width-140,titulo:d.mes,rows:[{c:VIOLET,l:"Margen bruto",v:d.margen.toFixed(1)+"%"}]});}}
+          <g key={d.mes} className="g-clic" role="button" aria-label={"Explicar margen de "+d.mes} onClick={()=>onMes(d.mes)}
+             onMouseMove={(e)=>{const r=e.currentTarget.ownerSVGElement.getBoundingClientRect();setTip({x:e.clientX-r.left,y:e.clientY-r.top,maxX:r.width-140,titulo:d.mes,rows:[{c:CH_ING,l:"Margen bruto",v:d.margen.toFixed(1)+"%"}]});}}
              onMouseLeave={()=>setTip(null)}>
             <rect x={PAD_L+i*bw} y={PAD_T} width={bw} height={H-PAD_B-PAD_T} fill="transparent"/>
-            <circle cx={PAD_L+i*bw+bw/2} cy={y(d.margen)} r="4.5" fill="#fff" stroke={VIOLET} strokeWidth="2"/>
-            <text x={PAD_L+i*bw+bw/2} y={H-5} textAnchor="middle" fontSize="10" fill={MUTED} fontFamily="JetBrains Mono, monospace">{d.mes}</text>
+            <circle className="g-punto" style={{animationDelay:300+i*60+"ms"}} cx={PAD_L+i*bw+bw/2} cy={y(d.margen)} r="4.5" fill="#fff" stroke={d.margen<15?CH_COS:CH_ING} strokeWidth="2"/>
+            <text x={PAD_L+i*bw+bw/2} y={H-5} textAnchor="middle" fontSize="10.5" fill={MUTED}>{d.mes}</text>
           </g>
         ))}
       </svg>
@@ -3746,8 +3757,8 @@ function ChartBarrasH({items,color,onItem,selId,notaClic}){
               <span style={{fontWeight:sel?800:600,color:TEXT}}>{it.label}</span>
               <span style={{fontFamily:MONO,fontWeight:700,color:TEXT}}>{F(it.valor)}</span>
             </div>
-            <div style={{height:7,background:BORDER+"70",borderRadius:4,overflow:"hidden"}}>
-              <div style={{width:Math.max(1.5,it.valor/max*100)+"%",height:"100%",background:color,borderRadius:4,transition:"width .25s"}}/>
+            <div style={{height:8,background:"#EEF2F7",borderRadius:4,overflow:"hidden"}}>
+              <div className="g-barraH" style={{width:Math.max(1.5,it.valor/max*100)+"%",height:"100%",background:color,borderRadius:4,animationDelay:Math.min(items.indexOf(it),12)*40+"ms"}}/>
             </div>
           </div>
         );
@@ -3861,8 +3872,12 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
       const fM=facts.filter(f=>f.status!=="Cancelada"&&f.status!=="Solicitada a Katia"&&f.status!=="Solicitud interna"&&f.tipoDocumento!=="solicitud_interna"&&(f.mesOp===m||f.mes===m)&&String(f.anio||"")===String(ANIO));
       const fMC=clienteF==="todos"?fM:fM.filter(f=>(f.clienteId||normEmpresa(f.empresa||f.cliente))===clienteF);
       const ing=fMC.reduce((a,f)=>a+(Number(f.subtotal)||0),0);
-      const cos=viatAll.filter(v=>v.mes===m&&String(v.anio||"")===String(ANIO)).reduce((a,v)=>a+(Number(v.monto)||0),0)*peso;
-      return {mes:m,anio:ANIO,ingresos:ing,costos:cos,margen:ing>0?(ing-cos)/ing*100:null};
+      const gM=viatAll.filter(v=>v.mes===m&&String(v.anio||"")===String(ANIO));
+      const cos=gM.reduce((a,v)=>a+(Number(v.monto)||0),0)*peso;
+      /* Para la explicación al tocar el mes: de dónde sale cada número. */
+      const porCat={}; gM.forEach(v=>{const b=getCategoria(v.concepto||"");porCat[b]=(porCat[b]||0)+(Number(v.monto)||0)*peso;});
+      const topCats=Object.entries(porCat).sort((a,b)=>b[1]-a[1]).slice(0,3);
+      return {mes:m,anio:ANIO,ingresos:ing,costos:cos,margen:ing>0?(ing-cos)/ing*100:null,nFacturas:fMC.length,nGastos:gM.length,topCats};
     });
 
     // Drill-down: renglones de costo por bucket dentro del periodo filtrado
@@ -3877,6 +3892,10 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
     return {er,erPrev,topClientes,topProveedores,provFrecuente,topOperadores,topUnidades,analisis,peso,nMeses,ingTotales,serie,bucketRows,estimados};
   },[facts,viat,pagosProv,desde,hasta,clienteF]);
   const [drillBucket,setDrillBucket]=useState(null);
+  /* Al tocar una gráfica: explicación de ese dato (qué es, cómo se calcula y de dónde sale). */
+  const [explica,setExplica]=useState(null);
+  const refExplica=useRef(null);
+  useEffect(()=>{if(explica) refExplica.current?.scrollIntoView?.({behavior:"smooth",block:"center"});},[explica]);
 
   const {er}=data;
   const F=(n)=>(n<0?"−$":"$")+Math.abs(Math.round(n)).toLocaleString("es-MX");
@@ -3942,12 +3961,13 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(400px,1fr))",gap:16,marginBottom:16}}>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
           <div style={{fontFamily:DISP,fontWeight:800,fontSize:14,marginBottom:10}}>Ingresos vs Costos · {ANIO}{clienteF!=="todos"?" (cliente filtrado)":""}</div>
-          <ChartBarrasMensual serie={data.serie} selDesde={desde} selHasta={hasta} onMes={(m)=>{setDesde(m);setHasta(m);}}/>
+          <div style={{fontSize:11,color:MUTED,marginTop:-6,marginBottom:6}}>Toca un mes para ver de dónde sale cada número.</div>
+          <ChartBarrasMensual serie={data.serie} selDesde={desde} selHasta={hasta} onMes={(m)=>{setDesde(m);setHasta(m);setExplica({tipo:"mes",mes:m});}}/>
         </div>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
           <div style={{fontFamily:DISP,fontWeight:800,fontSize:14,marginBottom:2}}>Margen bruto mensual</div>
-          <div style={{fontSize:10.5,color:MUTED,marginBottom:8}}>Bandas de referencia sector logístico: 15% (mínimo sano) · 30% (excelente)</div>
-          <ChartLineaMargen serie={data.serie} onMes={(m)=>{setDesde(m);setHasta(m);}}/>
+          <div style={{fontSize:11,color:MUTED,marginBottom:8}}>Referencias del sector logístico: 15% mínimo sano · 30% excelente. Toca un punto para la explicación.</div>
+          <ChartLineaMargen serie={data.serie} onMes={(m)=>{setDesde(m);setHasta(m);setExplica({tipo:"margen",mes:m});}}/>
         </div>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
           <div style={{fontFamily:DISP,fontWeight:800,fontSize:14,marginBottom:10}}>Costos por categoría · {desde===hasta?desde:desde+"–"+hasta}</div>
@@ -3955,9 +3975,27 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
             items={Object.entries({...er.costosDirectos.detalle,...er.gastosOperativos.detalle,...(er.impuestos.total?{Fiscal:er.impuestos.total}:{}),...(er.financieros.total?{Bancario:er.financieros.total}:{})})
               .sort((a,b)=>b[1]-a[1]).map(([b,v])=>({id:b,label:b,valor:v,subL:"Gasto",extra:[{l:"Renglones",v:String((data.bucketRows[b]||[]).length)}]}))}
             onItem={(it)=>setDrillBucket(it.id)}
-            notaClic="clic en una categoría = ver el detalle de sus movimientos"/>
+            notaClic="Toca una categoría para ver qué incluye y cada movimiento."/>
         </div>
       </div>
+
+      {explica&&(()=>{const d=data.serie.find(x=>x.mes===explica.mes)||{};const res=(d.ingresos||0)-(d.costos||0);const F2=n=>"$"+Math.round(n).toLocaleString("es-MX");
+        const nivel=d.margen==null?"sin ingresos registrados ese mes":d.margen<15?"debajo del 15% (mínimo sano del sector)":d.margen<30?"entre 15% y 30% (sano)":"arriba del 30% (excelente)";
+        return <div ref={refExplica} className="pi" style={{background:"#fff",border:"1px solid "+BORDER,borderLeft:"4px solid "+CH_ING,borderRadius:14,padding:"16px 18px",marginBottom:16,boxShadow:"0 1px 2px rgba(11,26,51,.04)"}}>
+          <div style={{display:"flex",alignItems:"flex-start",gap:10}}>
+            <div style={{flex:1}}>
+              <div style={{fontSize:11,fontWeight:600,color:MUTED,textTransform:"uppercase",letterSpacing:"0.06em"}}>{explica.tipo==="margen"?"Margen bruto":"Ingresos y costos"} · {d.mes} {d.anio}</div>
+              <div style={{fontSize:20,fontWeight:700,color:TEXT,marginTop:2}}>{explica.tipo==="margen"?(d.margen==null?"Sin margen (no hubo ingresos)":d.margen.toFixed(1)+"% de margen"):"Resultado del mes: "+F2(res)}</div>
+            </div>
+            <button onClick={()=>setExplica(null)} className="btn" aria-label="Cerrar explicación" style={{color:MUTED,padding:4}}><X size={16}/></button>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12,marginTop:12,fontSize:13,lineHeight:1.55,color:TEXT}}>
+            <div><b style={{color:CH_ING}}>Ingresos (sin IVA): {F2(d.ingresos||0)}</b><br/>Suma del subtotal de {d.nFacturas||0} factura{d.nFacturas===1?"":"s"} del mes (sin canceladas ni solicitudes internas){clienteF!=="todos"?", solo del cliente filtrado":""}.</div>
+            <div><b style={{color:CH_COS}}>Costos: {F2(d.costos||0)}</b><br/>Suma de {d.nGastos||0} gasto{d.nGastos===1?"":"s"} registrados del mes: sueldos, subcontrato, transporte, viáticos y demás{clienteF!=="todos"?" (prorrateados por el peso del cliente: "+(data.peso*100).toFixed(1)+"%)":""}.{(d.topCats||[]).length?<><br/>Lo que más pesó: {(d.topCats||[]).map(([k,v])=>k+" "+F2(v)).join(" · ")}.</>:null}</div>
+            <div><b>Margen bruto: {d.margen==null?"—":d.margen.toFixed(1)+"%"}</b><br/>(Ingresos − Costos) ÷ Ingresos. Este mes está {nivel}.</div>
+          </div>
+          <div style={{fontSize:12,color:MUTED,marginTop:10}}>La vista ya quedó filtrada a {d.mes}: el Estado de resultados y el análisis de abajo muestran solo ese mes. Toca una categoría de costos para ver cada movimiento.</div>
+        </div>;})()}
 
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(380px,1fr))",gap:16}}>
         {/* ══ ESTADO DE RESULTADOS ══ */}
@@ -4041,6 +4079,13 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
 
       {/* ══ DRILL-DOWN: detalle de una categoría de costo ══ */}
       {drillBucket&&<Modal title={"Detalle de costos · "+drillBucket} onClose={()=>setDrillBucket(null)} icon={Search} iconColor={AMBER} wide>
+        {/* Explicación de la categoría: qué incluye, cuánto pesa y de dónde sale. */}
+        {(()=>{const rows=data.bucketRows[drillBucket]||[], tot=rows.reduce((a,r)=>a+r.monto,0), totCos=Object.values(data.bucketRows).flat().reduce((a,r)=>a+r.monto,0);
+          const ejemplos=[...new Set(rows.map(r=>String(r.concepto).replace(drillBucket+" — ","").split(/[·(]/)[0].trim()).filter(Boolean))].slice(0,4);
+          return <div style={{background:"#F7F9FC",border:"1px solid "+BORDER,borderRadius:12,padding:"12px 14px",marginBottom:12,fontSize:13,lineHeight:1.55,color:TEXT}}>
+            <b>{drillBucket}: ${Math.round(tot).toLocaleString("es-MX")}</b> en {desde===hasta?desde:desde+"–"+hasta} · {rows.length} movimiento{rows.length===1?"":"s"} · {totCos>0?(tot/totCos*100).toFixed(1):"0"}% de todos los costos del periodo.
+            <br/>Incluye los gastos cuyo concepto el sistema clasifica como «{drillBucket}»{ejemplos.length?", por ejemplo: "+ejemplos.join(", "):""}.{clienteF!=="todos"?" Montos prorrateados por el peso del cliente filtrado.":""} Abajo está cada movimiento, del más grande al más chico.
+          </div>;})()}
         <div style={{maxHeight:420,overflowY:"auto"}}>
           <table style={{width:"100%",borderCollapse:"collapse",fontSize:12.5}}>
             <thead><tr style={{borderBottom:"2px solid "+TEXT}}>
