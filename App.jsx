@@ -4100,11 +4100,11 @@ function QueFaltaHoy({setView,alertasAbiertas=0}){
     <div style={{marginBottom:18}}>
       <div style={{fontFamily:DISP,fontWeight:800,fontSize:18,color:TEXT,marginBottom:10}}>{todoBien?"✓ Todo al día":"¿Qué falta hoy?"}</div>
       <div className="g4">{tarjetas.map(x=>(
-        <button key={x.v} onClick={()=>setView(x.v)} className="btn ch" style={{textAlign:"left",background:"#fff",border:"1.5px solid "+(x.n?x.c+"55":BORDER),borderRadius:14,padding:"14px 16px",cursor:"pointer"}}>
-          <div style={{fontFamily:MONO,fontSize:28,fontWeight:900,color:x.n?x.c:GREEN,lineHeight:1}}>{x.n}</div>
-          <div style={{fontSize:13,fontWeight:700,color:TEXT,marginTop:6}}>{x.t}</div>
+        <button key={x.v} onClick={()=>setView(x.v)} className="btn ch" style={{textAlign:"left",background:"#fff",border:"1px solid "+BORDER,borderLeft:"3px solid "+(x.n?x.c:GREEN),borderRadius:14,padding:"14px 16px",cursor:"pointer",boxShadow:"0 1px 2px rgba(11,26,51,.04)"}}>
+          <div style={{fontFamily:MONO,fontSize:28,fontWeight:700,color:x.n?x.c:GREEN,lineHeight:1,letterSpacing:"-0.02em"}}>{x.n}</div>
+          <div style={{fontSize:13,fontWeight:600,color:TEXT,marginTop:6}}>{x.t}</div>
           {x.sub&&<div style={{fontSize:11,color:MUTED,marginTop:3}}>{x.sub}</div>}
-          <div style={{fontSize:11,fontWeight:800,color:A,marginTop:8}}>Ver →</div>
+          <div style={{fontSize:12,fontWeight:600,color:A,marginTop:8}}>Ver →</div>
         </button>))}</div>
     </div>);
 }
@@ -4293,14 +4293,14 @@ function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospe
       )}
       {/* Fila nueva: Operaciones choferes + alertas */}
       <div className="g4" style={{marginBottom:16}}>
-        <div onClick={()=>setView("alertas")} className="ch" style={{background:alertasCriticas>0?"linear-gradient(135deg,"+ROSE+","+ROSE+"dd)":"#fff",border:alertasCriticas>0?"none":"1px solid "+BORDER,borderRadius:14,padding:"14px 16px",cursor:"pointer",color:alertasCriticas>0?"#fff":TEXT,boxShadow:"0 1px 4px rgba(12,24,41,.04)"}}>
+        <div onClick={()=>setView("alertas")} className="ch" style={{background:"#fff",border:"1px solid "+BORDER,borderLeft:"3px solid "+(alertasCriticas>0?ROSE:BORDER),borderRadius:14,padding:"18px 20px",cursor:"pointer",color:TEXT,boxShadow:"0 1px 2px rgba(11,26,51,.04)"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <div style={{width:34,height:34,borderRadius:10,background:alertasCriticas>0?"rgba(255,255,255,.22)":ROSE+"14",display:"flex",alignItems:"center",justifyContent:"center"}}><Bell size={15} color={alertasCriticas>0?"#fff":ROSE}/></div>
+            <div style={{width:38,height:38,borderRadius:11,background:ROSE+"14",display:"flex",alignItems:"center",justifyContent:"center"}}><Bell size={17} color={ROSE}/></div>
             
           </div>
-          <div style={{fontFamily:MONO,fontSize:24,fontWeight:800,marginTop:8,lineHeight:1}}>{alertasCriticas}</div>
-          <div style={{fontSize:10,fontWeight:700,opacity:alertasCriticas>0?.9:1,color:alertasCriticas>0?"#fff":MUTED,textTransform:"uppercase",letterSpacing:"0.06em",marginTop:3}}>Alertas críticas</div>
-          <div style={{fontSize:10,opacity:.85,marginTop:2}}>{alertasItems.filter(a=>!a.atendida).length+" sin atender"}</div>
+          <div style={{fontFamily:MONO,fontSize:28,fontWeight:700,marginTop:10,lineHeight:1,color:alertasCriticas>0?ROSE:TEXT,letterSpacing:"-0.02em"}}>{alertasCriticas}</div>
+          <div style={{fontSize:12.5,fontWeight:600,color:MUTED,marginTop:6}}>Alertas críticas</div>
+          <div style={{fontSize:11,color:MUTED,marginTop:2}}>{alertasItems.filter(a=>!a.atendida).length+" sin atender"}</div>
         </div>
         <KpiCard icon={DollarSign} color={AMBER} label="Gastos chofer pendientes" value={fmtK(gastosPendientes)} sub={gastosChofer.filter(g=>g.estado==="pendiente").length+" reembolsos"} onClick={()=>setView("gastosAdmin")}/>
         <KpiCard icon={Clock} color={GREEN} label="Jornadas activas" value={jornadasActivas} sub={jornadas.filter(j=>{const ts=j.inTs?.seconds;if(!ts) return false;return new Date(ts*1000).toDateString()===new Date().toDateString();}).length+" jornadas hoy"} onClick={()=>setView("jornadas")}/>

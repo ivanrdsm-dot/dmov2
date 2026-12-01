@@ -218,5 +218,9 @@ function Indicadores({ db }){
 
 export default function CorteOperativo({ db, app, usuario, vista = "corte" }){
   const esAdmin = usuario?.rol === "admin";
-  return vista === "indicadores" && esAdmin ? <Indicadores db={db}/> : <Corte db={db} app={app} esAdmin={esAdmin}/>;
+  /* Mismo contenedor que las demás pantallas de Operación: centrado, con margen y ancho máximo. */
+  return <div style={{ flex: 1, overflowY: "auto", padding: "18px 20px 28px", background: "#F4F6FA" }}>
+    <div style={{ maxWidth: 1180, margin: "0 auto" }}>
+      {vista === "indicadores" && esAdmin ? <Indicadores db={db}/> : <Corte db={db} app={app} esAdmin={esAdmin}/>}
+    </div></div>;
 }
