@@ -315,7 +315,7 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
           <BuscadorLugar token={mapboxToken} lugares={lugares} onElegir={agregar} llamar={llamar} cerca={paradas[paradas.length - 1]}/>
           <PegarLista token={mapboxToken} lugares={lugares} onAgregar={agregar} llamar={llamar}/>
           <div style={{ fontSize: 12, color: MUTED, margin: "6px 0 10px" }}>Busca cada lugar y confirma en el mapa que la marca cae en la puerta correcta.</div>
-          {paradas.map((p, i) => <TarjetaParada key={p.clave} p={p} i={i} token={mapboxToken} cambiar={cambiar} quitar={quitar}/>)}
+          {paradas.map((p, i) => <TarjetaParada key={p.clave} p={p} i={i} token={mapboxToken} cambiar={cambiar} llamar={llamar} quitar={quitar}/>)}
           {paradas.length > 1 && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, fontSize: 14 }}>
             <input type="checkbox" checked={ordenar} onChange={e => setOrdenar(e.target.checked)}/> Que el sistema acomode las entregas por cercanía (las recolecciones van primero)</label>}
         </Paso>
