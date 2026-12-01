@@ -2,9 +2,9 @@
    Mismos colores y tipografías que el resto del sistema. */
 import { useEffect } from "react";
 
-export const A = "#f97316", BLUE = "#2563eb", GREEN = "#059669", ROSE = "#e11d48", AMBER = "#d97706", VIOLET = "#7c3aed";
-export const MUTED = "#607080", TEXT = "#0c1829", BORDER = "#e8eef6", BD2 = "#d2dcea";
-export const DISP = "'Bricolage Grotesque',sans-serif", MONO = "'JetBrains Mono',monospace";
+export const A = "#F27B13", BLUE = "#2563eb", GREEN = "#059669", ROSE = "#e11d48", AMBER = "#d97706", VIOLET = "#7c3aed";
+export const MUTED = "#5A6A80", TEXT = "#0B1A33", BORDER = "#E5EAF2", BD2 = "#D5DDE8";
+export const DISP = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", MONO = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
 
 export const p2 = n => String(n).padStart(2, "0");
 export const ahoraLocal = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };

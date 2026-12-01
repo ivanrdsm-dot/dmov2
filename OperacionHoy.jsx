@@ -29,7 +29,7 @@ const ALERTAS_CON_MONTOS = ["gasto_dudoso", "cotizacion_por_aprobar", "resumen_d
 const PESTANAS = ["tablero", "reporte", "ahora", "corte", "indicadores", "asignar", "rutas", "mapa", "asistencia", "alertas", "choferes", "gastos", "historial", "desempeno", "auditoria"];
 const Cargando = () => <div style={{ padding: 40, color: MUTED }}>Cargando…</div>;
 
-/* 📲 Acceso del chofer a su app (solo director): crea/renueva su cuenta y abre WhatsApp con su enlace. */
+/* Acceso del chofer a su app (solo director): crea/renueva su cuenta y abre WhatsApp con su enlace. */
 function BotonAcceso({ chofer, app }){
   const [estado, setEstado] = useState("");
   const tel = telefono10(chofer.tel || chofer.telefono || "");
@@ -45,7 +45,7 @@ function BotonAcceso({ chofer, app }){
     } catch(e){ setEstado("No se pudo: " + String(e?.message || "").replace(/^.*?:\s*/, "")); }
   };
   return <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-    <button onClick={mandar} style={{ ...boton(GREEN, false), padding: "4px 10px", minHeight: 30, fontSize: 12 }}>📲 {chofer.authUid ? "Reenviar acceso" : "Mandar acceso"}</button>
+    <button onClick={mandar} style={{ ...boton(GREEN, false), padding: "4px 10px", minHeight: 30, fontSize: 12 }}>{chofer.authUid ? "Reenviar acceso" : "Mandar acceso"}</button>
     {estado && <span style={{ fontSize: 11, color: estado.startsWith("No") ? ROSE : MUTED }}>{estado}</span>}</span>;
 }
 
@@ -57,8 +57,8 @@ function MapaPunto({ token, punto, titulo, lugar, hora: h }){
   const img = token ? `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/pin-l+f27b13(${lng},${lat})/${lng},${lat},15/240x184@2x?access_token=${token}` : "";
   return <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer" title={`${titulo}: ${lugar || `${lat}, ${lng}`}`}
     style={{ flex: "none", width: 160, textDecoration: "none", color: TEXT, border: "1px solid " + BORDER, borderRadius: 12, overflow: "hidden", background: "#fff" }}>
-    {img ? <img src={img} alt={`Mapa de ${titulo.toLowerCase()}`} style={{ width: 160, height: 92, objectFit: "cover", display: "block" }}/> : <div style={{ height: 92, display: "grid", placeItems: "center", background: "#f1f5f9" }}>📍</div>}
-    <div style={{ padding: "5px 7px", fontSize: 11, lineHeight: 1.3 }}><b>📍 {titulo}{h ? " · " + h : ""}</b><div style={{ color: MUTED }}>{lugar || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`}</div></div>
+    {img ? <img src={img} alt={`Mapa de ${titulo.toLowerCase()}`} style={{ width: 160, height: 92, objectFit: "cover", display: "block" }}/> : <div style={{ height: 92, display: "grid", placeItems: "center", background: "#f1f5f9" }}></div>}
+    <div style={{ padding: "5px 7px", fontSize: 11, lineHeight: 1.3 }}><b>{titulo}{h ? " · " + h : ""}</b><div style={{ color: MUTED }}>{lugar || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`}</div></div>
   </a>;
 }
 
@@ -70,7 +70,7 @@ const diaBonito = f => { const d = /^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) ?
 const hora = v => { const t = ms(v); return t ? new Date(t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : ""; };
 const hace = min => min === null ? "sin datos" : min < 1 ? "ahora" : min < 60 ? `hace ${min} min` : `hace ${Math.floor(min / 60)} h ${min % 60} min`;
 const mapa = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`;
-const tarjeta = { background: "#fff", border: "1px solid " + BORDER, borderRadius: 14, padding: "12px 14px" };
+const tarjeta = { background: "#fff", border: "1px solid " + BORDER, borderRadius: 14, padding: "12px 14px", boxShadow: "0 1px 2px rgba(11,26,51,.04)" };
 /* Nunca se muestra un código interno ("checkin_dudoso") ni un título vacío. */
 const TITULOS_ALERTA = { sos: "El chofer pidió ayuda", plan_pendiente: "Choferes sin ruta en el plan del día", ubicacion_pendiente: "Ubicación pendiente de validar", checkin_dudoso: "Check-in con dudas", ubicacion_simulada: "Ubicación falsa (simulada)", velocidad_imposible: "Salto imposible de ubicación",
   reloj_adelantado: "Reloj del celular manipulado", dispositivo_no_autorizado: "Celular no autorizado", incidencia: "Incidencia en una entrega", cierre_fuera_de_punto: "Entrega cerrada fuera del punto",
@@ -81,7 +81,7 @@ const TITULOS_ALERTA = { sos: "El chofer pidió ayuda", plan_pendiente: "Chofere
 const tituloAlerta = a => String(a?.titulo || "").trim() || TITULOS_ALERTA[a?.type] || "Alerta";
 const COLOR_ASIS = { "Trabajando": GREEN, "Terminó": BLUE, "Faltó": ROSE, "Sin ruta hoy": MUTED, "Por llegar": AMBER, "Descansando (foránea)": BLUE };
 
-/* 🔔 Avisos al celular: la persona activa en SU celular las alertas de choferes (llegan aunque el sistema esté cerrado). */
+/* Avisos al celular: la persona activa en SU celular las alertas de choferes (llegan aunque el sistema esté cerrado). */
 function AvisosCelular({ app }){
   const [estado, setEstado] = useState(() => typeof Notification !== "undefined" && Notification.permission === "granted" ? "listo?" : "");
   const activar = async () => {
@@ -112,7 +112,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
   });
   const setPestana = t => { setPestanaEstado(t); try { const u = new URL(window.location.href); u.searchParams.set("v", "operacion"); u.searchParams.set("t", t); window.history.replaceState(null, "", u); } catch {} };
   const [verFichas, setVerFichas] = useState("");
-  const [claveApp, setClaveApp] = useState(false);   // 📱 contraseña para entrar a la app nativa   // director: editar fichas de choferes o camionetas
+  const [claveApp, setClaveApp] = useState(false);   // contraseña para entrar a la app nativa   // director: editar fichas de choferes o camionetas
   const [dia, setDia] = useState(hoyCDMX());
   const [choferes, setChoferes] = useState([]), [jornadas, setJornadas] = useState([]), [ubic, setUbic] = useState({});
   const [delDia, setDelDia] = useState([]), [enCurso, setEnCurso] = useState([]), [proximas, setProximas] = useState([]);
@@ -230,9 +230,9 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
             {[["Trabajando", r.trabajando, GREEN], ["En ruta", r.enRuta, BLUE], ["Faltan (con ruta)", r.faltan, r.faltan ? ROSE : TEXT], ["Sin señal", r.sinSenal, r.sinSenal ? AMBER : TEXT], ["Alertas abiertas", alertas.length, alertas.length ? ROSE : GREEN]].map(([t, v, c]) =>
               <div key={t} style={tarjeta}><div style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>{t}</div><div style={{ fontFamily: DISP, fontSize: 30, fontWeight: 800, color: c }}>{v}</div></div>)}
           </div>
-          {proximas.length > 0 && <div onClick={() => setPestana("rutas")} style={{ ...tarjeta, borderColor: BLUE, background: BLUE + "08", marginBottom: 8, cursor: "pointer" }}>
+          {proximas.length > 0 && <div onClick={() => setPestana("rutas")} style={{ ...tarjeta, borderLeft: "4px solid " + BLUE, marginBottom: 8, cursor: "pointer" }}>
             <b style={{ color: BLUE }}>{proximas.length} {proximas.length === 1 ? "ruta próxima" : "rutas próximas"}</b> · <span style={{ fontSize: 14 }}>la siguiente: {diaBonito(proximas[0].fechaServicio)} · {proximas[0].folio} · {proximas[0].empresa}{proximas[0].choferNombre ? " · " + proximas[0].choferNombre : " · sin chofer"}. Toca para ver todas.</span></div>}
-          {alertas.slice(0, 3).map(a => <div key={a.id} onClick={() => setPestana("alertas")} style={{ ...tarjeta, borderColor: ROSE, background: ROSE + "08", marginBottom: 8, cursor: "pointer" }}>
+          {alertas.slice(0, 3).map(a => <div key={a.id} onClick={() => setPestana("alertas")} style={{ ...tarjeta, borderLeft: "4px solid " + ROSE, marginBottom: 8, cursor: "pointer" }}>
             <b style={{ color: ROSE }}>{tituloAlerta(a)}</b>{detalleAlerta(a) && <> · <span style={{ fontSize: 14 }}>{detalleAlerta(a)}</span></>}</div>)}
           <div style={{ ...tarjeta, padding: 0, overflow: "auto", marginTop: 6 }}>
             <table className="dm-tabla" style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
@@ -273,7 +273,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <b style={{ fontSize: 16 }}>{f.nombre}</b><Chip color={COLOR_ASIS[f.asistencia] || MUTED}>{f.asistencia}</Chip>
                 {j?.llegoTarde && <Chip color={ROSE}>Llegó {j.tardeMin} min tarde</Chip>}
-                {j?.fueraDeCdmxEntrada && <Chip color={ROSE}>🗺️ Entrada fuera de CDMX ({j.kmDesdeZocaloEntrada} km)</Chip>}
+                {j?.fueraDeCdmxEntrada && <Chip color={ROSE}>Entrada fuera de CDMX ({j.kmDesdeZocaloEntrada} km)</Chip>}
                 {(j?.dudas || []).length > 0 && <Chip color={AMBER}>{j.dudas.join(", ")}</Chip>}
                 {(j?.dudasSalida || []).length > 0 && <Chip color={AMBER}>salida: {j.dudasSalida.join(", ")}</Chip>}
               </div>
@@ -313,8 +313,8 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
           {servicios.map(s => <div key={s.id} style={tarjeta}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <b style={{ fontFamily: MONO }}>{s.folio}</b><span style={{ color: s.choferNombre ? TEXT : ROSE }}>{s.choferNombre || "sin chofer"}</span><span style={{ color: MUTED }}>· {[s.unidadPlaca, s.empresa, s.creadoPorNombre && "registró " + s.creadoPorNombre].filter(Boolean).join(" · ")}</span>
-              {s.cambioPendiente && (s.cambioPendiente.enteradoMs ? <Chip color={GREEN}>✓ Chofer enterado del cambio</Chip> : <Chip color={ROSE}>⏳ Chofer sin confirmar cambio</Chip>)}
-              {s.foraneo && <Chip color={A}>🛣️ Foránea · {s.diasFuera || 1} días{s.regresoEstimado ? ` · regresa ${s.regresoEstimado}` : ""}</Chip>}
+              {s.cambioPendiente && (s.cambioPendiente.enteradoMs ? <Chip color={GREEN}>✓ Chofer enterado del cambio</Chip> : <Chip color={ROSE}>Chofer sin confirmar cambio</Chip>)}
+              {s.foraneo && <Chip color={A}>Foránea · {s.diasFuera || 1} días{s.regresoEstimado ? ` · regresa ${s.regresoEstimado}` : ""}</Chip>}
               <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
                 <Chip color={s.estado === "En ruta" ? BLUE : ["Entregada", "Cerrada"].includes(s.estado) ? GREEN : A}>{s.estado === "Asignada" ? "Por salir" : s.estado}</Chip>
                 <button onClick={() => verParadas(s.id)} style={{ ...boton(BLUE, false), padding: "4px 10px", minHeight: 30, fontSize: 12 }}>{abierto === s.id ? "Cerrar" : "Ver paradas y fotos"}</button></span>
@@ -344,8 +344,8 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
 
         {pestana === "choferes" && <div>
           {esAdmin && <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-            <button onClick={() => setVerFichas("choferes")} style={boton(BLUE, false)}>✏️ Editar fichas de choferes</button>
-            <button onClick={() => setVerFichas("unidades")} style={boton(BLUE, false)}>🚚 Camionetas</button></div>}
+            <button onClick={() => setVerFichas("choferes")} style={boton(BLUE, false)}>Editar fichas de choferes</button>
+            <button onClick={() => setVerFichas("unidades")} style={boton(BLUE, false)}>Camionetas</button></div>}
           <div style={{ ...tarjeta, padding: 0, overflow: "auto" }}>
             <table className="dm-tabla" style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}><thead><tr style={{ background: "#f8fafc", fontSize: 11, color: MUTED, textAlign: "left" }}>
               {["Chofer", "Celular", "App", "Hoy", ""].map(h => <th key={h} style={{ padding: "8px 10px" }}>{h}</th>)}</tr></thead>
@@ -357,7 +357,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
                   <td style={{ padding: "8px 10px" }}>{f && <Chip color={COLOR_ASIS[f.asistencia] || MUTED}>{f.asistencia}</Chip>}</td>
                   <td style={{ padding: "8px 10px" }}>{esAdmin && <BotonAcceso chofer={c} app={app}/>}</td></tr>; })}</tbody></table>
           </div>
-          <p style={{ fontSize: 12, color: MUTED }}>{esAdmin ? "📲 Mandar acceso: crea su cuenta con su celular y abre WhatsApp con su enlace para poner contraseña. El chofer entra en /chofer con su celular." : "Dar de alta o cambiar datos de un chofer lo hace el director."}</p>
+          <p style={{ fontSize: 12, color: MUTED }}>{esAdmin ? "Mandar acceso: crea su cuenta con su celular y abre WhatsApp con su enlace para poner contraseña. El chofer entra en /chofer con su celular." : "Dar de alta o cambiar datos de un chofer lo hace el director."}</p>
         </div>}
 
         {pestana === "gastos" && esAdmin && <div>
@@ -374,7 +374,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
                 <td style={{ padding: "7px 10px", fontFamily: MONO }}>{dinero(g.monto)}</td>
                 <td style={{ padding: "7px 10px", color: MUTED, minWidth: 180 }}>{[g.litros && `${g.litros} L`, g.precioLitro && `${dinero(g.precioLitro)}/L`, g.rendimientoKmL && `${g.rendimientoKmL} km/L`, g.unidadPlaca, g.lugar, g.nota].filter(Boolean).join(" · ") || "—"}
                   {(g.dudas || []).length > 0 && <div style={{ color: ROSE, fontWeight: 700 }}>{g.dudas.join("; ")}</div>}
-                  {g.lecturaIA?.ok && <div style={{ color: (g.dudasIA || []).length ? ROSE : GREEN, fontWeight: 700 }}>🤖 Ticket: {g.lecturaIA.total != null ? dinero(g.lecturaIA.total) : "sin total"}{g.lecturaIA.litros ? ` · ${g.lecturaIA.litros} L` : ""}{g.lecturaIA.fecha ? ` · ${g.lecturaIA.fecha}` : ""}{(g.dudasIA || []).length ? ` · no cuadra: ${g.dudasIA.join("; ")}` : " · cuadra ✓"}</div>}</td>
+                  {g.lecturaIA?.ok && <div style={{ color: (g.dudasIA || []).length ? ROSE : GREEN, fontWeight: 700 }}>Ticket: {g.lecturaIA.total != null ? dinero(g.lecturaIA.total) : "sin total"}{g.lecturaIA.litros ? ` · ${g.lecturaIA.litros} L` : ""}{g.lecturaIA.fecha ? ` · ${g.lecturaIA.fecha}` : ""}{(g.dudasIA || []).length ? ` · no cuadra: ${g.dudasIA.join("; ")}` : " · cuadra ✓"}</div>}</td>
                 <td style={{ padding: "7px 10px" }}>{g.ticketRuta ? <Miniatura ruta={g.ticketRuta} etiqueta={"Ticket · " + (g.choferNombre || "")}/> : g.ticketURL ? <a href={g.ticketURL} target="_blank" rel="noreferrer" style={{ color: BLUE }}>ver</a> : "—"}</td>
                 <td style={{ padding: "7px 10px" }}><Chip color={g.estado === "aprobado" ? GREEN : g.estado === "rechazado" ? ROSE : AMBER}>{g.estado || "pendiente"}</Chip></td></tr>)}</tbody></table>
           </div>

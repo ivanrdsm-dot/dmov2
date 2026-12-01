@@ -1,4 +1,4 @@
-/* 📋 REPORTE DEL DÍA (solo director): quién vino, a qué hora, desde dónde, cuánto trabajó y qué faltó.
+/* REPORTE DEL DÍA (solo director): quién vino, a qué hora, desde dónde, cuánto trabajó y qué faltó.
    Cualquier fecha (historial). Se puede mandar por WhatsApp. La lógica vive en reporteDia.ts. */
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where, limit, getDocs, doc, getDoc, Timestamp } from "firebase/firestore";
@@ -10,7 +10,7 @@ const hhmm = t => t ? new Date(t).toLocaleTimeString("es-MX", { hour: "numeric",
 const dur = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `${m} min`;
 const diaBonito = f => { const d = /^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) ? new Date(f + "T12:00:00") : null;
   const s = d ? d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }) : String(f || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
-const NIVEL = { grave: { color: ROSE, icono: "🛑", texto: "Grave" }, revisar: { color: AMBER, icono: "⚠️", texto: "Revisar" }, info: { color: MUTED, icono: "ℹ️", texto: "Dato" } };
+const NIVEL = { grave: { color: ROSE, icono: "", texto: "Grave" }, revisar: { color: AMBER, icono: "", texto: "Revisar" }, info: { color: MUTED, icono: "ℹ️", texto: "Dato" } };
 const NOMBRE_ALERTA = { sin_ubicacion: "sin GPS", movimiento_sin_ruta: "sin ruta", cierre_fuera_de_punto: "cierre lejos", fuera_de_ruta: "fuera de ruta", detenido: "detenido",
   km_sin_explicar: "km sin explicar", km_no_coinciden: "km no cuadran", sin_checkout: "sin salida", velocidad_imposible: "salto GPS", unidad_no_coincide: "otra camioneta", checkin_dudoso: "check-in dudoso" };
 
@@ -44,14 +44,14 @@ export default function ReporteDia({ db, dia, setDia, hoy, choferes = [], jornad
     <div>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
         <div style={{ flex: "1 1 240px" }}>
-          <div style={{ fontFamily: DISP, fontWeight: 800, fontSize: 22, color: TEXT }}>📋 Reporte del día</div>
+          <div style={{ fontFamily: DISP, fontWeight: 800, fontSize: 22, color: TEXT }}>Reporte del día</div>
           <div style={{ fontSize: 13, color: MUTED }}>{diaBonito(dia)}{dia === hoy ? " · se actualiza solo" : ""}</div>
         </div>
         <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <button onClick={() => otroDia(-1)} style={{ ...boton(MUTED, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>← Día anterior</button>
           {dia !== hoy && <button onClick={() => setDia(hoy)} style={{ ...boton(BLUE, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Hoy</button>}
           <input type="date" value={dia} max={hoy} onChange={e => e.target.value && setDia(e.target.value)} style={{ border: "1.5px solid " + BD2, borderRadius: 10, padding: "5px 8px", fontSize: 13, fontFamily: "inherit" }}/>
-          <button onClick={compartir} style={{ ...boton(GREEN), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>📲 Mandar por WhatsApp</button>
+          <button onClick={compartir} style={{ ...boton(GREEN), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Mandar por WhatsApp</button>
         </div>
       </div>
 
@@ -76,10 +76,10 @@ export default function ReporteDia({ db, dia, setDia, hoy, choferes = [], jornad
           <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: MUTED, fontSize: 11 }}>
             {["Persona", "Entrada", "Desde dónde", "Salida", "Horas / extra", "Camioneta", "Km tablero / GPS", "Alertas"].map(h => <th key={h} style={{ padding: "9px 10px" }}>{h}</th>)}</tr></thead>
           <tbody>{r.filas.map(f => <tr key={f.tipo + f.id} style={{ borderTop: "1px solid " + BORDER, verticalAlign: "top" }}>
-            <td style={{ padding: "9px 10px" }}><b>{f.nombre}</b><div style={{ fontSize: 11, color: MUTED }}>{f.tipo === "oficina" ? "Oficina" : f.falto ? "Chofer" : f.app ? `Chofer · 📱 app ${f.app}` : <span style={{ color: AMBER }}>Chofer · 🌐 página</span>}</div></td>
-            <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>{f.falto ? <b style={{ color: ROSE }}>❌ Sin check-in</b> : <>{hhmm(f.entradaMs)}{f.tardeMin ? <div style={{ color: ROSE, fontSize: 12, fontWeight: 700 }}>⏰ {dur(f.tardeMin)} tarde</div> : <div style={{ color: GREEN, fontSize: 12, fontWeight: 700 }}>✓ a tiempo</div>}</>}</td>
+            <td style={{ padding: "9px 10px" }}><b>{f.nombre}</b><div style={{ fontSize: 11, color: MUTED }}>{f.tipo === "oficina" ? "Oficina" : f.falto ? "Chofer" : f.app ? `Chofer · app ${f.app}` : <span style={{ color: AMBER }}>Chofer · página</span>}</div></td>
+            <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>{f.falto ? <b style={{ color: ROSE }}>Sin check-in</b> : <>{hhmm(f.entradaMs)}{f.tardeMin ? <div style={{ color: ROSE, fontSize: 12, fontWeight: 700 }}>{dur(f.tardeMin)} tarde</div> : <div style={{ color: GREEN, fontSize: 12, fontWeight: 700 }}>✓ a tiempo</div>}</>}</td>
             <td style={{ padding: "9px 10px", maxWidth: 220 }}>{f.lugarEntrada || "—"}</td>
-            <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>{f.falto ? "—" : f.salidaMs ? <>{hhmm(f.salidaMs)}<div style={{ fontSize: 11, color: MUTED, maxWidth: 180, whiteSpace: "normal" }}>{f.lugarSalida}</div></> : <span style={{ color: AMBER, fontWeight: 700 }}>⏳ sin salida</span>}</td>
+            <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>{f.falto ? "—" : f.salidaMs ? <>{hhmm(f.salidaMs)}<div style={{ fontSize: 11, color: MUTED, maxWidth: 180, whiteSpace: "normal" }}>{f.lugarSalida}</div></> : <span style={{ color: AMBER, fontWeight: 700 }}>sin salida</span>}</td>
             <td style={{ padding: "9px 10px", fontFamily: MONO, whiteSpace: "nowrap" }}>{f.horas !== null ? f.horas + " h" : "—"}
               {f.extraMin > 0 && <div style={{ color: BLUE, fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>+{dur(f.extraMin)} extra</div>}
               {f.salioAntesMin > 0 && <div style={{ color: AMBER, fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>salió {dur(f.salioAntesMin)} antes</div>}

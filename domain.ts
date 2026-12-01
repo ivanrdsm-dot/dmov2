@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    DMOV · MOTOR DE CÁLCULO DE NEGOCIO (F5)
    Funciones puras extraídas de App.jsx para poder testearlas (vitest).
-   ⚠️ Estos números son POLÍTICA DE NEGOCIO — cambiarlos altera cotizaciones.
+   Estos números son POLÍTICA DE NEGOCIO — cambiarlos altera cotizaciones.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* Fecha LOCAL en YYYY-MM-DD. `new Date().toISOString()` entrega la fecha en

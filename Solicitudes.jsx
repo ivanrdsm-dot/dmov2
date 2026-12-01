@@ -19,7 +19,7 @@ function Reloj({ s, ahora }){
   const contestada = Number(s.primeraRespuestaEn) > 0;
   const color = COLOR_SEMAFORO[semaforoRespuesta(min)];
   return <span style={{ fontFamily: MONO, fontWeight: 700, color }} title={contestada ? "Tiempo hábil hasta la primera respuesta" : "Tiempo hábil sin responder"}>
-    {contestada ? "✓ " : "⏱ "}{textoDuracion(min)}</span>;
+    {contestada ? "✓ " : ""}{textoDuracion(min)}</span>;
 }
 
 function Nueva({ onGuardar, onClose, guardando }){

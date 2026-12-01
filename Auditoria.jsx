@@ -1,4 +1,4 @@
-/* 🔎 AUDITORÍA DE LA OFICINA (solo el director): qué rutas y lugares dio de alta cada quien, cuándo y con
+/* AUDITORÍA DE LA OFICINA (solo el director): qué rutas y lugares dio de alta cada quien, cuándo y con
    qué cliente, y las alertas de posibles viajes por fuera (movimiento sin ruta, km sin explicar, fuera de CDMX).
    Marca para revisar; no acusa. La lógica está en auditoria.ts. */
 import { useEffect, useMemo, useState } from "react";
@@ -56,7 +56,7 @@ export default function Auditoria({ db }){
         {!datos && !error && <div style={{ color: MUTED }}>Revisando…</div>}
         {datos && <>
           <div style={tarjeta}>
-            <b style={{ fontSize: 16, color: TEXT }}>🕵️ Señales de viajes por fuera ({datos.viajes.length})</b>
+            <b style={{ fontSize: 16, color: TEXT }}>Señales de viajes por fuera ({datos.viajes.length})</b>
             <div style={{ fontSize: 13, color: MUTED, margin: "2px 0 8px" }}>Choferes que se movieron sin ruta, km sin explicar, fuera de CDMX o con otra camioneta.</div>
             {datos.viajes.length === 0 ? <div style={{ fontSize: 14, color: MUTED }}>Sin señales en {nombreMes(mes)}.</div>
               : datos.viajes.map(a => <div key={a.id} style={{ borderTop: "1px solid " + BORDER, padding: "8px 0", fontSize: 14 }}>

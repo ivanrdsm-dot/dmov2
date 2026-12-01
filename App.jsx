@@ -70,7 +70,7 @@ function AvisoAccesoCerrado({tipo}){
   return(
     <main style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#042552",color:"#fff",fontFamily:"'Plus Jakarta Sans',system-ui,sans-serif",padding:24}}>
       <div style={{maxWidth:420,textAlign:"center"}}>
-        <div style={{fontFamily:"'Bricolage Grotesque',sans-serif",fontWeight:800,fontSize:26,marginBottom:12}}>D Movimiento</div>
+        <div style={{fontFamily:"'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",fontWeight:800,fontSize:26,marginBottom:12}}>D Movimiento</div>
         <h1 style={{fontSize:20,fontWeight:700,margin:"0 0 10px"}}>{chofer?"La app de chofer se está renovando":"El rastreo en línea se está renovando"}</h1>
         <p style={{fontSize:15,lineHeight:1.5,color:"#ffffffcc",margin:0}}>{chofer
           ?"Por ahora reporta tu ruta directamente con operaciones. Te avisaremos cuando la nueva app esté lista."
@@ -477,28 +477,29 @@ async function geocodeCity(cityName){
 }
 
 /* ─── DESIGN TOKENS ──────────────────────────────────────────────────────── */
-const A      = "#f97316";
+const A      = "#F27B13";   // naranja de marca
 const BLUE   = "#2563eb";
 const GREEN  = "#059669";
 const VIOLET = "#7c3aed";
 const ROSE   = "#e11d48";
 const AMBER  = "#d97706";
-const MUTED  = "#607080";
-const TEXT   = "#0c1829";
-const BORDER = "#e8eef6";
-const BD2    = "#d2dcea";
-const SANS   = "'Plus Jakarta Sans',sans-serif";
-const MONO   = "'JetBrains Mono',monospace";
-const DISP   = "'Bricolage Grotesque',sans-serif";
+const MUTED  = "#5A6A80";
+const TEXT   = "#0B1A33";
+const BORDER = "#E5EAF2";
+const BD2    = "#D5DDE8";
+const SANS   = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
+const MONO   = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";   // cifras con números tabulares (alineados)
+const DISP   = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800;12..96,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#root{height:100%}
-body{background:#f1f4fb;font-family:${SANS};color:${TEXT};-webkit-font-smoothing:antialiased}
-::-webkit-scrollbar{width:4px;height:4px}
+body{background:#F4F6FA;font-family:${SANS};color:${TEXT};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-variant-numeric:tabular-nums;font-feature-settings:"cv11","ss01"}
+h1,h2,h3{letter-spacing:-0.02em}
+::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:${BD2};border-radius:8px}
+::-webkit-scrollbar-thumb{background:${BD2};border-radius:8px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:${MUTED}}
 ::selection{background:${A}30}
 /* UX F4: foco visible para teclado (accesibilidad) sin ensuciar el mouse */
@@ -516,12 +517,12 @@ button:active{transform:scale(.985)}
 .pi{animation:popIn .2s cubic-bezier(.34,1.56,.64,1) both}
 .spin{animation:spin 1s linear infinite}
 .btn{transition:all .12s;cursor:pointer;border:none;background:transparent;padding:0}
-.btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.btn:hover{filter:brightness(1.04)}
 .btn:active{transform:translateY(0)}
 .ch{transition:box-shadow .18s,transform .18s}
-.ch:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(12,24,41,.11)!important}
+.ch:hover{box-shadow:0 1px 2px rgba(11,26,51,.06),0 8px 24px rgba(11,26,51,.08)!important;border-color:${BD2}!important}
 .fr{transition:background .1s}
-.fr:hover{background:#f6f9ff!important}
+.fr:hover{background:#F7F9FC!important}
 input,select,textarea{font-family:${SANS};color:${TEXT};outline:none}
 input:focus,select:focus,textarea:focus{border-color:${A}!important;box-shadow:0 0 0 3px ${A}18!important}
 button:focus-visible{outline:2px solid ${A};outline-offset:2px;border-radius:8px}
@@ -770,11 +771,11 @@ const ESTADOS_LIST = ["(Todos)",...[...new Set(Object.values(CIUDAD_ESTADO))].so
 
 const VEHK = [
   /* Mismos nombres que el Tarifario; capacidades de referencia de tiposUnidad.ts. */
-  {k:"eur",label:"Eurovan (1 t)",      cap:"5.8 m³", crew:1,icon:"🚐",alias:"Eurovan / Transporter"},
-  {k:"kra",label:"Sprinter / Crafter", cap:"9–10 m³",crew:1,icon:"🚐",alias:"Sprinter / Crafter / Krafter"},
-  {k:"cam",label:"Camión 3.5 t",       cap:"16 m³",  crew:1,icon:"🚛",alias:"Camioneta 3½ ton"},
-  {k:"rab",label:"Rabón",              cap:"40 m³",  crew:2,icon:"🚚",alias:"Camión rabón"},
-  {k:"mud",label:"Mudancero",          cap:"70 m³",  crew:2,icon:"🚛",alias:"Camión mudancero"},
+  {k:"eur",label:"Eurovan (1 t)",      cap:"5.8 m³", crew:1,icon:"",alias:"Eurovan / Transporter"},
+  {k:"kra",label:"Sprinter / Crafter", cap:"9–10 m³",crew:1,icon:"",alias:"Sprinter / Crafter / Krafter"},
+  {k:"cam",label:"Camión 3.5 t",       cap:"16 m³",  crew:1,icon:"",alias:"Camioneta 3½ ton"},
+  {k:"rab",label:"Rabón",              cap:"40 m³",  crew:2,icon:"",alias:"Camión rabón"},
+  {k:"mud",label:"Mudancero",          cap:"70 m³",  crew:2,icon:"",alias:"Camión mudancero"},
 ];
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1077,22 +1078,22 @@ function normEmpresa(raw){
    egresos capturados aquí afecten Estado de Resultados, Dashboard y Reportes
    automáticamente, sin capturar dos veces. */
 const CAT_PAGO = [
-  {k:"Combustible",        bucket:"Transporte",    icon:"⛽"},
-  {k:"Casetas",            bucket:"Transporte",    icon:"🛣️"},
-  {k:"Mantenimiento",      bucket:"Operación",     icon:"🔧"},
-  {k:"Refacciones",        bucket:"Operación",     icon:"⚙️"},
-  {k:"Llantas",            bucket:"Operación",     icon:"🛞"},
-  {k:"Operadores",         bucket:"Sueldos",        icon:"👷"},
-  {k:"Maniobras",          bucket:"Operación",     icon:"💪"},
-  {k:"Servicios externos", bucket:"Subcontrato",   icon:"🤝"},
-  {k:"Papelería",          bucket:"Administración",icon:"📎"},
-  {k:"Equipo",             bucket:"Operación",     icon:"🖥️"},
-  {k:"Administración",     bucket:"Administración",icon:"🏢"},
-  {k:"Honorarios",         bucket:"Administración",icon:"⚖️"},
-  {k:"Impuestos",          bucket:"Fiscal",        icon:"🏛️"},
-  {k:"Viáticos",           bucket:"Viáticos",      icon:"🍽️"},
-  {k:"Comunicación",       bucket:"Comunicación",  icon:"📞"},
-  {k:"Otros",              bucket:"Otro",          icon:"📦"},
+  {k:"Combustible",        bucket:"Transporte",    icon:""},
+  {k:"Casetas",            bucket:"Transporte",    icon:""},
+  {k:"Mantenimiento",      bucket:"Operación",     icon:""},
+  {k:"Refacciones",        bucket:"Operación",     icon:""},
+  {k:"Llantas",            bucket:"Operación",     icon:""},
+  {k:"Operadores",         bucket:"Sueldos",        icon:""},
+  {k:"Maniobras",          bucket:"Operación",     icon:""},
+  {k:"Servicios externos", bucket:"Subcontrato",   icon:""},
+  {k:"Papelería",          bucket:"Administración",icon:""},
+  {k:"Equipo",             bucket:"Operación",     icon:""},
+  {k:"Administración",     bucket:"Administración",icon:""},
+  {k:"Honorarios",         bucket:"Administración",icon:""},
+  {k:"Impuestos",          bucket:"Fiscal",        icon:""},
+  {k:"Viáticos",           bucket:"Viáticos",      icon:""},
+  {k:"Comunicación",       bucket:"Comunicación",  icon:""},
+  {k:"Otros",              bucket:"Otro",          icon:""},
 ];
 const METODOS_PAGO = ["Transferencia","Efectivo","Tarjeta","Cheque","Otro"];
 const TIPOS_CARGA = ["Plan mensual","Plan semanal","Servicio especial","Proyecto","Gasto general (indirecto)"];
@@ -1137,15 +1138,15 @@ function printCotizacion(q){
   const row=(l,v,bold,color)=>`<tr><td style="padding:9px 0;border-bottom:1px solid #eef2f8;font-size:13px;color:#607080">${l}</td><td style="padding:9px 0;border-bottom:1px solid #eef2f8;text-align:right;font-size:${bold?16:13}px;font-weight:700;color:${color||"#0c1829"};font-family:monospace">${v}</td></tr>`;
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Cotización ${q.folio||""}</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"/>
-<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',sans-serif;background:#fff;color:#0c1829;padding:40px}
-.hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:18px;border-bottom:3px solid #f97316}
-.logo{font-size:26px;font-weight:800}.logo span{color:#f97316}
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#fff;color:#0c1829;padding:40px}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:18px;border-bottom:3px solid #F27B13}
+.logo{font-size:26px;font-weight:800}.logo span{color:#F27B13}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
 .lbl{font-size:10px;font-weight:700;color:#607080;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:4px}
 .val{font-size:14px;font-weight:700}
 table{width:100%;border-collapse:collapse}
 .tot{background:#fff8f3;padding:16px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-top:16px}
-.tot-lbl{font-size:13px;font-weight:600;color:#607080}.tot-amt{font-size:28px;font-weight:800;color:#f97316;font-family:monospace}
+.tot-lbl{font-size:13px;font-weight:600;color:#607080}.tot-amt{font-size:28px;font-weight:800;color:#F27B13;font-family:monospace}
 .note{background:#f8fafd;border:1px solid #eef2f8;border-radius:8px;padding:12px;font-size:12px;color:#607080;line-height:1.6;margin-top:20px}
 .footer{margin-top:28px;padding-top:14px;border-top:1px solid #eef2f8;display:flex;justify-content:space-between;font-size:11px;color:#9db0c4}
 @media print{body{padding:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head>
@@ -1155,7 +1156,7 @@ table{width:100%;border-collapse:collapse}
   <div style="margin-top:8px;display:inline-block;background:#f1f4fb;padding:4px 12px;border-radius:20px;font-size:11px;font-family:monospace;color:#607080">FOLIO: ${q.folio||"—"}</div></div>
   <div style="text-align:right"><div style="font-size:11px;color:#607080">Fecha de cotización</div>
   <div style="font-weight:700;margin-top:2px">${new Date().toLocaleDateString("es-MX",{year:"numeric",month:"long",day:"numeric"})}</div>
-  <div style="margin-top:8px;display:inline-block;padding:3px 12px;border-radius:20px;font-size:11px;font-weight:700;background:#fff4ec;color:#f97316">${q.modoLabel||q.modo||"COTIZACIÓN"}</div></div>
+  <div style="margin-top:8px;display:inline-block;padding:3px 12px;border-radius:20px;font-size:11px;font-weight:700;background:#fff4ec;color:#F27B13">${q.modoLabel||q.modo||"COTIZACIÓN"}</div></div>
 </div>
 <div class="grid2">
   <div><span class="lbl">Cliente / Empresa</span><div class="val">${q.cliente||"—"}</div></div>
@@ -1164,7 +1165,7 @@ table{width:100%;border-collapse:collapse}
   <div><span class="lbl">Vehículo</span><div class="val">${q.vehiculoLabel||"—"}</div></div>
 </div>
 ${q.stops&&q.stops.length>1?`<div style="font-size:10px;font-weight:700;color:#607080;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Paradas de ruta</div>
-${q.stops.map((s,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:13px"><div style="width:20px;height:20px;border-radius:50%;background:#fff4ec;color:#f97316;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${i+1}</div><strong>${s.city||s}</strong>${s.pdv?" — "+s.pdv+" PDVs":""}</div>`).join("")}<div style="margin-bottom:20px"></div>`:""}
+${q.stops.map((s,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:13px"><div style="width:20px;height:20px;border-radius:50%;background:#fff4ec;color:#F27B13;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${i+1}</div><strong>${s.city||s}</strong>${s.pdv?" — "+s.pdv+" PDVs":""}</div>`).join("")}<div style="margin-bottom:20px"></div>`:""}
 <div style="font-size:10px;font-weight:700;color:#607080;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Desglose de costos</div>
 <table><tbody>${(q.lines||[]).map(l=>row(l.label,l.value,l.bold,l.color)).join("")}</tbody></table>
 <div class="tot"><div class="tot-lbl">TOTAL CON IVA</div><div class="tot-amt">${fmt(q.total||0)}</div></div>
@@ -1186,9 +1187,9 @@ function printFactura(f){
   const tot=Number(f.total||sub+iva||0);
   const html=`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"/><title>Factura ${f.folio||""}</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"/>
-<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',sans-serif;color:#0c1829;background:#fff;padding:40px}
-.top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:18px;border-bottom:4px solid #f97316;margin-bottom:28px}
-.brand{font-size:28px;font-weight:900;color:#f97316}.brand span{color:#0c1829}
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0c1829;background:#fff;padding:40px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:18px;border-bottom:4px solid #F27B13;margin-bottom:28px}
+.brand{font-size:28px;font-weight:900;color:#F27B13}.brand span{color:#0c1829}
 .fnum{font-size:24px;font-weight:800;font-family:monospace}.flbl{font-size:10px;color:#607080;text-transform:uppercase;letter-spacing:.08em}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px}
 .lbl{font-size:10px;font-weight:700;color:#607080;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:5px}
@@ -1198,7 +1199,7 @@ thead th{background:#0c1829;color:#fff;padding:10px 14px;text-align:left;font-si
 tbody td{padding:10px 14px;border-bottom:1px solid #e8eef6;font-size:13px}
 .totbox{max-width:300px;margin-left:auto}
 .trow{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid #e8eef6}
-.trow.grand{font-size:20px;font-weight:800;color:#f97316;border-top:2px solid #f97316;border-bottom:none;padding-top:12px;margin-top:6px}
+.trow.grand{font-size:20px;font-weight:800;color:#F27B13;border-top:2px solid #F27B13;border-bottom:none;padding-top:12px;margin-top:6px}
 .badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700}
 .footer{margin-top:36px;padding-top:16px;border-top:1px solid #e8eef6;display:flex;justify-content:space-between;font-size:11px;color:#9db0c4}
 @media print{body{padding:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head>
@@ -2242,7 +2243,7 @@ async function exportCotizadorXLSX({modo,cliente,notas,ciudades,veh,total,vehLab
     ws["J"+row]={...s(tarifa+xPts),s:{numFmt:"$#,##0.00",alignment:{horizontal:"right"},font:{bold:true,color:{rgb:"D97706"}}}};
     row++;
   }
-  ws["A"+row]={...s("🛣️ Casetas y peajes: INCLUIDOS (TAG D Movimiento) · 🏨 Hotel $1,100/unidad/noche · 🍽️ Comida $700/persona/día"),s:{font:{italic:true,sz:9,color:{rgb:"16A34A"}}}};
+  ws["A"+row]={...s("Casetas y peajes: INCLUIDOS (TAG D Movimiento) · Hotel $1,100/unidad/noche · Comida $700/persona/día"),s:{font:{italic:true,sz:9,color:{rgb:"16A34A"}}}};
   row+=2;
   ws["I"+row]={...s("TOTAL CON IVA"),s:{font:{bold:true}}};
   ws["J"+row]={...s(total),s:{numFmt:"$#,##0.00",font:{bold:true,color:{rgb:"D97706"}},fill:{fgColor:{rgb:"FFF7ED"}}}};
@@ -2351,13 +2352,13 @@ function RowItem({l,v,c=TEXT,bold}){
 }
 function KpiCard({icon:Icon,color,label,value,sub,onClick,trend,valueColor,accent}){
   return(
-    <div onClick={onClick} className="ch au" style={{background:"#fff",border:"1px solid "+(accent?color+"35":BORDER),borderRadius:16,padding:"18px 20px",cursor:onClick?"pointer":"default",boxShadow:accent?"0 2px 12px "+color+"18":"0 1px 4px rgba(12,24,41,.05)",borderTop:accent?"3px solid "+color:undefined}}>
+    <div onClick={onClick} className="ch au" style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:14,padding:"18px 20px",cursor:onClick?"pointer":"default",boxShadow:"0 1px 2px rgba(11,26,51,.04)",borderTop:undefined}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10}}>
         <div style={{width:38,height:38,borderRadius:11,background:color+"14",display:"flex",alignItems:"center",justifyContent:"center"}}><Icon size={17} color={color}/></div>
         {trend!==undefined&&<span style={{fontSize:11,fontWeight:800,color:trend>=0?GREEN:ROSE,background:(trend>=0?GREEN:ROSE)+"12",borderRadius:7,padding:"2px 8px"}}>{trend>=0?"▲ +":"▼ "}{trend}%</span>}
       </div>
-      <div style={{fontFamily:MONO,fontSize:29,fontWeight:800,color:valueColor||TEXT,lineHeight:1,marginBottom:5,letterSpacing:"-0.02em"}}>{value}</div>
-      <div style={{fontSize:12,fontWeight:700,color:TEXT+"cc"}}>{label}</div>
+      <div style={{fontFamily:MONO,fontSize:28,fontWeight:700,color:valueColor||TEXT,lineHeight:1,marginBottom:6,letterSpacing:"-0.02em"}}>{value}</div>
+      <div style={{fontSize:12.5,fontWeight:600,color:MUTED}}>{label}</div>
       {sub&&<div style={{fontSize:11,color:MUTED,marginTop:2}}>{sub}</div>}
     </div>
   );
@@ -2429,7 +2430,7 @@ function BarcodeQuickScan({onScan}){
   if(code){
     return(
       <div style={{background:GREEN+"10",border:"1.5px solid "+GREEN+"40",borderRadius:10,padding:"10px 12px",marginBottom:11,display:"flex",alignItems:"center",gap:10}}>
-        <div style={{fontSize:18}}>📦</div>
+        <div style={{fontSize:18}}></div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:9,fontWeight:800,color:GREEN,letterSpacing:"0.05em",textTransform:"uppercase"}}>Código escaneado</div>
           <div style={{fontFamily:MONO,fontSize:12,fontWeight:700,color:TEXT,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{code}</div>
@@ -2463,7 +2464,7 @@ function BarcodeQuickScan({onScan}){
   }
   return(
     <button type="button" onClick={start} className="btn" style={{width:"100%",padding:"10px 0",marginBottom:11,borderRadius:10,background:BLUE+"08",border:"1.5px dashed "+BLUE+"40",color:BLUE,fontWeight:700,fontSize:12,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-      📱 Escanear código de paquete {!supported&&"(manual)"}
+      Escanear código de paquete {!supported&&"(manual)"}
     </button>
   );
 }
@@ -2549,7 +2550,7 @@ function SignaturePad({onChange,height=160,background="#fff",color="#0c1829"}){
           onMouseDown={start} onMouseMove={move} onMouseUp={end} onMouseLeave={end}
           onTouchStart={start} onTouchMove={move} onTouchEnd={end}
         />
-        {empty&&<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",pointerEvents:"none",color:MUTED,fontSize:12,fontWeight:600,letterSpacing:"0.08em",textTransform:"uppercase"}}>✍ Firme aquí con el dedo</div>}
+        {empty&&<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",pointerEvents:"none",color:MUTED,fontSize:12,fontWeight:600,letterSpacing:"0.08em",textTransform:"uppercase"}}>Firme aquí con el dedo</div>}
       </div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:6}}>
         <div style={{fontSize:10,color:MUTED}}>{empty?"Firma requerida para confirmar":"✓ Firma capturada"}</div>
@@ -2691,7 +2692,7 @@ function CitySearch({value,onChange,onSelect,veh,exclude=[],estadoFilter="(Todos
                 <div style={{fontWeight:600,fontSize:13}}>{t.c}{CIUDAD_ESTADO[t.c]&&<span style={{fontSize:9,color:MUTED,fontWeight:500,marginLeft:5}}>{CIUDAD_ESTADO[t.c]}</span>}</div>
                 <div style={{fontFamily:MONO,fontSize:10,color:MUTED,display:"flex",gap:8}}>
                   <span>{t.km.toLocaleString()} km</span>
-                  <span style={{color:dias<=1?"#16a34a":dias<=2?"#d97706":"#dc2626",fontWeight:600}}>⏱ {dias} día{dias>1?"s":""}</span>
+                  <span style={{color:dias<=1?"#16a34a":dias<=2?"#d97706":"#dc2626",fontWeight:600}}>{dias} día{dias>1?"s":""}</span>
                   {pxkm&&<span style={{color:VIOLET}}>≈${pxkm}/km</span>}
                 </div>
               </div>
@@ -2700,9 +2701,9 @@ function CitySearch({value,onChange,onSelect,veh,exclude=[],estadoFilter="(Todos
           );
           })}
           {excludedMatches.length>0&&<div style={{padding:"10px 14px",background:AMBER+"08",borderTop:filt.length>0?"1px solid "+AMBER+"30":"none"}}>
-            <div style={{fontSize:10,fontWeight:700,color:AMBER,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:4}}>⚠ Ya agregada en esta lista</div>
+            <div style={{fontSize:10,fontWeight:700,color:AMBER,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:4}}>Ya agregada en esta lista</div>
             {excludedMatches.slice(0,3).map(t=>(
-              <div key={t.c} style={{fontSize:12,color:MUTED,padding:"3px 0"}}>📍 {t.c} <span style={{color:AMBER,fontSize:10,fontWeight:600}}>· Ya está en la lista. Para cambiarla, edítala ahí abajo (én</span></div>
+              <div key={t.c} style={{fontSize:12,color:MUTED,padding:"3px 0"}}>{t.c} <span style={{color:AMBER,fontSize:10,fontWeight:600}}>· Ya está en la lista. Para cambiarla, edítala ahí abajo (én</span></div>
             ))}
           </div>}
         </div>
@@ -2742,8 +2743,8 @@ function TopBar({view,setView,sidebarOpen,setSidebarOpen,setSearchOpen}){
         <span style={{fontSize:10,fontFamily:MONO,color:BD2,background:"#f5f7fc",padding:"2px 8px",borderRadius:6,fontWeight:700}}>⌘K</span>
       </button>
       <div style={{display:"flex",alignItems:"center",gap:8}}>
-        <button onClick={()=>setView(FF_SERVICIOS?"cotizadorAuto":"cotizador")} className="btn hide-mobile" style={{display:"flex",alignItems:"center",gap:6,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:10,padding:"8px 16px",fontSize:12,fontWeight:700,boxShadow:"0 3px 12px "+A+"30"}}><Plus size={13}/>Cotizar</button>
-        <div style={{width:34,height:34,borderRadius:10,background:"linear-gradient(135deg,"+A+",#fb923c)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:12,color:"#fff",cursor:"default",flexShrink:0}}>DM</div>
+        <button onClick={()=>setView(FF_SERVICIOS?"cotizadorAuto":"cotizador")} className="btn hide-mobile" style={{display:"flex",alignItems:"center",gap:6,background:A,color:"#fff",borderRadius:10,padding:"8px 16px",fontSize:12,fontWeight:700,boxShadow:"0 3px 12px "+A+"30"}}><Plus size={13}/>Cotizar</button>
+        <div style={{width:34,height:34,borderRadius:10,background:A,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:12,color:"#fff",cursor:"default",flexShrink:0}}>DM</div>
       </div>
     </div>
   );
@@ -2910,7 +2911,7 @@ function AddressSearch({onSelect,placeholder="Buscar dirección, Walmart, etc.",
       )}
       {authError&&(
         <div style={{position:"absolute",top:"calc(100% + 5px)",left:0,right:0,background:"#fff",border:"1.5px solid "+ROSE+"60",borderRadius:13,zIndex:300,padding:14,fontSize:12,color:ROSE,textAlign:"left",boxShadow:"0 16px 50px rgba(0,0,0,.14)"}}>
-          <div style={{fontWeight:800,marginBottom:4}}>⚠ Token de Mapbox inválido</div>
+          <div style={{fontWeight:800,marginBottom:4}}>Token de Mapbox inválido</div>
           <div style={{color:MUTED,fontSize:11,lineHeight:1.4}}>La búsqueda de direcciones requiere un token válido. Configura <code style={{fontFamily:MONO,background:"#f5f7fc",padding:"1px 5px",borderRadius:4}}>VITE_MAPBOX_TOKEN</code> en Vercel → Settings → Environment Variables, redeploy, y recarga.</div>
         </div>
       )}
@@ -3113,7 +3114,7 @@ function LocationPicker({onClose,onSelect,initialQuery="",proximity=null,bbox=nu
             </div>
             <div style={{flex:1,overflowY:"auto",minHeight:0}}>
               {authError&&<div style={{padding:14,margin:12,background:ROSE+"10",border:"1.5px solid "+ROSE+"40",borderRadius:10,color:ROSE,fontSize:12,lineHeight:1.5}}>
-                <div style={{fontWeight:800,marginBottom:4}}>⚠ Token inválido</div>
+                <div style={{fontWeight:800,marginBottom:4}}>Token inválido</div>
                 Configura <code style={{fontFamily:MONO,background:"#fff",padding:"1px 5px",borderRadius:4}}>VITE_MAPBOX_TOKEN</code> en Vercel.
               </div>}
               {!q&&!selected&&<div style={{padding:"28px 20px",textAlign:"center",color:MUTED,fontSize:12,lineHeight:1.5}}>
@@ -3121,7 +3122,7 @@ function LocationPicker({onClose,onSelect,initialQuery="",proximity=null,bbox=nu
                 <div style={{fontWeight:700,fontSize:13,color:TEXT,marginBottom:4}}>Buscar cualquier lugar de México</div>
                 Escribe un nombre de negocio, dirección, colonia o punto de interés.
                 <div style={{marginTop:14,padding:10,background:BLUE+"08",borderRadius:8,fontSize:11,color:BLUE,textAlign:"left"}}>
-                  💡 <strong>Tip:</strong> También puedes hacer click en cualquier punto del mapa para soltar un pin manual.
+                  <strong>Tip:</strong> También puedes hacer click en cualquier punto del mapa para soltar un pin manual.
                 </div>
               </div>}
               {resolvedSugs.map((r,idx)=>(
@@ -3237,10 +3238,10 @@ function BarraPestanas({view,setView,rol}){
   const g=grupoDeVista(view,rol);
   if(!g||g.tabs.length<2) return null;
   return(
-    <div className="noprint" role="tablist" aria-label={g.label} style={{display:"flex",gap:6,flexWrap:"wrap",padding:"12px 20px 0",background:"#f1f4fb"}}>
+    <div className="noprint" role="tablist" aria-label={g.label} style={{display:"flex",gap:6,flexWrap:"wrap",padding:"12px 20px 0",background:"#F4F6FA"}}>
       {g.tabs.map(t=>{const a=t.id===view;return(
         <button key={t.id} role="tab" aria-selected={a} onClick={()=>setView(t.id)} className="btn"
-          style={{padding:"8px 14px",borderRadius:999,border:"1.5px solid "+(a?A:BD2),background:a?A+"14":"#fff",color:a?A:TEXT,fontWeight:a?800:600,fontSize:13}}>{t.label}</button>);})}
+          style={{padding:"8px 14px",borderRadius:999,border:"1px solid "+(a?TEXT:BD2),background:a?TEXT:"#fff",color:a?"#fff":TEXT,fontWeight:600,fontSize:13}}>{t.label}</button>);})}
     </div>);
 }
 function Sidebar({view,setView,stats,open,setOpen,userProfile,rol,onLogout,onBuscar}){
@@ -3249,9 +3250,9 @@ function Sidebar({view,setView,stats,open,setOpen,userProfile,rol,onLogout,onBus
   const showFull = open||isMobile;
   const handleLogout=()=>{if(confirm("¿Cambiar de perfil?"))onLogout();};
   return(
-    <aside className={"noprint sidebar-desktop"+(open?" open":"")} style={{width:w,flexShrink:0,background:"#0a1628",display:"flex",flexDirection:"column",minHeight:"100vh",padding:"0 "+(showFull?"10px":"6px")+" 16px",transition:"width .22s cubic-bezier(.22,1,.36,1),padding .22s",overflow:"hidden",paddingTop:"env(safe-area-inset-top,0)"}}>
+    <aside className={"noprint sidebar-desktop"+(open?" open":"")} style={{width:w,flexShrink:0,background:"linear-gradient(180deg,#06204A 0%,#04183A 100%)",display:"flex",flexDirection:"column",minHeight:"100vh",padding:"0 "+(showFull?"10px":"6px")+" 16px",transition:"width .22s cubic-bezier(.22,1,.36,1),padding .22s",overflow:"hidden",paddingTop:"env(safe-area-inset-top,0)"}}>
       <div style={{padding:showFull?"20px 6px 14px":"20px 0 14px",borderBottom:"1px solid #ffffff14",marginBottom:6,display:"flex",alignItems:"center",gap:10,justifyContent:showFull?"flex-start":"center"}}>
-        <div style={{width:36,height:36,borderRadius:11,background:"linear-gradient(135deg,"+A+",#fb923c)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:15,color:"#fff",flexShrink:0}}>DM</div>
+        <div style={{width:36,height:36,borderRadius:11,background:A,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:15,color:"#fff",flexShrink:0}}>DM</div>
         {showFull&&<div style={{flex:1,minWidth:0}}><div style={{fontFamily:DISP,fontWeight:800,fontSize:14,color:"#fff",letterSpacing:"-0.02em",whiteSpace:"nowrap"}}>D Movimiento</div><div style={{fontSize:9,color:"#ffffff60",fontWeight:600,letterSpacing:"0.08em",textTransform:"uppercase",whiteSpace:"nowrap"}}>LOGISTICS OS v2.2</div></div>}
         {showFull&&isMobile&&<button onClick={()=>setOpen(false)} className="btn" style={{width:32,height:32,borderRadius:8,background:"rgba(255,255,255,.08)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><X size={16}/></button>}
       </div>
@@ -3260,17 +3261,15 @@ function Sidebar({view,setView,stats,open,setOpen,userProfile,rol,onLogout,onBus
         {getNavSections(rol||"admin").map(({section,items})=>(
           <div key={section} style={{marginBottom:8}}>
             {showFull&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"10px 10px 6px",whiteSpace:"nowrap"}}>
-              <span style={{width:14,height:2.5,borderRadius:2,background:"linear-gradient(90deg,"+A+",#fb923c)",flexShrink:0}}/>
-              <span style={{fontSize:10.5,fontWeight:900,color:"#fdba74",letterSpacing:"0.14em",textTransform:"uppercase"}}>{section}</span>
-              <span style={{flex:1,height:1,background:"rgba(255,255,255,.08)"}}/>
+              <span style={{fontSize:10.5,fontWeight:600,color:"rgba(255,255,255,.42)",letterSpacing:"0.08em",textTransform:"uppercase"}}>{section}</span>
             </div>}
             {items.map(({id,label,icon:Icon,badge,tabs})=>{
               const a=(tabs||[]).some(t=>t.id===view);
               return(
                 <button key={id} onClick={()=>setView(id)} className="btn" title={showFull?"":label} style={{width:"100%",display:"flex",alignItems:"center",gap:showFull?9:0,padding:showFull?"10px 10px":"10px 0",borderRadius:9,marginBottom:1,cursor:"pointer",transition:"all .15s",background:a?A+"22":"transparent",justifyContent:showFull?"flex-start":"center",position:"relative"}}>
                   {a&&<div style={{position:"absolute",left:0,top:"20%",bottom:"20%",width:3,borderRadius:4,background:A,transition:"all .15s"}}/>}
-                  <Icon size={showFull?16:15} color={a?A:"#ffffff70"} strokeWidth={a?2.5:2}/>
-                  {showFull&&<span style={{fontSize:13,fontWeight:a?700:500,color:a?A:"#ffffff90",flex:1,textAlign:"left",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span>}
+                  <Icon size={showFull?16:15} color={a?"#fff":"rgba(255,255,255,.62)"} strokeWidth={a?2.2:1.9}/>
+                  {showFull&&<span style={{fontSize:13.5,fontWeight:a?600:500,color:a?"#fff":"rgba(255,255,255,.78)",flex:1,textAlign:"left",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span>}
                   {showFull&&badge&&<span style={{fontSize:8,fontWeight:800,background:a?A:badge==="NEW"?VIOLET:A,color:"#fff",borderRadius:6,padding:"1px 5px",letterSpacing:"0.05em"}}>{badge}</span>}
                   {!showFull&&a&&<div style={{position:"absolute",right:-2,width:5,height:5,borderRadius:"50%",background:A}}/>}
                 </button>
@@ -3437,7 +3436,7 @@ function DashboardEjecutivo({facts=[],viat=[],gastosCh=[],rutas=[],clientes=[],s
   const maxIng=Math.max(...kpi.ingMes,...kpi.gasMes,1);
   const barCol=(v)=>v>=0?GREEN:ROSE;
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Dashboard Ejecutivo</h1>
@@ -3475,7 +3474,7 @@ function DashboardEjecutivo({facts=[],viat=[],gastosCh=[],rutas=[],clientes=[],s
       {/* Vencimientos de flota y licencias */}
       {vencimientos.length>0&&<div style={{background:"#fff",border:"1.5px solid "+(vencimientos.some(v=>v.nivel==="vencido")?ROSE+"50":AMBER+"50"),borderRadius:16,padding:"16px 20px",marginBottom:18}}>
         <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP,display:"flex",alignItems:"center",gap:8}}>
-          ⚠️ Vencimientos de flota y licencias
+          Vencimientos de flota y licencias
           <span style={{background:ROSE+"14",color:ROSE,borderRadius:8,padding:"2px 9px",fontSize:11,fontWeight:800}}>{vencimientos.length}</span>
         </div>
         <div style={{display:"flex",flexDirection:"column",gap:6}}>
@@ -3543,7 +3542,7 @@ function DashboardEjecutivo({facts=[],viat=[],gastosCh=[],rutas=[],clientes=[],s
 
       {/* Fila 5: rentabilidad por operador y por unidad */}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(340px,1fr))",gap:14,marginTop:14}}>
-        {[["Rentabilidad por operador · "+ANIO,kpi.topOperadores,"👤"],["Rentabilidad por unidad · "+ANIO,kpi.topUnidades,"🚚"]].map(([titulo,lista,emoji])=>(
+        {[["Rentabilidad por operador · "+ANIO,kpi.topOperadores,""],["Rentabilidad por unidad · "+ANIO,kpi.topUnidades,""]].map(([titulo,lista,emoji])=>(
           <div key={titulo} style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
             <div style={{fontWeight:800,fontSize:14,marginBottom:4,fontFamily:DISP}}>{emoji} {titulo}</div>
             <div style={{fontSize:11,color:MUTED,marginBottom:12}}>Ingreso atribuido por bitácora · costo por gastos ligados</div>
@@ -3916,7 +3915,7 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
   const tipoChip={resumen:["#0f2040","RESUMEN"],riesgo:[ROSE,"RIESGO"],atencion:[AMBER,"ATENCIÓN"],fortaleza:[GREEN,"FORTALEZA"],ok:[BLUE,"DATO"],recomendaciones:[A,"ACCIONES"]};
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:18,flexWrap:"wrap",gap:12}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Portal Financiero</h1>
@@ -3931,11 +3930,11 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
       </div>
 
       {iUltCostoPF>=0&&MESES.indexOf(hasta)>iUltCostoPF&&<div role="status" style={{background:AMBER+"10",border:"1px solid "+AMBER+"55",borderRadius:11,padding:"9px 14px",fontSize:12,color:TEXT,marginBottom:14}}>
-        ⚠️ Después de <b>{MESES[iUltCostoPF]}</b> todavía no hay costos: con esos meses el resultado se ve mejor que el real.
+        Después de <b>{MESES[iUltCostoPF]}</b> todavía no hay costos: con esos meses el resultado se ve mejor que el real.
         <button onClick={()=>setHasta(MESES[iUltCostoPF])} style={{marginLeft:10,background:"none",border:"none",color:BLUE,fontWeight:800,cursor:"pointer",fontSize:12}}>Ver solo hasta {MESES[iUltCostoPF]}</button>
       </div>}
       {clienteF!=="todos"&&<div style={{background:BLUE+"0d",border:"1px solid "+BLUE+"30",borderRadius:11,padding:"9px 14px",fontSize:12,color:TEXT,marginBottom:14}}>
-        📌 Vista por cliente: los costos se <strong>prorratean por peso de ingreso</strong> ({(data.peso*100).toFixed(1)}%) — la atribución directa de costos por cliente llegará cuando los gastos se liguen a ruta/cliente.
+        Vista por cliente: los costos se <strong>prorratean por peso de ingreso</strong> ({(data.peso*100).toFixed(1)}%) — la atribución directa de costos por cliente llegará cuando los gastos se liguen a ruta/cliente.
         <button onClick={()=>setClienteF("todos")} style={{marginLeft:10,background:"none",border:"none",color:BLUE,fontWeight:800,cursor:"pointer",fontSize:12}}>✕ quitar filtro</button>
       </div>}
 
@@ -4006,7 +4005,7 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
       {/* ══ INDICADORES EJECUTIVOS ══ */}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:14,marginTop:16}}>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
-          <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP}}>💼 Ventas por cliente</div>
+          <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP}}>Ventas por cliente</div>
           <ChartBarrasH color={CH_ING} selId={clienteF==="todos"?null:clienteF}
             items={data.topClientes.slice(0,8).map(c=>({id:c.id,label:c.nombre,valor:c.total,subL:"Ventas",
               extra:[{l:"% del ingreso",v:c.pctIngresos.toFixed(0)+"%"},{l:"Facturas",v:String(c.n)},{l:"Margen prorr.*",v:F(c.margenProrrateado)}]}))}
@@ -4014,7 +4013,7 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
             notaClic="clic en un cliente = filtrar TODO el portal (otro clic lo quita) · * margen con costos prorrateados"/>
         </div>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
-          <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP}}>🏭 Proveedores del periodo</div>
+          <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP}}>Proveedores del periodo</div>
           {data.topProveedores.slice(0,7).map((p,i)=>(
             <div key={p.proveedor} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:i<6?"1px solid "+BORDER:"none",fontSize:12}}>
               <span style={{fontWeight:700}}>{p.proveedor}<span style={{color:MUTED,fontWeight:400}}> · {p.n} pagos</span></span>
@@ -4025,10 +4024,10 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
           {data.topProveedores.length===0&&<div style={{color:MUTED,fontSize:12}}>Sin pagos a proveedores en el periodo</div>}
         </div>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:16,padding:"18px 20px"}}>
-          <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP}}>👤 Margen por operador · 🚚 por unidad</div>
+          <div style={{fontWeight:800,fontSize:14,marginBottom:10,fontFamily:DISP}}>Margen por operador · por unidad</div>
           {[...data.topOperadores.slice(0,4).map(o=>({...o,tipo:"op"})),...data.topUnidades.slice(0,3).map(o=>({...o,tipo:"uni"}))].map((o,i,arr)=>(
             <div key={o.tipo+o.nombre} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:i<arr.length-1?"1px solid "+BORDER:"none",fontSize:12}}>
-              <span style={{fontWeight:700}}>{o.tipo==="op"?"👤":"🚚"} {o.nombre}</span>
+              <span style={{fontWeight:700}}>{o.tipo==="op"?"":""} {o.nombre}</span>
               <span style={{display:"flex",gap:10,fontFamily:MONO,fontSize:11.5}}>
                 <span style={{color:GREEN}}>{F(o.ingresos)}</span>
                 <span style={{color:ROSE}}>−{F(o.costos).replace("$","$")}</span>
@@ -4228,7 +4227,7 @@ function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospe
   ];
 
   return(
-    <div className="slide-in" style={{flex:1,overflowY:"auto",padding:"24px 28px",background:"#f1f4fb"}}>
+    <div className="slide-in" style={{flex:1,overflowY:"auto",padding:"24px 28px",background:"#F4F6FA"}}>
       <div className="au" style={{marginBottom:16}}>
         <h1 style={{fontFamily:DISP,fontWeight:900,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Inicio</h1>
         <p style={{color:MUTED,fontSize:13,marginTop:3}}>{new Date().toLocaleDateString("es-MX",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</p>
@@ -4245,7 +4244,7 @@ function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospe
           <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:"linear-gradient(90deg,"+A+",#fb923c,"+GREEN+")"}}/>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18,flexWrap:"wrap",gap:8}}>
             <div style={{fontSize:11,fontWeight:800,letterSpacing:"0.1em",textTransform:"uppercase",color:"#fdba74"}}>
-              📊 Resultado {anioActual} · {mesCierre?"Ene – "+mesCierre:"sin costos registrados"} · meses con costos
+              Resultado {anioActual} · {mesCierre?"Ene – "+mesCierre:"sin costos registrados"} · meses con costos
               {ingPorCerrar>0&&<div style={{fontSize:10,fontWeight:600,letterSpacing:0,textTransform:"none",color:"rgba(255,255,255,.65)",marginTop:4}}>Después de {mesCierre||"enero"} hay {fmtK(ingPorCerrar)} de ingresos que todavía no tienen sus costos: no entran en este resultado.</div>}
             </div>
             <button onClick={()=>setView("reportes")} className="btn" style={{fontSize:11,fontWeight:700,color:"#fff",background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.18)",borderRadius:9,padding:"5px 12px"}}>Ver reportes →</button>
@@ -4620,16 +4619,16 @@ function Cotizador({onSaved,usuario}){
       stops:[{city:"Ciudad de México"},...fCiudades.map(c=>({city:c.c,pdv:c.pdv||0}))],
       lines:[
         ...fCityRows.flatMap(c=>[
-          {label:"📍 "+c.c+" · "+c.km+"km · base (1er punto incluido)",value:fmt(c.base)},
+          {label:""+c.c+" · "+c.km+"km · base (1er punto incluido)",value:fmt(c.base)},
           c.nAd>0?{label:"   ↳ "+c.nAd+" punto(s) adicional(es) × "+fmt(c.pp)+(c.d>0?" · desc. −"+Math.round(c.d*100)+"%":""),value:"+"+fmt(c.xPts),color:BLUE}:null,
         ]).filter(Boolean),
         fCiudades.length>1&&{label:"Total tarifas ("+fCiudades.length+" ciudades)",value:fmt(fBaseTotal+fPtsTotal)},
-        fUrg&&{label:"⚡ Urgente +"+(REGLAS.urgente_pct||0)+"%",value:"+"+fmt(fXU),color:ROSE},
-        fMani&&{label:"💪 Ayudantes maniobras ("+fNumAyud+")",value:"+"+fmt(fXM),color:VIOLET},
-        fRes&&{label:"🛡️ Resguardo 1 día",value:"+"+fmt(fXR),color:GREEN},
-        fXC>0&&{label:"🍽️ Comida · "+fPersonas+" persona(s) × "+fDias+" día(s) × "+fmt(fComida),value:"+"+fmt(fXC),color:AMBER},
-        fXH>0&&{label:"🏨 Hotel · "+fNoches+" noche(s) × "+fmt(fHotel)+" por unidad",value:"+"+fmt(fXH),color:BLUE},
-        {label:"🛣️ Casetas y peajes — TAG D Movimiento",value:"Incluido",color:GREEN},
+        fUrg&&{label:"Urgente +"+(REGLAS.urgente_pct||0)+"%",value:"+"+fmt(fXU),color:ROSE},
+        fMani&&{label:"Ayudantes maniobras ("+fNumAyud+")",value:"+"+fmt(fXM),color:VIOLET},
+        fRes&&{label:"Resguardo 1 día",value:"+"+fmt(fXR),color:GREEN},
+        fXC>0&&{label:"Comida · "+fPersonas+" persona(s) × "+fDias+" día(s) × "+fmt(fComida),value:"+"+fmt(fXC),color:AMBER},
+        fXH>0&&{label:"Hotel · "+fNoches+" noche(s) × "+fmt(fHotel)+" por unidad",value:"+"+fmt(fXH),color:BLUE},
+        {label:"Casetas y peajes — TAG D Movimiento",value:"Incluido",color:GREEN},
         {label:"Subtotal",value:fmt(fSub)},{label:"IVA 16%",value:fmt(fIva),color:MUTED},
         {label:"TOTAL CON IVA",value:fmt(fTot),bold:true,color:A},
       ].filter(Boolean)};
@@ -4637,8 +4636,8 @@ function Cotizador({onSaved,usuario}){
       stops:lPuntos.filter(p=>p.dir.trim()).map(p=>({city:p.dir})),
       lines:[
         {label:VEHK.find(v=>v.k===lVeh)?.label+" · "+(lUrg?"Urgente":"Normal")+(lAyud?" + Ayudante":""),value:fmt(lBase)},
-        lPuntosExtra>0&&{label:"📦 "+lPuntosExtra+" punto(s) adicional(es) × "+fmt(lPPef)+(lDesc>0?" · desc. −"+Math.round(lDesc*100)+"%":""),value:"+"+fmt(lXP),color:BLUE},
-        lRes&&{label:"🛡️ Resguardo",value:"+"+fmt(lXR),color:GREEN},
+        lPuntosExtra>0&&{label:""+lPuntosExtra+" punto(s) adicional(es) × "+fmt(lPPef)+(lDesc>0?" · desc. −"+Math.round(lDesc*100)+"%":""),value:"+"+fmt(lXP),color:BLUE},
+        lRes&&{label:"Resguardo",value:"+"+fmt(lXR),color:GREEN},
         {label:"Subtotal",value:fmt(lSub)},{label:"IVA 16%",value:fmt(lIva),color:MUTED},
         {label:"TOTAL CON IVA",value:fmt(lTot),bold:true,color:A},
       ].filter(Boolean)};
@@ -4646,11 +4645,11 @@ function Cotizador({onSaved,usuario}){
       totalPDV:mTotPDV,flota:{vans:mTotVans,dias:Math.max(...mCiudades.map(c=>c.dias),1),capDia:mTotVans*mMaxDia},
       stops:[{city:"CDMX"},...mCiudades.map(c=>({city:c.c,pdv:c.pdv}))],
       lines:[
-        ...mCiudades.flatMap(c=>{const r=mRenglon[c.id]||{};return[{label:"📍 "+c.c+" · "+c.pdv+" PDVs · "+r.vans+" camioneta(s) · día 1",value:fmt(r.flete)},
+        ...mCiudades.flatMap(c=>{const r=mRenglon[c.id]||{};return[{label:""+c.c+" · "+c.pdv+" PDVs · "+r.vans+" camioneta(s) · día 1",value:fmt(r.flete)},
           r.diasExtra>0?{label:"   ↳ "+r.diasExtra+" día(s) extra × "+r.vans+" camioneta(s) × "+fmt(LOC[mVeh]?.renta_chofer||0),value:"+"+fmt(r.montoDiasExtra),color:BLUE}:null].filter(Boolean);}),
-        mUrg&&{label:"⚡ Urgente +"+(REGLAS.urgente_pct||0)+"%",value:"+"+fmt(mXU),color:ROSE},
-        mXC>0&&{label:"🍽️ Comidas personal",value:"+"+fmt(mXC),color:AMBER},
-        mXH>0&&{label:"🏨 Hotel personal",value:"+"+fmt(mXH),color:BLUE},
+        mUrg&&{label:"Urgente +"+(REGLAS.urgente_pct||0)+"%",value:"+"+fmt(mXU),color:ROSE},
+        mXC>0&&{label:"Comidas personal",value:"+"+fmt(mXC),color:AMBER},
+        mXH>0&&{label:"Hotel personal",value:"+"+fmt(mXH),color:BLUE},
         {label:"Subtotal",value:fmt(mSub)},{label:"IVA 16%",value:fmt(mIva),color:MUTED},
         {label:"TOTAL CON IVA",value:fmt(mTot),bold:true,color:A},
       ].filter(Boolean)};
@@ -4786,7 +4785,7 @@ function Cotizador({onSaved,usuario}){
   },[modo,lVeh,lUrg,lAyud,lRes,lPuntos,fCiudades,fUrg,fMani,fNumAyud,fRes,fPersonas,fComida,fHotel,fDias,fNoches]);
 
   return(
-    <div style={{flex:1,overflowY:"auto",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       {/* Header */}
       <div style={{padding:"22px 34px 0",background:"#fff",borderBottom:"1px solid "+BORDER}}>
@@ -4816,7 +4815,7 @@ function Cotizador({onSaved,usuario}){
                 <div style={{fontSize:11,fontWeight:800,color:AMBER,textTransform:"uppercase",letterSpacing:"0.08em"}}>Últimas cotizaciones</div>
                 {historial.length>0&&<button onClick={()=>{localStorage.removeItem("dmov_cot_hist");setHistorial([]);}} className="btn" style={{fontSize:10,color:ROSE,fontWeight:600}}>Limpiar</button>}
               </div>
-              {historial.length===0?<div style={{fontSize:12,color:MUTED,fontStyle:"italic"}}>Sin cotizaciones guardadas aún. Usa el botón 📥 Excel en modo foráneo.</div>
+              {historial.length===0?<div style={{fontSize:12,color:MUTED,fontStyle:"italic"}}>Sin cotizaciones guardadas aún. Usa el botón Excel en modo foráneo.</div>
               :(historial.map((h,i)=>(
                 <div key={h.id||i} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",background:AMBER+"06",border:"1px solid "+AMBER+"20",borderRadius:9,marginBottom:6}}>
                   <div style={{flex:1}}>
@@ -4837,7 +4836,7 @@ function Cotizador({onSaved,usuario}){
           </div>
         </div>
         <div style={{display:"flex",background:"#f5f7fc",borderRadius:13,padding:3,width:"fit-content",gap:2}}>
-          {[{id:"local",l:"📍 Local CDMX"},{id:"foraneo",l:"🚛 Foráneo"},{id:"masivo",l:"📦 Distribución Masiva"}].map(({id,l})=>(
+          {[{id:"local",l:"Local CDMX"},{id:"foraneo",l:"Foráneo"},{id:"masivo",l:"Distribución Masiva"}].map(({id,l})=>(
             <button key={id} onClick={()=>{setModo(id);}} className="btn"
               style={{padding:"9px 18px",borderRadius:10,background:modo===id?"#fff":"transparent",color:modo===id?A:MUTED,fontFamily:SANS,fontSize:13,fontWeight:modo===id?700:500,boxShadow:modo===id?"0 1px 6px rgba(12,24,41,.1)":"none"}}>
               {l}
@@ -4876,7 +4875,7 @@ function Cotizador({onSaved,usuario}){
               <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:7}}>
                 {VEHK.map(v=>(
                   <button key={v.k} onClick={()=>setLVeh(v.k)} className="btn" title={v.alias} style={{padding:"10px 6px",borderRadius:11,border:"2px solid "+(lVeh===v.k?A:BD2),background:lVeh===v.k?A+"08":"#fff",cursor:"pointer",textAlign:"center",transition:"all .13s"}}>
-                    <div style={{fontSize:18}}>{v.icon}</div>
+                    <div style={{display:"flex",justifyContent:"center"}}><Truck size={18} strokeWidth={1.8} color={MUTED}/></div>
                     <div style={{fontSize:10,fontWeight:lVeh===v.k?700:500,color:lVeh===v.k?A:MUTED,marginTop:4}}>{v.label}</div>
                     <div style={{fontSize:8,color:MUTED}}>{v.cap}</div>
                     <div style={{fontFamily:MONO,fontSize:11,fontWeight:700,color:lVeh===v.k?A:TEXT,marginTop:2}}>{fmt(LOC[v.k]?.normal||0)}</div>
@@ -4884,9 +4883,9 @@ function Cotizador({onSaved,usuario}){
                 ))}
               </div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginTop:13}}>
-                <Tog checked={lUrg} onChange={setLUrg} label="⚡ Urgente" sub={fmt(lD?.urgente||0)} color={ROSE}/>
-                <Tog checked={lAyud} onChange={setLAyud} label="💪 Ayudante" sub={fmt(lD?.ayudante||0)} color={VIOLET}/>
-                <Tog checked={lRes} onChange={setLRes} label={"🛡️ Resguardo"} sub={fmt(lD?.resguardo||0)} color={GREEN}/>
+                <Tog checked={lUrg} onChange={setLUrg} label="Urgente" sub={fmt(lD?.urgente||0)} color={ROSE}/>
+                <Tog checked={lAyud} onChange={setLAyud} label="Ayudante" sub={fmt(lD?.ayudante||0)} color={VIOLET}/>
+                <Tog checked={lRes} onChange={setLRes} label={"Resguardo"} sub={fmt(lD?.resguardo||0)} color={GREEN}/>
               </div>
             </S>
             <S>
@@ -4899,8 +4898,8 @@ function Cotizador({onSaved,usuario}){
                 <input type="number" value={lPPef} onChange={e=>setLPP(Number(e.target.value)||0)}
                   style={{width:90,background:"#fff",border:"1.5px solid "+A+"35",borderRadius:8,padding:"5px 9px",fontFamily:MONO,fontSize:13,fontWeight:700,color:A}}/>
                 {lPP!=null&&lPP!==(ENTREGA_ADIC_LOCAL||0)&&<button onClick={()=>setLPP(null)} className="btn" style={{fontSize:9,color:VIOLET,fontWeight:700,textDecoration:"underline"}}>↺ tarifario {ENTREGA_ADIC_LOCAL?fmt(ENTREGA_ADIC_LOCAL):"sin tarifa"}</button>}
-                {lDesc>0&&<span style={{fontSize:10,fontWeight:800,color:GREEN,background:GREEN+"12",borderRadius:6,padding:"2px 8px"}}>🎉 Desc. volumen −{Math.round(lDesc*100)}% ({lNumPuntos} puntos)</span>}
-                {lDesc===0&&lNumPuntos>=10&&REGLAS.descuento_puntos_pct>0&&<span style={{fontSize:10,color:MUTED}}>💡 Cada {REGLAS.descuento_puntos_tramo} puntos: −{REGLAS.descuento_puntos_pct}% (tope −{REGLAS.descuento_puntos_tope}%)</span>}
+                {lDesc>0&&<span style={{fontSize:10,fontWeight:800,color:GREEN,background:GREEN+"12",borderRadius:6,padding:"2px 8px"}}>Desc. volumen −{Math.round(lDesc*100)}% ({lNumPuntos} puntos)</span>}
+                {lDesc===0&&lNumPuntos>=10&&REGLAS.descuento_puntos_pct>0&&<span style={{fontSize:10,color:MUTED}}>Cada {REGLAS.descuento_puntos_tramo} puntos: −{REGLAS.descuento_puntos_pct}% (tope −{REGLAS.descuento_puntos_tope}%)</span>}
               </div>
               {lPuntos.map((p,i)=>(
                 <div key={p.id} style={{display:"flex",gap:8,marginBottom:8,alignItems:"center"}}>
@@ -4924,8 +4923,8 @@ function Cotizador({onSaved,usuario}){
                 <SH>Ciudades de destino *</SH>
                 <div style={{display:"flex",gap:6,alignItems:"center"}}>
                   {fCiudades.length>0&&<Tag color={A}>{fCiudades.length} ciudad(es) · {fmt(fBaseTotal)}</Tag>}
-                  {fCiudades.length>0&&<button onClick={()=>setShowComparador(v=>!v)} className="btn" style={{fontSize:10,fontWeight:700,color:showComparador?VIOLET:"#fff",background:showComparador?VIOLET+"15":"linear-gradient(135deg,"+VIOLET+","+VIOLET+"cc)",border:"1.5px solid "+VIOLET+(showComparador?"":"00"),borderRadius:8,padding:"4px 9px",cursor:"pointer"}}>⚖️ Comparar</button>}
-                  {fCiudades.length>0&&<button onClick={()=>{const f=fechaLocalISO();exportCotizadorXLSX({modo,cliente,notas,ciudades:fCiudades,veh:fVeh,total:fTot,vehLabel:fVD?.label||"",fecha:f});saveToHistorial({modo,cliente,notas,ciudades:fCiudades.map(c=>c.c),veh:fVeh,total:fTot,fecha:f});showT("✓ Excel descargado");}} className="btn" style={{fontSize:10,fontWeight:700,color:"#fff",background:"linear-gradient(135deg,"+GREEN+","+GREEN+"cc)",border:"none",borderRadius:8,padding:"4px 9px",cursor:"pointer"}}>📥 Excel</button>}
+                  {fCiudades.length>0&&<button onClick={()=>setShowComparador(v=>!v)} className="btn" style={{fontSize:10,fontWeight:700,color:showComparador?VIOLET:"#fff",background:showComparador?VIOLET+"15":"linear-gradient(135deg,"+VIOLET+","+VIOLET+"cc)",border:"1.5px solid "+VIOLET+(showComparador?"":"00"),borderRadius:8,padding:"4px 9px",cursor:"pointer"}}>Comparar</button>}
+                  {fCiudades.length>0&&<button onClick={()=>{const f=fechaLocalISO();exportCotizadorXLSX({modo,cliente,notas,ciudades:fCiudades,veh:fVeh,total:fTot,vehLabel:fVD?.label||"",fecha:f});saveToHistorial({modo,cliente,notas,ciudades:fCiudades.map(c=>c.c),veh:fVeh,total:fTot,fecha:f});showT("✓ Excel descargado");}} className="btn" style={{fontSize:10,fontWeight:700,color:"#fff",background:"linear-gradient(135deg,"+GREEN+","+GREEN+"cc)",border:"none",borderRadius:8,padding:"4px 9px",cursor:"pointer"}}>Excel</button>}
                 </div>
               </div>
               {/* Comparador de vehículos */}
@@ -4936,8 +4935,8 @@ function Cotizador({onSaved,usuario}){
                       <tr style={{background:VIOLET+"12"}}>
                         <th style={{padding:"7px 10px",textAlign:"left",fontWeight:800,color:VIOLET,fontSize:10}}>Ciudad</th>
                         <th style={{padding:"7px 8px",textAlign:"center",fontWeight:800,color:MUTED,fontSize:10}}>Km</th>
-                        <th style={{padding:"7px 8px",textAlign:"center",fontWeight:800,color:MUTED,fontSize:10}}>⏱ Días</th>
-                        {VEHK.map(v=><th key={v.k} style={{padding:"7px 8px",textAlign:"right",fontWeight:800,color:v.k===fVeh?VIOLET:MUTED,fontSize:10,background:v.k===fVeh?VIOLET+"18":"transparent"}}>{v.icon} {v.label.split(" ")[0]}</th>)}
+                        <th style={{padding:"7px 8px",textAlign:"center",fontWeight:800,color:MUTED,fontSize:10}}>Días</th>
+                        {VEHK.map(v=><th key={v.k} style={{padding:"7px 8px",textAlign:"right",fontWeight:800,color:v.k===fVeh?VIOLET:MUTED,fontSize:10,background:v.k===fVeh?VIOLET+"18":"transparent"}}>{v.label.split(" ")[0]}</th>)}
                         <th style={{padding:"7px 8px",textAlign:"right",fontWeight:800,color:MUTED,fontSize:10}}>$/km</th>
                       </tr>
                     </thead>
@@ -4975,9 +4974,9 @@ function Cotizador({onSaved,usuario}){
                       <div style={{fontWeight:800,fontSize:14}}>{c.c}{CIUDAD_ESTADO[c.c]&&<span style={{fontSize:9,color:MUTED,fontWeight:500,marginLeft:5,background:MUTED+"15",padding:"1px 5px",borderRadius:4}}>{CIUDAD_ESTADO[c.c]}</span>}</div>
                       <div style={{fontFamily:MONO,fontSize:10,color:MUTED,display:"flex",gap:8,marginTop:2}}>
                         <span>{(c.km||0).toLocaleString()} km</span>
-                        <span style={{color:dias<=1?"#16a34a":dias<=2?"#d97706":"#dc2626",fontWeight:700}}>⏱ {dias}d tránsito</span>
-                        <span style={{color:GREEN,fontWeight:600}}>🛣️ casetas TAG incluidas</span>
-                        {!(c.base>0)&&<span style={{color:AMBER,fontWeight:800}}>⚠ sin tarifa para esta unidad</span>}
+                        <span style={{color:dias<=1?"#16a34a":dias<=2?"#d97706":"#dc2626",fontWeight:700}}>{dias}d tránsito</span>
+                        <span style={{color:GREEN,fontWeight:600}}>casetas TAG incluidas</span>
+                        {!(c.base>0)&&<span style={{color:AMBER,fontWeight:800}}>sin tarifa para esta unidad</span>}
                       </div>
                     </div>
                     <div style={{textAlign:"right",marginRight:6}}>
@@ -5025,7 +5024,7 @@ function Cotizador({onSaved,usuario}){
                       <span style={{fontFamily:MONO,fontWeight:700,color:BLUE}}>+{fmt(c.xPts)}</span>
                     </>}
                     {c.nAd===0&&<span style={{fontSize:10,color:MUTED,fontStyle:"italic"}}>Entrega única — sin puntos adicionales</span>}
-                    {c.nPts>=10&&c.d===0&&<span style={{fontSize:10,color:AMBER,fontWeight:600}}>{REGLAS.descuento_puntos_pct>0?`💡 con ${REGLAS.descuento_puntos_tramo}+ puntos aplica −${REGLAS.descuento_puntos_pct}%`:""}</span>}
+                    {c.nPts>=10&&c.d===0&&<span style={{fontSize:10,color:AMBER,fontWeight:600}}>{REGLAS.descuento_puntos_pct>0?`con ${REGLAS.descuento_puntos_tramo}+ puntos aplica −${REGLAS.descuento_puntos_pct}%`:""}</span>}
                   </div>
                 </div>
               );})}
@@ -5045,7 +5044,7 @@ function Cotizador({onSaved,usuario}){
                   const tarV=fCiudades.reduce((a,c)=>a+(c[v.k]||0),0);
                   return(
                   <button key={v.k} onClick={()=>setFVeh(v.k)} className="btn" title={v.alias} style={{padding:"10px 5px",borderRadius:11,border:"2px solid "+(fVeh===v.k?A:BD2),background:fVeh===v.k?A+"08":"#fff",cursor:"pointer",textAlign:"center",transition:"all .13s"}}>
-                    <div style={{fontSize:17}}>{v.icon}</div>
+                    <div style={{display:"flex",justifyContent:"center"}}><Truck size={17} strokeWidth={1.8} color={MUTED}/></div>
                     <div style={{fontSize:10,fontWeight:fVeh===v.k?800:500,color:fVeh===v.k?A:MUTED,marginTop:3,lineHeight:1.2}}>{v.label}</div>
                     <div style={{fontSize:8,color:MUTED}}>{v.cap}</div>
                     {fCiudades.length>0&&<div style={{fontFamily:MONO,fontSize:10,fontWeight:700,color:fVeh===v.k?A:TEXT,marginTop:2}}>{fmt(tarV)}</div>}
@@ -5060,7 +5059,7 @@ function Cotizador({onSaved,usuario}){
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
                   {[1,2].map(n=>(
                     <button key={n} onClick={()=>setFPersonas(n)} className="btn" style={{padding:"11px 8px",borderRadius:11,border:"2px solid "+(fPersonas===n?BLUE:BD2),background:fPersonas===n?BLUE+"08":"#fff",textAlign:"center"}}>
-                      <div style={{fontSize:16}}>{n===1?"👤":"👥"}</div>
+                      <div style={{fontSize:16}}>{n===1?"":""}</div>
                       <div style={{fontSize:12,fontWeight:fPersonas===n?800:600,color:fPersonas===n?BLUE:MUTED,marginTop:2}}>{n===1?"1 persona (solo chofer)":"2 personas (chofer + ayudante)"}</div>
                       <div style={{fontSize:9,color:MUTED,marginTop:2}}>{n===1?"Hotel 1 hab · 1 comida/día":"Hotel misma hab · comida doble"}</div>
                     </button>
@@ -5094,14 +5093,14 @@ function Cotizador({onSaved,usuario}){
               </div>
               {/* Resumen viáticos en vivo */}
               {fMaxKm>0&&<div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:"9px 12px",background:AMBER+"08",border:"1px solid "+AMBER+"25",borderRadius:10,marginBottom:13,fontSize:11}}>
-                <span>🍽️ <strong style={{fontFamily:MONO}}>{fmt(fComida)}</strong> × {fPersonas}p × {fDias}d = <strong style={{fontFamily:MONO,color:AMBER}}>{fmt(fXC)}</strong></span>
-                <span>🏨 <strong style={{fontFamily:MONO}}>{fmt(fHotel)}</strong> × {fNoches} noche(s) = <strong style={{fontFamily:MONO,color:BLUE}}>{fmt(fXH)}</strong></span>
-                <span style={{color:GREEN,fontWeight:700}}>🛣️ Casetas: incluidas (TAG D Movimiento)</span>
+                <span><strong style={{fontFamily:MONO}}>{fmt(fComida)}</strong> × {fPersonas}p × {fDias}d = <strong style={{fontFamily:MONO,color:AMBER}}>{fmt(fXC)}</strong></span>
+                <span><strong style={{fontFamily:MONO}}>{fmt(fHotel)}</strong> × {fNoches} noche(s) = <strong style={{fontFamily:MONO,color:BLUE}}>{fmt(fXH)}</strong></span>
+                <span style={{color:GREEN,fontWeight:700}}>Casetas: incluidas (TAG D Movimiento)</span>
               </div>}
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
-                <Tog checked={fUrg} onChange={setFUrg} label={"⚡ Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
-                <Tog checked={fMani} onChange={setFMani} label="💪 Maniobras" color={VIOLET}/>
-                <Tog checked={fRes} onChange={setFRes} label="🛡️ Resguardo" color={GREEN}/>
+                <Tog checked={fUrg} onChange={setFUrg} label={"Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
+                <Tog checked={fMani} onChange={setFMani} label="Maniobras" color={VIOLET}/>
+                <Tog checked={fRes} onChange={setFRes} label="Resguardo" color={GREEN}/>
               </div>
               {fMani&&<div style={{marginTop:10,maxWidth:220}}><Spin label="Núm. ayudantes maniobras" value={fNumAyud} onChange={setFNumAyud} min={1} max={10}/></div>}
             </S>
@@ -5121,14 +5120,14 @@ function Cotizador({onSaved,usuario}){
               <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:7,marginBottom:13}}>
                 {VEHK.map(v=>(
                   <button key={v.k} onClick={()=>setMVeh(v.k)} className="btn" style={{padding:"8px 4px",borderRadius:10,border:"2px solid "+(mVeh===v.k?A:BD2),background:mVeh===v.k?A+"08":"#fff",cursor:"pointer",textAlign:"center"}}>
-                    <div style={{fontSize:16}}>{v.icon}</div>
+                    <div style={{display:"flex",justifyContent:"center"}}><Truck size={16} strokeWidth={1.8} color={MUTED}/></div>
                     <div style={{fontSize:9,fontWeight:mVeh===v.k?700:500,color:mVeh===v.k?A:MUTED,marginTop:3}}>{v.label.split(" ")[0]}</div>
                   </button>
                 ))}
               </div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:13}}>
-                <Tog checked={mAyud} onChange={setMAyud} label="💪 Un ayudante por camioneta" color={VIOLET}/>
-                <Tog checked={mUrg} onChange={setMUrg} label={"⚡ Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
+                <Tog checked={mAyud} onChange={setMAyud} label="Un ayudante por camioneta" color={VIOLET}/>
+                <Tog checked={mUrg} onChange={setMUrg} label={"Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
               </div>
               {mCiudades.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
                 <InfoBox icon={Truck} color={A} title="Camionetas" value={mTotVans} sub={mCiudades.length+" ciudades"}/>
@@ -5198,7 +5197,7 @@ function Cotizador({onSaved,usuario}){
                 </div>
                 <CitySearch value={mSearch} onChange={setMSearch} onSelect={addMCiudad} veh={mVeh} exclude={mCiudades.map(c=>c.c)} estadoFilter={mEstadoFil}/>
               </div>
-              {mCiudades.length===0&&<div style={{marginTop:10,fontSize:11,color:MUTED,fontStyle:"italic"}}>💡 Agrega las ciudades donde harás entregas simultáneas</div>}
+              {mCiudades.length===0&&<div style={{marginTop:10,fontSize:11,color:MUTED,fontStyle:"italic"}}>Agrega las ciudades donde harás entregas simultáneas</div>}
             </S>
 
             <S><SH>Viáticos del personal</SH>
@@ -5212,7 +5211,7 @@ function Cotizador({onSaved,usuario}){
                   <input type="number" value={mHotel} onChange={e=>setMHotel(Number(e.target.value)||0)} style={{width:"100%",background:"#fff",border:"1.5px solid "+BD2,borderRadius:9,padding:"9px 12px",fontFamily:MONO,fontSize:15,fontWeight:700}}/>
                 </div>
               </div>
-              <div style={{fontSize:10,color:MUTED,marginTop:8}}>🏨 El hotel se cobra por unidad (1 o 2 personas comparten habitación) · 🛣️ Casetas incluidas con TAG D Movimiento</div>
+              <div style={{fontSize:10,color:MUTED,marginTop:8}}>El hotel se cobra por unidad (1 o 2 personas comparten habitación) · Casetas incluidas con TAG D Movimiento</div>
             </S>
           </>}
 
@@ -5234,33 +5233,33 @@ function Cotizador({onSaved,usuario}){
             <div style={{padding:"0 20px 14px"}}>
               {modo==="foraneo"&&<>
                 {fCityRows.map(c=><div key={c.id}>
-                  <RowItem l={"📍 "+c.c+" · base"} v={fmt(c.base)}/>
+                  <RowItem l={""+c.c+" · base"} v={fmt(c.base)}/>
                   {c.nAd>0&&<RowItem l={"↳ "+c.nAd+" pto(s) × "+fmt(c.pp)+(c.d>0?" −"+Math.round(c.d*100)+"%":"")} v={"+"+fmt(c.xPts)} c={BLUE}/>}
                 </div>)}
                 {fCiudades.length>1&&<RowItem l={"Total "+fCiudades.length+" ciudades"} v={fmt(fBaseTotal+fPtsTotal)}/>}
-                {fXC>0&&<RowItem l={"🍽️ Comida "+fPersonas+"p × "+fDias+"d"} v={"+"+fmt(fXC)} c={AMBER}/>}
-                {fXH>0&&<RowItem l={"🏨 Hotel "+fNoches+" noche(s)"} v={"+"+fmt(fXH)} c={BLUE}/>}
-                {fXU>0&&<RowItem l={"⚡ Urgente"} v={"+"+fmt(fXU)} c={ROSE}/>}
-                {fXM>0&&<RowItem l={"💪 Maniobras"} v={"+"+fmt(fXM)} c={VIOLET}/>}
-                {fXR>0&&<RowItem l={"🛡️ Resguardo"} v={"+"+fmt(fXR)} c={GREEN}/>}
-                {fCiudades.length>0&&<RowItem l="🛣️ Casetas (TAG propio)" v="Incluidas" c={GREEN}/>}
+                {fXC>0&&<RowItem l={"Comida "+fPersonas+"p × "+fDias+"d"} v={"+"+fmt(fXC)} c={AMBER}/>}
+                {fXH>0&&<RowItem l={"Hotel "+fNoches+" noche(s)"} v={"+"+fmt(fXH)} c={BLUE}/>}
+                {fXU>0&&<RowItem l={"Urgente"} v={"+"+fmt(fXU)} c={ROSE}/>}
+                {fXM>0&&<RowItem l={"Maniobras"} v={"+"+fmt(fXM)} c={VIOLET}/>}
+                {fXR>0&&<RowItem l={"Resguardo"} v={"+"+fmt(fXR)} c={GREEN}/>}
+                {fCiudades.length>0&&<RowItem l="Casetas (TAG propio)" v="Incluidas" c={GREEN}/>}
                 <RowItem l="Subtotal" v={fmt(fSub)}/>
                 <RowItem l="IVA 16%" v={fmt(fIva)} c={MUTED}/>
                 <RowItem l="TOTAL" v={fmt(fTot)} c={A} bold/>
               </>}
               {modo==="local"&&<>
                 <RowItem l={VEHK.find(v=>v.k===lVeh)?.label||""} v={fmt(lBase)}/>
-                {lXP>0&&<RowItem l={"📦 "+lPuntosExtra+" pto(s) × "+fmt(lPPef)+(lDesc>0?" −"+Math.round(lDesc*100)+"%":"")} v={"+"+fmt(lXP)} c={BLUE}/>}
-                {lXR>0&&<RowItem l="🛡️ Resguardo" v={"+"+fmt(lXR)} c={GREEN}/>}
+                {lXP>0&&<RowItem l={""+lPuntosExtra+" pto(s) × "+fmt(lPPef)+(lDesc>0?" −"+Math.round(lDesc*100)+"%":"")} v={"+"+fmt(lXP)} c={BLUE}/>}
+                {lXR>0&&<RowItem l="Resguardo" v={"+"+fmt(lXR)} c={GREEN}/>}
                 <RowItem l="Subtotal" v={fmt(lSub)}/>
                 <RowItem l="IVA 16%" v={fmt(lIva)} c={MUTED}/>
                 <RowItem l="TOTAL" v={fmt(lTot)} c={A} bold/>
               </>}
               {modo==="masivo"&&<>
-                {mCiudades.map(c=><RowItem key={c.id} l={"📍 "+c.c+" · "+c.pdv+" PDVs · "+c.vans+" van(s)"} v={fmt((c.tarifa||0)*c.vans)}/>)}
-                {mXU>0&&<RowItem l="⚡ Urgente" v={"+"+fmt(mXU)} c={ROSE}/>}
-                {mXC>0&&<RowItem l="🍽️ Comidas" v={"+"+fmt(mXC)} c={AMBER}/>}
-                {mXH>0&&<RowItem l="🏨 Hotel" v={"+"+fmt(mXH)} c={BLUE}/>}
+                {mCiudades.map(c=><RowItem key={c.id} l={""+c.c+" · "+c.pdv+" PDVs · "+c.vans+" van(s)"} v={fmt((c.tarifa||0)*c.vans)}/>)}
+                {mXU>0&&<RowItem l="Urgente" v={"+"+fmt(mXU)} c={ROSE}/>}
+                {mXC>0&&<RowItem l="Comidas" v={"+"+fmt(mXC)} c={AMBER}/>}
+                {mXH>0&&<RowItem l="Hotel" v={"+"+fmt(mXH)} c={BLUE}/>}
                 <RowItem l="Subtotal" v={fmt(mSub)}/>
                 <RowItem l="IVA 16%" v={fmt(mIva)} c={MUTED}/>
                 <RowItem l="TOTAL" v={fmt(mTot)} c={A} bold/>
@@ -5276,7 +5275,7 @@ function Cotizador({onSaved,usuario}){
                 },0);
                 return(
                 <div key={v.k} onClick={()=>setFVeh(v.k)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 0",cursor:"pointer",opacity:fVeh===v.k?1:.7}}>
-                  <span style={{fontSize:11,color:fVeh===v.k?A:TEXT,fontWeight:fVeh===v.k?700:400}}>{v.icon} {v.label} <span style={{fontSize:9,color:MUTED}}>{v.cap}</span></span>
+                  <span style={{fontSize:11,color:fVeh===v.k?A:TEXT,fontWeight:fVeh===v.k?700:400}}>{v.label} <span style={{fontSize:9,color:MUTED}}>{v.cap}</span></span>
                   <span style={{fontFamily:MONO,fontSize:11,fontWeight:700,color:fVeh===v.k?A:TEXT}}>{fmt(tarV)}</span>
                 </div>
               );})}
@@ -5285,7 +5284,7 @@ function Cotizador({onSaved,usuario}){
 
           {/* Comparador de vehículos */}
           {showComparador&&compararVehiculos.length>0&&<div style={{background:"linear-gradient(135deg,"+A+"08,"+VIOLET+"08)",border:"1.5px solid "+A+"30",borderRadius:12,padding:14,marginBottom:12}}>
-            <div style={{fontSize:10,fontWeight:800,color:A,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:8}}>📊 Comparador de vehículos — misma configuración</div>
+            <div style={{fontSize:10,fontWeight:800,color:A,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:8}}>Comparador de vehículos — misma configuración</div>
             <div style={{display:"flex",flexDirection:"column",gap:6}}>
               {compararVehiculos.map((c,i)=>{
                 const maxT = compararVehiculos[compararVehiculos.length-1].total;
@@ -5309,13 +5308,13 @@ function Cotizador({onSaved,usuario}){
                 );
               })}
             </div>
-            <div style={{fontSize:10,color:MUTED,marginTop:8,fontStyle:"italic"}}>💡 Click en cualquier opción para seleccionarla</div>
+            <div style={{fontSize:10,color:MUTED,marginTop:8,fontStyle:"italic"}}>Click en cualquier opción para seleccionarla</div>
           </div>}
           {/* Toggle recurrente */}
           <div style={{background:"#fff",border:"1.5px solid "+BD2,borderRadius:11,padding:"10px 12px",marginBottom:10}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <div style={{display:"flex",alignItems:"center",gap:8}}>
-                <span style={{fontSize:14}}>🔁</span>
+                <span style={{fontSize:14}}></span>
                 <div>
                   <div style={{fontSize:12,fontWeight:700,color:TEXT}}>Cotización recurrente</div>
                   <div style={{fontSize:10,color:MUTED}}>El cliente paga este servicio periódicamente</div>
@@ -5329,14 +5328,14 @@ function Cotizador({onSaved,usuario}){
               </label>
             </div>
             {recurrente&&<select value={recurrenciaFrec} onChange={e=>setRecurrenciaFrec(e.target.value)} style={{width:"100%",marginTop:8,padding:"7px 10px",border:"1.5px solid "+BD2,borderRadius:8,fontSize:12,background:"#fff"}}>
-              <option value="semanal">📅 Semanal</option>
-              <option value="quincenal">📅 Quincenal</option>
-              <option value="mensual">📅 Mensual</option>
-              <option value="bimestral">📅 Bimestral</option>
-              <option value="trimestral">📅 Trimestral</option>
+              <option value="semanal">Semanal</option>
+              <option value="quincenal">Quincenal</option>
+              <option value="mensual">Mensual</option>
+              <option value="bimestral">Bimestral</option>
+              <option value="trimestral">Trimestral</option>
             </select>}
           </div>
-          <button onClick={guardar} disabled={guardando||!canSave||!cliente.trim()} className="btn" style={{background:canSave&&cliente.trim()?"linear-gradient(135deg,"+A+",#fb923c)":"#e0e0e0",color:canSave&&cliente.trim()?"#fff":"#aaa",borderRadius:13,padding:"14px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:canSave&&cliente.trim()?"pointer":"default",display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:canSave&&cliente.trim()?"0 6px 20px "+A+"40":"none"}}>
+          <button onClick={guardar} disabled={guardando||!canSave||!cliente.trim()} className="btn" style={{background:canSave&&cliente.trim()?A:"#e0e0e0",color:canSave&&cliente.trim()?"#fff":"#aaa",borderRadius:13,padding:"14px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:canSave&&cliente.trim()?"pointer":"default",display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:canSave&&cliente.trim()?"0 6px 20px "+A+"40":"none"}}>
             <Send size={15}/>Guardar cotización{recurrente?" (recurrente)":""}
           </button>
           {(!canSave||!cliente.trim())&&<div style={{fontSize:11,color:AMBER,fontWeight:700,textAlign:"center",marginTop:-4}}>{!canSave?(sinPrecio||faltaRegla||"El total está en $0"):"Escribe el cliente para guardar"}</div>}
@@ -5353,7 +5352,7 @@ function Cotizador({onSaved,usuario}){
         :<div style={{display:"flex",flexDirection:"column",gap:8}}>
           {plantillas.map(p=>{
             const d = p.createdAt?.seconds?new Date(p.createdAt.seconds*1000).toLocaleDateString("es-MX"):"";
-            const modoLabel = p.modo==="local"?"🏢 Local":p.modo==="foraneo"?"🚛 Foráneo":"📦 Masivo";
+            const modoLabel = p.modo==="local"?"Local":p.modo==="foraneo"?"Foráneo":"Masivo";
             return(
               <div key={p.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:"#fff",border:"1.5px solid "+BORDER,borderRadius:11}}>
                 <div style={{width:38,height:38,borderRadius:10,background:VIOLET+"14",display:"flex",alignItems:"center",justifyContent:"center"}}><FolderOpen size={16} color={VIOLET}/></div>
@@ -5482,7 +5481,7 @@ function ImportRutasModal({onClose,choferes,showT}){
     <Modal title={step===1?"Importar rutas desde CSV/Excel":"Revisar y confirmar rutas"} onClose={onClose} wide icon={Upload} iconColor={BLUE}>
       {step===1&&<div>
         <div style={{padding:"14px 16px",background:BLUE+"08",borderRadius:11,border:"1.5px solid "+BLUE+"20",marginBottom:14}}>
-          <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:6}}>📋 Formato del archivo</div>
+          <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:6}}>Formato del archivo</div>
           <div style={{fontSize:11,color:TEXT,lineHeight:1.6}}>
             Tu archivo debe tener estas columnas: <strong>ciudad</strong>, <strong>punto_nombre</strong>, <strong>direccion_completa</strong>, <strong>pdv</strong>, <strong>notas</strong>, <strong>cliente</strong>, <strong>fecha</strong>.
             Las filas con la misma <strong>ciudad + cliente + fecha</strong> se agrupan en una sola ruta automáticamente.
@@ -5593,7 +5592,7 @@ function CapacidadModal({onClose,rutas,choferes}){
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:16}}>
         {Object.entries(porVehiculo).map(([k,v])=>(
           <div key={k} style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:12,padding:"12px 14px",textAlign:"center"}}>
-            <div style={{fontSize:20,marginBottom:4}}>{v.icon}</div>
+            <div style={{display:"flex",justifyContent:"center",marginBottom:4}}><Truck size={20} strokeWidth={1.8} color={MUTED}/></div>
             <div style={{fontSize:12,fontWeight:700}}>{v.label}</div>
             <div style={{fontFamily:MONO,fontSize:18,fontWeight:800,color:A,marginTop:6}}>{v.total}</div>
             <div style={{fontSize:10,color:MUTED}}>choferes asignados</div>
@@ -5609,12 +5608,12 @@ function CapacidadModal({onClose,rutas,choferes}){
       {/* Agenda */}
       <div className="g2" style={{marginBottom:16}}>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:12,padding:"14px 16px"}}>
-          <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",marginBottom:8}}>📅 Hoy ({hoy})</div>
+          <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",marginBottom:8}}>Hoy ({hoy})</div>
           <div style={{fontFamily:MONO,fontSize:22,fontWeight:800,color:A}}>{rutasHoy.length}</div>
           <div style={{fontSize:11,color:MUTED}}>rutas programadas</div>
         </div>
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:12,padding:"14px 16px"}}>
-          <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",marginBottom:8}}>📅 Mañana ({manana})</div>
+          <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",marginBottom:8}}>Mañana ({manana})</div>
           <div style={{fontFamily:MONO,fontSize:22,fontWeight:800,color:VIOLET}}>{rutasManana.length}</div>
           <div style={{fontSize:11,color:MUTED}}>rutas programadas</div>
         </div>
@@ -5634,10 +5633,10 @@ function CapacidadModal({onClose,rutas,choferes}){
 
       {/* Alertas */}
       {disponibles===0&&choferes.length>0&&<div style={{marginTop:14,padding:"12px 14px",background:ROSE+"08",borderRadius:10,border:"1.5px solid "+ROSE+"20",fontSize:12,color:ROSE,fontWeight:600}}>
-        ⚠️ No hay choferes disponibles en este momento
+        No hay choferes disponibles en este momento
       </div>}
       {capacidadDiaria<rutasHoy.length*3&&rutasHoy.length>0&&<div style={{marginTop:14,padding:"12px 14px",background:AMBER+"08",borderRadius:10,border:"1.5px solid "+AMBER+"20",fontSize:12,color:AMBER,fontWeight:600}}>
-        ⚠️ Podría haber sobrecarga hoy: {rutasHoy.length} rutas vs capacidad de ~{capacidadDiaria} entregas
+        Podría haber sobrecarga hoy: {rutasHoy.length} rutas vs capacidad de ~{capacidadDiaria} entregas
       </div>}
     </Modal>
   );
@@ -5819,7 +5818,7 @@ function PlanificadorRutas(){
   const sc={Programada:VIOLET,"En curso":BLUE,Completada:GREEN,Cancelada:ROSE};
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       {picker&&(()=>{
         const s = stops.find(x=>x.id===picker.stopId);
@@ -5874,7 +5873,7 @@ function PlanificadorRutas(){
                 <option value="">— Sin asignar —</option>
                 {choferesList.map(c=><option key={c.id} value={c.id}>{c.nombre} · {c.tel} {c.placa?"· "+c.placa:""} {c.status!=="Disponible"?"("+c.status+")":""}</option>)}
               </select>
-              {choferesList.length===0&&<div style={{fontSize:11,color:AMBER,marginTop:5}}>⚠️ No hay choferes registrados. Ve a "Choferes" para agregar.</div>}
+              {choferesList.length===0&&<div style={{fontSize:11,color:AMBER,marginTop:5}}>No hay choferes registrados. Ve a "Choferes" para agregar.</div>}
             </div>
           </div>
 
@@ -5890,25 +5889,25 @@ function PlanificadorRutas(){
                 </div>
               </div>
               {stops.length===0&&<div style={{marginBottom:10,padding:"12px 14px",background:"linear-gradient(135deg,"+A+"08,"+VIOLET+"08)",borderRadius:11,border:"1.5px solid "+A+"25"}}>
-                <div style={{fontSize:12,fontWeight:700,color:A,marginBottom:6}}>🚀 ¿Empezamos? Elige un preset para armar más rápido:</div>
+                <div style={{fontSize:12,fontWeight:700,color:A,marginBottom:6}}>¿Empezamos? Elige un preset para armar más rápido:</div>
                 <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
                   <button onClick={()=>{
                     const cdmx = TAR.find(t=>t.c==="Ciudad de México");
                     const bbox = CITY_BBOX["Ciudad de México"];
                     const center = [(bbox[0]+bbox[2])/2,(bbox[1]+bbox[3])/2];
                     setStops([{id:uid(),city:"Ciudad de México",pdv:0,km:0,base:cdmx?cdmx[veh]:0,isOrigin:true,puntos:[],cityBbox:bbox,cityCenter:center}]);
-                  }} className="btn" style={{background:"#fff",border:"1.5px solid "+BLUE+"30",borderRadius:9,padding:"7px 12px",fontSize:11,fontWeight:700,color:BLUE,display:"flex",alignItems:"center",gap:5}}>🏠 Servicio Local CDMX</button>
+                  }} className="btn" style={{background:"#fff",border:"1.5px solid "+BLUE+"30",borderRadius:9,padding:"7px 12px",fontSize:11,fontWeight:700,color:BLUE,display:"flex",alignItems:"center",gap:5}}>Servicio Local CDMX</button>
                   <button onClick={()=>{
                     const bbox = CITY_BBOX["Ciudad de México"];
                     const center = [(bbox[0]+bbox[2])/2,(bbox[1]+bbox[3])/2];
                     setStops([{id:uid(),city:"Ciudad de México",pdv:0,km:0,base:0,isOrigin:true,puntos:[],cityBbox:bbox,cityCenter:center}]);
-                  }} className="btn" style={{background:"#fff",border:"1.5px solid "+GREEN+"30",borderRadius:9,padding:"7px 12px",fontSize:11,fontWeight:700,color:GREEN,display:"flex",alignItems:"center",gap:5}}>📤 Origen CDMX (foráneo)</button>
+                  }} className="btn" style={{background:"#fff",border:"1.5px solid "+GREEN+"30",borderRadius:9,padding:"7px 12px",fontSize:11,fontWeight:700,color:GREEN,display:"flex",alignItems:"center",gap:5}}>Origen CDMX (foráneo)</button>
                   <span style={{fontSize:11,color:MUTED,alignSelf:"center"}}>o arma desde cero abajo</span>
                 </div>
               </div>}
               <div style={{fontSize:11,color:MUTED,lineHeight:1.5}}>
-                📤 <strong style={{color:GREEN}}>Orígenes</strong>: donde se carga la mercancía (bodegas, almacenes).<br/>
-                📥 <strong style={{color:A}}>Destinos</strong>: donde se entrega. Mismas o diferentes ciudades. Puedes agregar varios puntos por ciudad.
+                <strong style={{color:GREEN}}>Orígenes</strong>: donde se carga la mercancía (bodegas, almacenes).<br/>
+                <strong style={{color:A}}>Destinos</strong>: donde se entrega. Mismas o diferentes ciudades. Puedes agregar varios puntos por ciudad.
               </div>
             </div>
             <div style={{padding:14,display:"flex",flexDirection:"column",gap:10}}>
@@ -5965,7 +5964,7 @@ function PlanificadorRutas(){
                         <div style={{flex:1,minWidth:0}}>
                           <div style={{fontWeight:700,fontSize:12,color:TEXT,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
                           <div style={{fontSize:10,color:MUTED,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.address}</div>
-                          {p.notas&&<div style={{fontSize:10,color:BLUE,marginTop:2}}>📝 {p.notas}</div>}
+                          {p.notas&&<div style={{fontSize:10,color:BLUE,marginTop:2}}>{p.notas}</div>}
                           <input value={p.notas||""} onChange={e=>{
                             const puntos = s.puntos.map(x=>x.id===p.id?{...x,notas:e.target.value}:x);
                             updStop(s.id,"puntos",puntos);
@@ -5999,7 +5998,7 @@ function PlanificadorRutas(){
                   setStops(p=>[...p,{id:uid(),city:t.c,pdv:0,km:t.km,base:0,isOrigin:true,puntos:[],cityBbox:geo?.bbox||null,cityCenter:geo?.center||null}]);
                   setSearchOrigen("");
                 }} veh={veh} exclude={stops.filter(s=>s.isOrigin).map(s=>s.city)}/>
-                <div style={{fontSize:10,color:MUTED,marginTop:6,lineHeight:1.5}}>💡 Busca "Ciudad de México" para servicio local · Después adentro puedes agregar la dirección exacta de la bodega</div>
+                <div style={{fontSize:10,color:MUTED,marginTop:6,lineHeight:1.5}}>Busca "Ciudad de México" para servicio local · Después adentro puedes agregar la dirección exacta de la bodega</div>
               </div>
 
               {/* SECCIÓN DESTINOS */}
@@ -6011,7 +6010,7 @@ function PlanificadorRutas(){
                 <div style={{flex:1,height:1,background:A+"30"}}/>
               </div>
               {stops.filter(s=>!s.isOrigin).length===0&&<div style={{padding:"20px 18px",background:"linear-gradient(135deg,"+A+"08,"+A+"12)",border:"2px dashed "+A+"50",borderRadius:14,textAlign:"center"}}>
-                <div style={{fontSize:28,marginBottom:8}}>📥</div>
+                <div style={{fontSize:28,marginBottom:8}}></div>
                 <div style={{fontSize:13,fontWeight:700,color:A,marginBottom:4}}>Ahora agrega tu primer destino</div>
                 <div style={{fontSize:11,color:MUTED,marginBottom:10,lineHeight:1.5}}>
                   ¿Servicio local CDMX→CDMX? Escribe "Ciudad de México" en el buscador naranja ↓<br/>
@@ -6090,7 +6089,7 @@ function PlanificadorRutas(){
               <div style={{padding:"11px 13px",background:A+"06",border:"1.5px dashed "+A+"38",borderRadius:11}}>
                 <div style={{fontSize:10,fontWeight:800,color:A,marginBottom:8,letterSpacing:"0.05em"}}>+ AGREGAR CIUDAD DESTINO</div>
                 <CitySearch value={search} onChange={setSearch} onSelect={addStop} veh={veh} exclude={stops.filter(s=>!s.isOrigin).map(s=>s.city)}/>
-                <div style={{fontSize:10,color:MUTED,marginTop:6,lineHeight:1.5}}>💡 Puedes agregar "Ciudad de México" como destino si haces entregas locales · Y después agregar múltiples puntos específicos (Walmart, Chedraui, direcciones) dentro de la ciudad</div>
+                <div style={{fontSize:10,color:MUTED,marginTop:6,lineHeight:1.5}}>Puedes agregar "Ciudad de México" como destino si haces entregas locales · Y después agregar múltiples puntos específicos (Walmart, Chedraui, direcciones) dentro de la ciudad</div>
               </div>
             </div>
           </div>
@@ -6150,7 +6149,7 @@ function PlanificadorRutas(){
             <div style={{display:"flex",gap:7,flexWrap:"wrap",marginBottom:14}}>
               {VEHK.map(v=>(
                 <button key={v.k} onClick={()=>setVeh(v.k)} className="btn" style={{flex:1,minWidth:90,padding:"9px 6px",borderRadius:10,border:"2px solid "+(veh===v.k?A:BD2),background:veh===v.k?A+"08":"#fff",cursor:"pointer",textAlign:"center"}}>
-                  <div style={{fontSize:17,marginBottom:2}}>{v.icon}</div>
+                  <div style={{display:"flex",justifyContent:"center",marginBottom:2}}><Truck size={17} strokeWidth={1.8} color={MUTED}/></div>
                   <div style={{fontSize:11,fontWeight:700,color:veh===v.k?A:MUTED}}>{v.label}</div>
                 </button>
               ))}
@@ -6166,8 +6165,8 @@ function PlanificadorRutas(){
               <InfoBox icon={Users} color={VIOLET} title="Personal total" value={crew}/>
             </div>}
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-              <Tog checked={ayud} onChange={setAyud} label="💪 Ayudante/van" color={VIOLET}/>
-              <Tog checked={urg} onChange={setUrg} label={"⚡ Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
+              <Tog checked={ayud} onChange={setAyud} label="Ayudante/van" color={VIOLET}/>
+              <Tog checked={urg} onChange={setUrg} label={"Urgente +"+(REGLAS.urgente_pct||0)+"%"} color={ROSE}/>
             </div>
           </div>
 
@@ -6192,7 +6191,7 @@ function PlanificadorRutas(){
           {/* COSTO POR PARADA EXTRA */}
           <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:15,padding:20}}>
             <div style={{fontSize:10,fontWeight:800,color:MUTED,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:13}}>Cargos adicionales por paradas</div>
-            <Tog checked={aplicarParadaExtra} onChange={setAplicarParadaExtra} label="🛑 Cobrar extra por cada parada adicional" sub={aplicarParadaExtra?"Se aplicará un cargo por cada punto más allá del # incluido":"El precio total NO incluye costo por parada extra"} color={AMBER}/>
+            <Tog checked={aplicarParadaExtra} onChange={setAplicarParadaExtra} label="Cobrar extra por cada parada adicional" sub={aplicarParadaExtra?"Se aplicará un cargo por cada punto más allá del # incluido":"El precio total NO incluye costo por parada extra"} color={AMBER}/>
             {aplicarParadaExtra&&<div style={{marginTop:11,display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
               <div>
                 <div style={{fontSize:9,fontWeight:700,color:MUTED,marginBottom:5,textTransform:"uppercase",letterSpacing:"0.05em"}}>Paradas incluidas</div>
@@ -6206,13 +6205,13 @@ function PlanificadorRutas(){
               </div>
             </div>}
             {aplicarParadaExtra&&paradasExtra>0&&<div style={{marginTop:11,padding:"10px 12px",background:AMBER+"08",borderRadius:9,border:"1px solid "+AMBER+"20"}}>
-              <div style={{fontSize:11,color:AMBER,fontWeight:700}}>📍 Total puntos entrega: {totalPuntosDestino}</div>
+              <div style={{fontSize:11,color:AMBER,fontWeight:700}}>Total puntos entrega: {totalPuntosDestino}</div>
               <div style={{fontSize:11,color:AMBER,marginTop:2}}>{paradasIncluidas} incluidas + {paradasExtra} extra × {fmt(costoParadaExtra)} = <strong>{fmt(xParadasExtra)}</strong></div>
             </div>}
           </div>
 
           <div style={{display:"flex",gap:9,flexWrap:"wrap"}}>
-            <button onClick={handleSave} disabled={saving} className="btn" style={{flex:"2 1 200px",padding:"13px 0",borderRadius:12,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",fontFamily:DISP,fontWeight:700,fontSize:16,display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:"0 5px 20px "+A+"35",opacity:saving?.7:1}}>
+            <button onClick={handleSave} disabled={saving} className="btn" style={{flex:"2 1 200px",padding:"13px 0",borderRadius:12,background:A,color:"#fff",fontFamily:DISP,fontWeight:700,fontSize:16,display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:"0 5px 20px "+A+"35",opacity:saving?.7:1}}>
               {saving?<><div style={{width:15,height:15,border:"2px solid #fff",borderTop:"2px solid transparent",borderRadius:"50%"}} className="spin"/>Guardando…</>:<><Map size={17}/>Guardar Ruta</>}
             </button>
             <button onClick={async()=>{
@@ -6244,7 +6243,7 @@ function PlanificadorRutas(){
             }} className="btn" style={{flex:"1 1 160px",padding:"13px 0",borderRadius:12,background:"linear-gradient(135deg,"+VIOLET+",#a855f7)",color:"#fff",fontFamily:SANS,fontWeight:700,fontSize:13,display:"flex",alignItems:"center",justifyContent:"center",gap:7,boxShadow:"0 4px 16px "+VIOLET+"30"}}>
               <ClipboardList size={14}/>Crear Presupuesto
             </button>
-            <button onClick={()=>{const q={folio:"RUT-"+uid(),cliente,modo:"ruta",modoLabel:"RUTA MULTI-PARADA",destino:stops.filter(s=>!s.isOrigin).map(s=>s.city).join(" → "),vehiculoLabel:vehD?.label,stops,lines:[{label:"Tarifa transporte",value:fmt(tarifaT)},urg&&{label:"⚡ Urgente",value:"+"+fmt(xU),color:ROSE},xViat>0&&{label:"Viáticos",value:"+"+fmt(xViat),color:AMBER},xParadasExtra>0&&{label:"Paradas extra",value:"+"+fmt(xParadasExtra),color:AMBER},{label:"Subtotal",value:fmt(sub)},{label:"IVA 16%",value:fmt(iva),color:MUTED},{label:"TOTAL",value:fmt(total),bold:true,color:A}].filter(Boolean),flota:{vans,dias:diasOp,capDia},totalPDV,plazo,total};downloadCotizacionPDF(q);}} className="btn"
+            <button onClick={()=>{const q={folio:"RUT-"+uid(),cliente,modo:"ruta",modoLabel:"RUTA MULTI-PARADA",destino:stops.filter(s=>!s.isOrigin).map(s=>s.city).join(" → "),vehiculoLabel:vehD?.label,stops,lines:[{label:"Tarifa transporte",value:fmt(tarifaT)},urg&&{label:"Urgente",value:"+"+fmt(xU),color:ROSE},xViat>0&&{label:"Viáticos",value:"+"+fmt(xViat),color:AMBER},xParadasExtra>0&&{label:"Paradas extra",value:"+"+fmt(xParadasExtra),color:AMBER},{label:"Subtotal",value:fmt(sub)},{label:"IVA 16%",value:fmt(iva),color:MUTED},{label:"TOTAL",value:fmt(total),bold:true,color:A}].filter(Boolean),flota:{vans,dias:diasOp,capDia},totalPDV,plazo,total};downloadCotizacionPDF(q);}} className="btn"
               style={{flex:"1 1 100px",padding:"13px 0",borderRadius:12,border:"1.5px solid "+BD2,background:"#fff",fontFamily:SANS,fontWeight:700,fontSize:13,display:"flex",alignItems:"center",justifyContent:"center",gap:7,color:TEXT}}>
               <Printer size={14}/>PDF
             </button>
@@ -6263,7 +6262,7 @@ function PlanificadorRutas(){
               <div style={{fontSize:11,color:MUTED,marginTop:4}}>{stops.filter(s=>!s.isOrigin).length} destinos · {totalPDV.toLocaleString()} PDVs</div>
             </div>
             <div style={{padding:"13px 17px"}}>
-              {[[fmt(tarifaT),"Transporte×"+vans],[xU>0&&"+"+fmt(xU),"⚡ Urgente",ROSE],[xViat>0&&"+"+fmt(xViat),"Viáticos",AMBER],[xParadasExtra>0&&"+"+fmt(xParadasExtra),"🛑 "+paradasExtra+" paradas extra",AMBER],[fmt(sub),"Subtotal"],[fmt(iva),"IVA 16%",MUTED]].filter(r=>r&&r[0]).map(([v,l,c],i)=>(
+              {[[fmt(tarifaT),"Transporte×"+vans],[xU>0&&"+"+fmt(xU),"Urgente",ROSE],[xViat>0&&"+"+fmt(xViat),"Viáticos",AMBER],[xParadasExtra>0&&"+"+fmt(xParadasExtra),""+paradasExtra+" paradas extra",AMBER],[fmt(sub),"Subtotal"],[fmt(iva),"IVA 16%",MUTED]].filter(r=>r&&r[0]).map(([v,l,c],i)=>(
                 <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid "+BORDER,fontSize:12}}>
                   <span style={{color:MUTED}}>{l}</span><span style={{fontFamily:MONO,fontWeight:700,color:c||TEXT}}>{v}</span>
                 </div>
@@ -6386,7 +6385,7 @@ function PlanificadorRutas(){
               }} style={{width:"100%",background:"#fff",border:"1.5px solid "+A+"30",borderRadius:8,padding:"7px 10px",fontFamily:MONO,fontSize:14,fontWeight:800,color:A}}/>
             </div>
           </div>
-          {viewR.precioOverride&&<div style={{fontSize:10,color:AMBER,marginTop:6,fontWeight:600}}>⚠ Precio modificado manualmente (no se recalcula automáticamente)</div>}
+          {viewR.precioOverride&&<div style={{fontSize:10,color:AMBER,marginTop:6,fontWeight:600}}>Precio modificado manualmente (no se recalcula automáticamente)</div>}
         </div>
 
         <div style={{display:"flex",gap:9,flexWrap:"wrap"}}>
@@ -6420,7 +6419,7 @@ function PlanificadorRutas(){
             await updateDoc(doc(db,"rutas",viewR.id),{status:nuevoStatus});
             setViewR(null);
           }} className="btn"
-            style={{flex:"1 1 120px",padding:"10px 0",borderRadius:10,background:"linear-gradient(135deg,"+A+",#fb923c)",border:"none",cursor:"pointer",fontFamily:SANS,fontWeight:700,fontSize:13,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:7}}>
+            style={{flex:"1 1 120px",padding:"10px 0",borderRadius:10,background:A,border:"none",cursor:"pointer",fontFamily:SANS,fontWeight:700,fontSize:13,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:7}}>
             {viewR.status==="En curso"?<><CheckCircle size={14}/>Completar</>:viewR.status==="Completada"?<><RefreshCw size={14}/>Reabrir</>:<><Navigation size={14}/>Iniciar</>}
           </button>
         </div>
@@ -6551,7 +6550,7 @@ function PlanificadorNacional(){
   const delProyecto=async id=>{if(!confirm("¿Eliminar proyecto?"))return;await borrarRegistro("proyectos",id);showT("Eliminado");};
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
         <div>
@@ -6622,7 +6621,7 @@ function PlanificadorNacional(){
             {/* Upload zone */}
             <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:14,overflow:"hidden"}}>
               <div style={{padding:"13px 18px",borderBottom:"1px solid "+BORDER,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <span style={{fontFamily:DISP,fontWeight:700,fontSize:14}}>📂 Importar desde archivo</span>
+                <span style={{fontFamily:DISP,fontWeight:700,fontSize:14}}>Importar desde archivo</span>
                 <div style={{display:"flex",gap:6}}>
                   <Tag color={GREEN}>.xlsx</Tag><Tag color={BLUE}>.xls</Tag><Tag color={MUTED}>.csv</Tag>
                   {!xlReady&&<Tag color={AMBER}>Cargando lector…</Tag>}
@@ -6649,14 +6648,14 @@ function PlanificadorNacional(){
                       <tr key={i}>{r.map((v,j)=><td key={j} style={{padding:"3px 10px",fontFamily:MONO,color:j===2?A:j===3?BLUE:TEXT}}>{v}</td>)}</tr>
                     ))}</tbody>
                   </table>
-                  <div style={{fontSize:10,color:MUTED,marginTop:8}}>💡 Acepta variantes: Municipio, Entidad, Cantidad, Tiendas, Puntos</div>
+                  <div style={{fontSize:10,color:MUTED,marginTop:8}}>Acepta variantes: Municipio, Entidad, Cantidad, Tiendas, Puntos</div>
                 </div>
               </div>
             </div>
 
             {/* Agregar manual */}
             <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:14,overflow:"hidden"}}>
-              <div style={{padding:"13px 18px",borderBottom:"1px solid "+BORDER}}><span style={{fontFamily:DISP,fontWeight:700,fontSize:14}}>➕ Agregar ciudad manualmente</span></div>
+              <div style={{padding:"13px 18px",borderBottom:"1px solid "+BORDER}}><span style={{fontFamily:DISP,fontWeight:700,fontSize:14}}>Agregar ciudad manualmente</span></div>
               <div style={{padding:14,display:"grid",gridTemplateColumns:"2fr 1fr 1fr 1fr auto",gap:9,alignItems:"end"}}>
                 <div><div style={{fontSize:9,fontWeight:700,color:MUTED,marginBottom:4,textTransform:"uppercase"}}>Ciudad *</div>
                   <input value={aC} onChange={e=>setAC(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addCiudad()} placeholder="Ej: Monterrey"
@@ -6681,7 +6680,7 @@ function PlanificadorNacional(){
             {/* Tabla ciudades */}
             {ciudades.length>0&&<div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:14,overflow:"hidden"}}>
               <div style={{padding:"13px 18px",borderBottom:"1px solid "+BORDER,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <span style={{fontFamily:DISP,fontWeight:700,fontSize:14}}>📋 Distribución por ciudad</span>
+                <span style={{fontFamily:DISP,fontWeight:700,fontSize:14}}>Distribución por ciudad</span>
                 <div style={{display:"flex",gap:7}}>
                   <Tag color={A}>{totPDV.toLocaleString()} PDVs</Tag><Tag color={VIOLET}>{totVans} vans</Tag><Tag color={BLUE}>{Object.keys(porEstado).length} estados</Tag>
                   <button onClick={()=>setCiudades([])} className="btn" style={{padding:"2px 8px",borderRadius:6,border:"1px solid "+ROSE+"30",color:ROSE,fontSize:11}}>Limpiar todo</button>
@@ -6726,11 +6725,11 @@ function PlanificadorNacional(){
                 <div style={{fontSize:11,color:MUTED,marginTop:4}}>PDVs en {ciudades.length} ciudad(es)</div>
               </div>
               <div style={{padding:"12px 18px",borderTop:"1px solid "+BORDER}}>
-                <RowItem l="🏙️ Ciudades" v={ciudades.length}/>
-                <RowItem l="🗺️ Estados" v={Object.keys(porEstado).length}/>
-                <RowItem l="🚛 Vans simultáneas" v={totVans} c={VIOLET}/>
-                <RowItem l="📦 Máx PDVs/van/día" v={maxPDia}/>
-                <RowItem l="⏱️ Días máx en campo" v={totDias||"—"} c={BLUE}/>
+                <RowItem l="Ciudades" v={ciudades.length}/>
+                <RowItem l="Estados" v={Object.keys(porEstado).length}/>
+                <RowItem l="Vans simultáneas" v={totVans} c={VIOLET}/>
+                <RowItem l="Máx PDVs/van/día" v={maxPDia}/>
+                <RowItem l="Días máx en campo" v={totDias||"—"} c={BLUE}/>
               </div>
               {Object.keys(porEstado).length>0&&<div style={{padding:"12px 18px",borderTop:"1px solid "+BORDER}}>
                 <div style={{fontSize:10,fontWeight:800,color:MUTED,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:10}}>Por estado</div>
@@ -6744,7 +6743,7 @@ function PlanificadorNacional(){
             </div>
             {ciudades.length>0&&nombre
               ?<button onClick={saveProyecto} className="btn" style={{background:"linear-gradient(135deg,"+GREEN+",#059669)",color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:"0 4px 16px "+GREEN+"30"}}><Check size={15}/>Guardar proyecto</button>
-              :ciudades.length>0&&<div style={{padding:"10px 14px",background:AMBER+"10",borderRadius:10,border:"1px solid "+AMBER+"30",fontSize:12,color:AMBER,fontWeight:600}}>⚠️ Escribe un nombre para guardar</div>
+              :ciudades.length>0&&<div style={{padding:"10px 14px",background:AMBER+"10",borderRadius:10,border:"1px solid "+AMBER+"30",fontSize:12,color:AMBER,fontWeight:600}}>Escribe un nombre para guardar</div>
             }
           </div>
         </div>
@@ -7030,7 +7029,7 @@ function BitacoraImport({onClose,showT}){
   return(
     <Modal title="Importación completada" onClose={onClose} icon={CheckCircle} iconColor={GREEN}>
       <div style={{padding:"30px 20px",textAlign:"center"}}>
-        <div style={{fontSize:48,marginBottom:14}}>🎉</div>
+        <div style={{fontSize:48,marginBottom:14}}></div>
         <div style={{fontFamily:DISP,fontWeight:800,fontSize:18,color:GREEN,marginBottom:8}}>Listo, facturas creadas</div>
         <div style={{fontSize:13,color:MUTED}}>Las verás aparecer en la lista en un instante.</div>
       </div>
@@ -7326,7 +7325,7 @@ function Facturas({rol="admin"}){
   const sub=parseFloat(form.subtotal)||0;const ivaP=form.iva?sub*.16:0;const totP=sub+ivaP;
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
         <div>
@@ -7340,7 +7339,7 @@ function Facturas({rol="admin"}){
           {isAdmin&&<button onClick={()=>downloadTodasSolicitudesXLSX(filt,mesF==="todos"?"Todas":mesF+"-"+(new Date().getFullYear()))} className="btn" title="Descargar TODAS las solicitudes de factura del mes en un solo XLSX (una pestaña por factura)" style={{display:"flex",alignItems:"center",gap:7,background:"#fff",border:"1.5px solid "+GREEN+"40",color:GREEN,borderRadius:12,padding:"10px 16px",fontFamily:SANS,fontWeight:700,fontSize:13}}><FileText size={13}/>Solicitudes (todas)</button>}
           {isAdmin&&<button onClick={()=>exportFacturasXLSX(filt,mesF==="todos"?null:mesF)} className="btn" title="Exportar facturas a Excel" style={{display:"flex",alignItems:"center",gap:7,background:"#fff",border:"1.5px solid "+GREEN+"40",color:GREEN,borderRadius:12,padding:"10px 16px",fontFamily:SANS,fontWeight:700,fontSize:13}}><Download size={13}/>XLSX Facturas</button>}
           {isAdmin&&<button onClick={()=>exportFinancierosXLSX(items)} className="btn" title="Exportar financieros completos" style={{display:"flex",alignItems:"center",gap:7,background:"#fff",border:"1.5px solid "+VIOLET+"40",color:VIOLET,borderRadius:12,padding:"10px 16px",fontFamily:SANS,fontWeight:700,fontSize:13}}><BarChart2 size={13}/>XLSX Financiero</button>}
-          <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>{isAdmin?"Nuevo registro":"Nuevo servicio"}</button>
+          <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>{isAdmin?"Nuevo registro":"Nuevo servicio"}</button>
         </div>
       </div>
 
@@ -7364,7 +7363,7 @@ function Facturas({rol="admin"}){
       </div>
 
       <div style={{display:"flex",gap:4,marginBottom:14,flexWrap:"wrap"}}>
-        {[["registros","📋 Registros"],...(isAdmin?[["cartera","💰 Cartera vencida"],["proyecciones","📈 Proyecciones"]]:[])].map(([k,l])=>(
+        {[["registros","Registros"],...(isAdmin?[["cartera","Cartera vencida"],["proyecciones","Proyecciones"]]:[])].map(([k,l])=>(
           <button key={k} onClick={()=>setTab(k)} className="btn" style={{padding:"7px 18px",borderRadius:10,border:"1.5px solid "+(tab===k?A:BD2),background:tab===k?A+"10":"#fff",color:tab===k?A:MUTED,fontWeight:tab===k?700:500,fontSize:13,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
@@ -7509,7 +7508,7 @@ function Facturas({rol="admin"}){
                 </td>
                 <td style={{padding:"8px 10px"}}>
                   <div style={{display:"flex",gap:4,alignItems:"center"}}>
-                    {isAdmin&&f.status!=="Pagada"&&(f.total||0)>0&&<button onClick={()=>abrirPago(f)} className="btn" title={"Registrar pago · pagado "+fmt(pagadoDe(f))+" · saldo "+fmt(saldoDe(f))} style={{color:GREEN,padding:"3px 7px",border:"1.5px solid "+GREEN+"40",background:pagadoDe(f)>0?GREEN+"22":GREEN+"10",borderRadius:6,display:"flex",alignItems:"center",gap:3,fontSize:10.5,fontWeight:700}}>💰{pagadoDe(f)>0?"Abonos":"Pago"}</button>}
+                    {isAdmin&&f.status!=="Pagada"&&(f.total||0)>0&&<button onClick={()=>abrirPago(f)} className="btn" title={"Registrar pago · pagado "+fmt(pagadoDe(f))+" · saldo "+fmt(saldoDe(f))} style={{color:GREEN,padding:"3px 7px",border:"1.5px solid "+GREEN+"40",background:pagadoDe(f)>0?GREEN+"22":GREEN+"10",borderRadius:6,display:"flex",alignItems:"center",gap:3,fontSize:10.5,fontWeight:700}}>{pagadoDe(f)>0?"Abonos":"Pago"}</button>}
                     <button onClick={()=>downloadSolicitudFacturaXLSX(f)} className="btn" title="Descargar SOLICITUD DE FACTURA con formato oficial (XLSX) — para enviar a contabilidad" style={{color:GREEN,padding:"3px 7px",border:"1.5px solid "+GREEN+"40",background:GREEN+"10",borderRadius:6,display:"flex",alignItems:"center",gap:3,fontSize:10.5,fontWeight:700}}>
                       <FileText size={11}/>Solicitud
                     </button>
@@ -7698,7 +7697,7 @@ function Facturas({rol="admin"}){
             <div style={{fontSize:10,fontWeight:700,color:MUTED,marginBottom:5,textTransform:"uppercase",letterSpacing:"0.05em",display:"flex",alignItems:"center",gap:6}}><Building2 size={11} color={A}/>Cliente registrado ({CLIENTES_REGISTRADOS.length})</div>
             <select aria-label="Cliente registrado" value={form.cuentaId||""} onChange={e=>elegirCliente(e.target.value)} style={{width:"100%",background:"#fff",border:"1.5px solid "+(form.cuentaId?A+"70":BD2),borderRadius:9,padding:"10px 12px",fontSize:13.5,fontWeight:form.cuentaId?700:400,cursor:"pointer"}}>
               <option value="">— Elige el cliente: llena empresa, RFC, contacto y su plan —</option>
-              {CLIENTES_REGISTRADOS.map(cl=><option key={cl.id} value={cl.id}>{cl.nombre}{cl.empresa&&cl.empresa.toUpperCase()!==cl.nombre.toUpperCase()?" · "+cl.empresa.replace(/ S\.?A\.?P?\.?I?\.? DE C\.?V\.?$/i,""):""}{cl.planes.length?" · plan "+cl.planes.join(", "):" · sin plan de intranet"}{cl.faltanFiscales?" · ⚠ falta RFC":""}</option>)}
+              {CLIENTES_REGISTRADOS.map(cl=><option key={cl.id} value={cl.id}>{cl.nombre}{cl.empresa&&cl.empresa.toUpperCase()!==cl.nombre.toUpperCase()?" · "+cl.empresa.replace(/ S\.?A\.?P?\.?I?\.? DE C\.?V\.?$/i,""):""}{cl.planes.length?" · plan "+cl.planes.join(", "):" · sin plan de intranet"}{cl.faltanFiscales?" · falta RFC":""}</option>)}
             </select>
             {(()=>{
               const cl=CLIENTES_REGISTRADOS.find(c=>c.id===form.cuentaId);
@@ -7886,7 +7885,7 @@ function Facturas({rol="admin"}){
             </div>}
           </div>}
           <div style={{gridColumn:"1/-1"}}><Txt label="Notas" value={form.notas} onChange={sf("notas")} placeholder="Observaciones, número de OC, folio interno…"/></div>
-          <button onClick={save} className="btn" style={{gridColumn:"1/-1",background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:"pointer"}}>
+          <button onClick={save} className="btn" style={{gridColumn:"1/-1",background:A,color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:"pointer"}}>
             {editItem?"Guardar cambios":"Crear registro"}
           </button>
         </div>
@@ -8002,18 +8001,18 @@ function Clientes(){
   const del=async id=>{if(!confirm("¿Eliminar? Se guarda una copia en la papelera."))return;await borrarRegistro("cuentas",id);showT("Eliminado");};
   const filt=items.filter(c=>c.nombre?.toLowerCase().includes(q.toLowerCase())||c.contacto?.toLowerCase().includes(q.toLowerCase())||c.plan?.toLowerCase().includes(q.toLowerCase()));
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22,gap:10,flexWrap:"wrap"}}>
         <div><h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>{vista==="planes"?"Planes del grupo":"Clientes"}</h1><p style={{color:MUTED,fontSize:13,marginTop:3}}>{vista==="planes"?planes.length+" planes · número, empresa que factura y director que autoriza en intranet":items.length+" clientes · todos disponibles en Facturación · "+CLIENTES_REGISTRADOS.filter(c=>!c.sinCuenta&&c.faltanFiscales).length+" sin datos fiscales completos"}</p></div>
         {vista==="planes"&&<button onClick={()=>abrirPlan(null)} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+VIOLET+",#8b5cf6)",color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+VIOLET+"30"}}><Plus size={14}/>Nuevo plan</button>}
         {vista==="clientes"&&<div style={{display:"flex",gap:8}}>
           {faltantes.length>0&&<button onClick={importarBase} className="btn" title="Crea las cuentas que falten con los datos fiscales del catálogo" style={{display:"flex",alignItems:"center",gap:7,background:"#fff",border:"1.5px solid "+BLUE+"40",color:BLUE,borderRadius:12,padding:"10px 16px",fontWeight:700,fontSize:13}}><Download size={13}/>Crear las {faltantes.length} cuentas que faltan</button>}
-        <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Nuevo cliente</button>
+        <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Nuevo cliente</button>
         </div>}
       </div>
       <div style={{display:"flex",gap:4,marginBottom:14,flexWrap:"wrap"}}>
-        {[["clientes","🏢 Clientes"],["planes","🧾 Planes del grupo ("+planes.length+")"]].map(([k,l])=>(
+        {[["clientes","Clientes"],["planes","Planes del grupo ("+planes.length+")"]].map(([k,l])=>(
           <button key={k} onClick={()=>setVista(k)} className="btn" style={{padding:"7px 18px",borderRadius:10,border:"1.5px solid "+(vista===k?A:BD2),background:vista===k?A+"10":"#fff",color:vista===k?A:MUTED,fontWeight:vista===k?700:500,fontSize:13,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
@@ -8138,7 +8137,7 @@ function Clientes(){
             <div style={{fontSize:11,color:MUTED,marginTop:5}}>Este número aparece en los reportes de facturación para contadores.</div>
           </div>
           <Txt label="Notas" value={form.notas} onChange={e=>setForm({...form,notas:e.target.value})} placeholder="Observaciones, condiciones especiales…"/>
-          <button onClick={save} className="btn" style={{background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:"pointer"}}>
+          <button onClick={save} className="btn" style={{background:A,color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:"pointer"}}>
             {editItem?"Guardar cambios":"Crear cliente"}
           </button>
         </div>
@@ -8451,7 +8450,7 @@ function CierreContable(){
   const lbl={fontSize:10,fontWeight:800,color:MUTED,textTransform:"uppercase",letterSpacing:"0.06em"};
 
   const wrap=children=>(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:22}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Cierre contable</h1>
@@ -8495,7 +8494,7 @@ function CierreContable(){
 
   return wrap(<>
     <div style={{display:"flex",gap:4,marginBottom:16,flexWrap:"wrap"}}>
-      {[["cierre","📘 Cierre"],["conciliacion","⚖️ Conciliación vs sistema"]].map(([t,l])=>(
+      {[["cierre","Cierre"],["conciliacion","Conciliación vs sistema"]].map(([t,l])=>(
         <button key={t} onClick={()=>setTab(t)} className="btn" style={{padding:"7px 18px",borderRadius:10,border:"1.5px solid "+(tab===t?A:BD2),background:tab===t?A+"10":"#fff",color:tab===t?A:MUTED,fontWeight:tab===t?700:500,fontSize:13,cursor:"pointer"}}>{l}</button>
       ))}
     </div>
@@ -8843,13 +8842,13 @@ async function exportReporteXLSX(facts, viat, mesDesde, mesHasta, anio="2026"){
     // Estado
     let estado=""; let estBg=bg; let estTx="222222";
     if(kpi==="Margen de utilidad %"){
-      if(typeof val==="number"){estado=val>=0.15?"✅ Óptimo":val>=0?"⚠️ Bajo":"🔴 Negativo"; estBg=val>=0.15?XC.OK_BG:val>=0?XC.WARN_BG:XC.BAD_BG; estTx=val>=0.15?XC.OK_TX:val>=0?XC.WARN_TX:XC.BAD_TX;}
+      if(typeof val==="number"){estado=val>=0.15?"Óptimo":val>=0?"Bajo":"Negativo"; estBg=val>=0.15?XC.OK_BG:val>=0?XC.WARN_BG:XC.BAD_BG; estTx=val>=0.15?XC.OK_TX:val>=0?XC.WARN_TX:XC.BAD_TX;}
     } else if(kpi==="% Cobro sobre facturado"){
-      if(typeof val==="number"){estado=val>=0.8?"✅ Bien":val>=0.5?"⚠️ Regular":"🔴 Bajo"; estBg=val>=0.8?XC.OK_BG:val>=0.5?XC.WARN_BG:XC.BAD_BG; estTx=val>=0.8?XC.OK_TX:val>=0.5?XC.WARN_TX:XC.BAD_TX;}
+      if(typeof val==="number"){estado=val>=0.8?"Bien":val>=0.5?"Regular":"Bajo"; estBg=val>=0.8?XC.OK_BG:val>=0.5?XC.WARN_BG:XC.BAD_BG; estTx=val>=0.8?XC.OK_TX:val>=0.5?XC.WARN_TX:XC.BAD_TX;}
     } else if(kpi==="Costo/ingreso: Total %"){
-      if(typeof val==="number"){estado=val<=0.85?"✅ OK":val<=1?"⚠️ Alto":"🔴 >100%"; estBg=val<=0.85?XC.OK_BG:val<=1?XC.WARN_BG:XC.BAD_BG; estTx=val<=0.85?XC.OK_TX:val<=1?XC.WARN_TX:XC.BAD_TX;}
+      if(typeof val==="number"){estado=val<=0.85?"OK":val<=1?"Alto":">100%"; estBg=val<=0.85?XC.OK_BG:val<=1?XC.WARN_BG:XC.BAD_BG; estTx=val<=0.85?XC.OK_TX:val<=1?XC.WARN_TX:XC.BAD_TX;}
     } else if(kpi==="Utilidad bruta"){
-      if(typeof val==="number"){estado=val>=0?"✅ Positiva":"🔴 Negativa"; estBg=val>=0?XC.OK_BG:XC.BAD_BG; estTx=val>=0?XC.OK_TX:XC.BAD_TX;}
+      if(typeof val==="number"){estado=val>=0?"Positiva":"Negativa"; estBg=val>=0?XC.OK_BG:XC.BAD_BG; estTx=val>=0?XC.OK_TX:XC.BAD_TX;}
     }
     if(estado) setCell(ws4,XLSX.utils.encode_cell({r:r4,c:3}),estado,{font:{name:"Arial",sz:9,bold:true,color:{rgb:estTx}},fill:{patternType:"solid",fgColor:{rgb:estBg}},alignment:{horizontal:"center",vertical:"center"},border:BORDER_THIN});
     else setCell(ws4,XLSX.utils.encode_cell({r:r4,c:3}),"",styleCell(r4,{bg}));
@@ -9528,20 +9527,20 @@ function PagosProveedores({userProfile}){
   if(load) return <div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",color:MUTED}}>Cargando pagos…</div>;
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
 
       {/* Header */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20,flexWrap:"wrap",gap:12}}>
         <div>
-          <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>💸 Pagos a Proveedores</h1>
+          <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Pagos a Proveedores</h1>
           <p style={{color:MUTED,fontSize:13,marginTop:3}}>Lo que pagamos y lo que debemos a proveedores. Cada pago cuenta solo en los reportes de dinero.</p>
         </div>
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           <button onClick={()=>exportPagosPDF(filt,labelExp,filtroDesc)} className="btn" style={{display:"flex",alignItems:"center",gap:6,background:"#fff",border:"1.5px solid "+A+"40",color:A,borderRadius:11,padding:"9px 14px",fontWeight:700,fontSize:12}}><FileText size={13}/>PDF</button>
           <button onClick={()=>exportPagosXLSX(filt,labelExp)} className="btn" style={{display:"flex",alignItems:"center",gap:6,background:"#fff",border:"1.5px solid "+GREEN+"40",color:GREEN,borderRadius:11,padding:"9px 14px",fontWeight:700,fontSize:12}}><Download size={13}/>Excel</button>
           <button onClick={()=>exportPagosCSV(filt,labelExp)} className="btn" style={{display:"flex",alignItems:"center",gap:6,background:"#fff",border:"1.5px solid "+BLUE+"40",color:BLUE,borderRadius:11,padding:"9px 14px",fontWeight:700,fontSize:12}}><Download size={13}/>CSV</button>
-          <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:11,padding:"9px 18px",fontWeight:700,fontSize:13,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Registrar pago</button>
+          <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:11,padding:"9px 18px",fontWeight:700,fontSize:13,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Registrar pago</button>
         </div>
       </div>
 
@@ -9553,7 +9552,7 @@ function PagosProveedores({userProfile}){
           const bal=pagos.filter(p=>p.enBalanza), fs=bal.map(p=>String(p.fechaPago||p.fechaFactura||"").slice(0,7)).filter(f=>/^\d{4}-\d{2}$/.test(f)).sort();
           if(!bal.length||!fs.length) return <>Los pagos que captures aquí sí afectan Estado de Resultados y Reportes automáticamente.</>;
           const nom=f=>M[Number(f.slice(5,7))-1]+" "+f.slice(0,4), ult=fs[fs.length-1], sig=Number(ult.slice(5,7))===12?(Number(ult.slice(0,4))+1)+"-01":ult.slice(0,4)+"-"+String(Number(ult.slice(5,7))+1).padStart(2,"0");
-          return <>Los pagos con <strong>📘</strong> vienen de la contabilidad ({nom(fs[0])} a {nom(ult)}, {bal.length} movimientos) y <strong>no se suman dos veces</strong>. Los pagos que captures aquí ({nom(sig)} en adelante) sí afectan Estado de Resultados y Reportes automáticamente.</>;
+          return <>Los pagos con <strong></strong> vienen de la contabilidad ({nom(fs[0])} a {nom(ult)}, {bal.length} movimientos) y <strong>no se suman dos veces</strong>. Los pagos que captures aquí ({nom(sig)} en adelante) sí afectan Estado de Resultados y Reportes automáticamente.</>;
         })()}</span>
       </div>
 
@@ -9572,7 +9571,7 @@ function PagosProveedores({userProfile}){
 
       {/* Tabs */}
       <div style={{display:"flex",gap:4,marginBottom:14,flexWrap:"wrap"}}>
-        {[["registros","📋 Registros"],["dashboard","📊 Dashboard de egresos"],["utilidad","💰 Utilidad por cliente/plan"]].map(([k,l])=>(
+        {[["registros","Registros"],["dashboard","Dashboard de egresos"],["utilidad","Utilidad por cliente/plan"]].map(([k,l])=>(
           <button key={k} onClick={()=>setTab(k)} className="btn" style={{padding:"7px 16px",borderRadius:10,border:"1.5px solid "+(tab===k?A:BD2),background:tab===k?A+"10":"#fff",color:tab===k?A:MUTED,fontWeight:tab===k?700:500,fontSize:13}}>{l}</button>
         ))}
       </div>
@@ -9619,12 +9618,12 @@ function PagosProveedores({userProfile}){
                   <div style={{fontSize:9,color:MUTED}}>fact: {p.fechaFactura||"—"}</div>
                 </td>
                 <td style={{padding:"8px 10px",fontFamily:MONO,fontSize:10,whiteSpace:"nowrap"}}>
-                  <div style={{color:TEXT,fontWeight:700}}>{p.numFactura||"—"} {p.enBalanza&&<span title="Importado de la balanza contable — no duplica el P&L" style={{fontSize:10}}>📘</span>}</div>
+                  <div style={{color:TEXT,fontWeight:700}}>{p.numFactura||"—"} {p.enBalanza&&<span title="Importado de la balanza contable — no duplica el P&L" style={{fontSize:10}}></span>}</div>
                   <div style={{color:MUTED,fontSize:9}}>{p.folio||""}</div>
                 </td>
                 <td style={{padding:"8px 10px",fontWeight:700,fontSize:12,maxWidth:160,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={(p.proveedor||"")+(p.rfc?" · "+p.rfc:"")}>{p.proveedor||"—"}</td>
                 <td style={{padding:"8px 10px",fontSize:11,color:MUTED,maxWidth:170,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={p.concepto||""}>{p.concepto||"—"}</td>
-                <td style={{padding:"8px 10px",whiteSpace:"nowrap"}}><span style={{background:"#f5f3ff",color:VIOLET,borderRadius:6,padding:"2px 7px",fontSize:10,fontWeight:700}}>{cat?.icon} {p.categoria}</span></td>
+                <td style={{padding:"8px 10px",whiteSpace:"nowrap"}}><span style={{background:"#f5f3ff",color:VIOLET,borderRadius:6,padding:"2px 7px",fontSize:10,fontWeight:700}}>{p.categoria}</span></td>
                 <td style={{padding:"8px 10px",fontSize:10.5,maxWidth:150,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={[p.cargoCliente,p.cargoPlan,p.cargoRuta].filter(Boolean).join(" · ")}>
                   {p.cargoCliente?<span style={{color:TEXT,fontWeight:600}}>{p.cargoCliente.split(" ")[0]} {p.cargoPlan&&<span style={{color:MUTED}}>· {p.cargoPlan}</span>}</span>:<span style={{color:MUTED,fontStyle:"italic"}}>General</span>}
                 </td>
@@ -9668,7 +9667,7 @@ function PagosProveedores({userProfile}){
           </div>
           <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:15,padding:20}}>
             <div style={{fontFamily:DISP,fontWeight:700,fontSize:15,marginBottom:12}}>Gastos por categoría</div>
-            <DonutChart data={CAT_PAGO.filter(c=>porCat[c.k]>0).map(c=>({label:c.icon+" "+c.k,value:porCat[c.k],color:CATS_COLOR[c.bucket]||MUTED}))}
+            <DonutChart data={CAT_PAGO.filter(c=>porCat[c.k]>0).map(c=>({label:c.k,value:porCat[c.k],color:CATS_COLOR[c.bucket]||MUTED}))}
               centerLabel={fmtK(Object.values(porCat).reduce((a,b)=>a+b,0))} centerSub="egresos"/>
           </div>
         </div>
@@ -9710,7 +9709,7 @@ function PagosProveedores({userProfile}){
       {/* ═══ TAB UTILIDAD ═══ */}
       {tab==="utilidad"&&<>
         <div style={{background:AMBER+"0a",border:"1px solid "+AMBER+"30",borderRadius:11,padding:"9px 14px",marginBottom:14,fontSize:11.5,color:"#92600a"}}>
-          💡 Utilidad = facturación sin IVA del cliente − pagos a proveedores cargados a ese cliente/plan. Para el P&L completo con nómina y costos contables, usa <strong>Reportes → Dinero</strong>.
+          Utilidad = facturación sin IVA del cliente − pagos a proveedores cargados a ese cliente/plan. Para el P&L completo con nómina y costos contables, usa <strong>Reportes → Dinero</strong>.
         </div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
           {[["Utilidad por cliente",utilCli.map(x=>({k:x.cliente,...x}))],["Utilidad por plan / servicio",utilPlan.map(x=>({k:x.plan,...x}))]].map(([titulo,rows])=>(
@@ -9755,7 +9754,7 @@ function PagosProveedores({userProfile}){
             <div><div style={lblS}>Concepto / descripción *</div><input value={form.concepto} onChange={e=>setForm({...form,concepto:e.target.value})} placeholder="Ej: Diesel unidad NXE007C ruta Monterrey" style={inpS}/></div>
             <div><div style={lblS}>Categoría</div>
               <select value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})} style={{...inpS,cursor:"pointer"}}>
-                {CAT_PAGO.map(c=><option key={c.k} value={c.k}>{c.icon} {c.k}</option>)}
+                {CAT_PAGO.map(c=><option key={c.k} value={c.k}>{c.k}</option>)}
               </select>
             </div>
           </div>
@@ -9822,10 +9821,10 @@ function PagosProveedores({userProfile}){
           </div>
           <Txt label="Notas" value={form.notas} onChange={e=>setForm({...form,notas:e.target.value})} placeholder="Observaciones internas…"/>
 
-          <button onClick={save} disabled={saving} className="btn" style={{background:saving?"#e5e7eb":"linear-gradient(135deg,"+A+",#fb923c)",color:saving?"#999":"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15,boxShadow:saving?"none":"0 4px 16px "+A+"30"}}>
+          <button onClick={save} disabled={saving} className="btn" style={{background:saving?"#e5e7eb":A,color:saving?"#999":"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15,boxShadow:saving?"none":"0 4px 16px "+A+"30"}}>
             {saving?"Guardando…":editItem?"Guardar cambios":"Registrar pago — "+fmt(totC)}
           </button>
-          {editItem&&<div style={{fontSize:10,color:MUTED,textAlign:"center"}}>Creado por {editItem.creadoPor||"—"} · Última modificación: {editItem.modificadoPor||"—"} · Los adjuntos se gestionan desde la tabla 📎</div>}
+          {editItem&&<div style={{fontSize:10,color:MUTED,textAlign:"center"}}>Creado por {editItem.creadoPor||"—"} · Última modificación: {editItem.modificadoPor||"—"} · Los adjuntos se gestionan desde la tabla </div>}
         </div>
       </Modal>}
 
@@ -9949,14 +9948,14 @@ function Reportes(){
   if(load) return <div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",color:MUTED,fontSize:14}}>Cargando datos...</div>;
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
 
       {/* Header */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22,flexWrap:"wrap",gap:12}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:900,fontSize:28,color:TEXT,letterSpacing:"-0.03em",marginBottom:4}}>
-            📊 Reportes de dinero
+            Reportes de dinero
           </h1>
           <p style={{color:MUTED,fontSize:13}}>Estado de resultados · Desglose por categoría · Descarga por período</p>
         </div>
@@ -9964,7 +9963,7 @@ function Reportes(){
           <button
             onClick={()=>{exportReportePDF(facts,viatAll,desde,hasta,ANIO);showT("✓ PDF Ejecutivo descargado — "+periodoLabel);}}
             className="btn"
-            style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"11px 20px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"40"}}>
+            style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:12,padding:"11px 20px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"40"}}>
             <FileText size={15}/>PDF Ejecutivo
           </button>
           <button
@@ -9979,7 +9978,7 @@ function Reportes(){
       {/* Selector de período */}
       <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:14,padding:"16px 20px",marginBottom:20,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <span style={{fontFamily:DISP,fontWeight:700,fontSize:13,color:TEXT}}>Período:</span>
-        {[["mes","📅 Un mes"],["rango","📆 Rango"],["anual","📈 Año completo"]].map(([id,label])=>(
+        {[["mes","Un mes"],["rango","Rango"],["anual","Año completo"]].map(([id,label])=>(
           <button key={id} onClick={()=>setModo(id)} className="btn"
             style={{padding:"7px 16px",borderRadius:20,fontSize:13,fontWeight:700,border:"1.5px solid "+(modo===id?BLUE:"#e2e8f0"),background:modo===id?BLUE+"14":"transparent",color:modo===id?BLUE:MUTED,transition:"all .15s"}}>
             {label}
@@ -10037,7 +10036,7 @@ function Reportes(){
               <div style={{fontSize:22,fontWeight:900,fontFamily:MONO,color:c,marginBottom:4}}>{val}</div>
               <div style={{fontSize:12,fontWeight:700,color:TEXT,marginBottom:2}}>{label}</div>
               <div style={{fontSize:10,color:MUTED}}>{ref}</div>
-              <div style={{marginTop:6,fontSize:10,fontWeight:700,color:"#fff",background:c,borderRadius:4,padding:"1px 8px",display:"inline-block"}}>{vacio?"Sin datos":ok?"✅ OK":warn?"⚠️ Revisar":"🔴 Atención"}</div>
+              <div style={{marginTop:6,fontSize:10,fontWeight:700,color:"#fff",background:c,borderRadius:4,padding:"1px 8px",display:"inline-block"}}>{vacio?"Sin datos":ok?"OK":warn?"Revisar":"Atención"}</div>
             </div>
           );
         })}
@@ -10240,26 +10239,26 @@ function Viaticos(){
   const showT=(m,t="ok")=>setToast({msg:m,type:t});
 
   const TIPOS=[
-    {k:"comida",label:"🍽️ Comida",color:AMBER},
-    {k:"hotel",label:"🏨 Hotel",color:BLUE},
-    {k:"gasolina",label:"⛽ Gasolina",color:GREEN},
-    {k:"casetas",label:"🛣️ Casetas",color:VIOLET},
-    {k:"tag",label:"📟 TAG / Telvia",color:"#0891b2"},
-    {k:"hospital",label:"🏥 Hospital / Médico",color:ROSE},
-    {k:"herramienta",label:"🔧 Herramienta",color:"#92400e"},
+    {k:"comida",label:"Comida",color:AMBER},
+    {k:"hotel",label:"Hotel",color:BLUE},
+    {k:"gasolina",label:"Gasolina",color:GREEN},
+    {k:"casetas",label:"Casetas",color:VIOLET},
+    {k:"tag",label:"TAG / Telvia",color:"#0891b2"},
+    {k:"hospital",label:"Hospital / Médico",color:ROSE},
+    {k:"herramienta",label:"Herramienta",color:"#92400e"},
     // Categorías F0: antes todo esto caía en "otro" (92% del gasto sin clasificar).
     // Deben coincidir con las claves que usa el backfill de operacion-mayo-junio-2026.
-    {k:"nomina",label:"💼 Nómina / IMSS",color:"#1d4ed8"},
-    {k:"subcontrato",label:"🤝 Subcontrato / Honorarios",color:"#7c3aed"},
-    {k:"flete",label:"🚚 Flete externo",color:"#ea580c"},
-    {k:"mantenimiento",label:"🔩 Mantenimiento unidad",color:"#57534e"},
-    {k:"renta",label:"🏢 Renta / Arrendamiento",color:"#0f766e"},
-    {k:"seguros",label:"🛡️ Seguros",color:"#4338ca"},
-    {k:"comunicacion",label:"📱 Telefonía / Comunicación",color:"#0891b2"},
-    {k:"fiscal",label:"🏛️ Impuestos / Derechos",color:"#b91c1c"},
-    {k:"bancario",label:"🏦 Comisiones bancarias",color:"#475569"},
-    {k:"operacion",label:"⚙️ Operación / Materiales",color:"#365314"},
-    {k:"otro",label:"📎 Otro",color:MUTED},
+    {k:"nomina",label:"Nómina / IMSS",color:"#1d4ed8"},
+    {k:"subcontrato",label:"Subcontrato / Honorarios",color:"#7c3aed"},
+    {k:"flete",label:"Flete externo",color:"#ea580c"},
+    {k:"mantenimiento",label:"Mantenimiento unidad",color:"#57534e"},
+    {k:"renta",label:"Renta / Arrendamiento",color:"#0f766e"},
+    {k:"seguros",label:"Seguros",color:"#4338ca"},
+    {k:"comunicacion",label:"Telefonía / Comunicación",color:"#0891b2"},
+    {k:"fiscal",label:"Impuestos / Derechos",color:"#b91c1c"},
+    {k:"bancario",label:"Comisiones bancarias",color:"#475569"},
+    {k:"operacion",label:"Operación / Materiales",color:"#365314"},
+    {k:"otro",label:"Otro",color:MUTED},
   ];
   const MESES=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
   const mesActual=MESES[new Date().getMonth()];
@@ -10313,7 +10312,7 @@ function Viaticos(){
   const estFilt=resumenEstimados(filt);
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
 
       {/* Header */}
@@ -10487,7 +10486,7 @@ function Viaticos(){
           </div>
           <div style={{gridColumn:"1/-1"}}><Txt label="Notas / Referencia del ticket" value={form.notas} onChange={sf("notas")} placeholder="Número de ticket, observaciones…"/></div>
           {mesConContabilidad&&<div style={{gridColumn:"1/-1",background:AMBER+"12",border:"1.5px solid "+AMBER+"55",borderRadius:10,padding:"10px 13px",fontSize:13,color:TEXT}}>
-            ⚠️ <b>{form.mes} {form.anio}</b> ya tiene la contabilidad cargada. Si este gasto ya viene ahí, no lo captures: contaría dos veces.
+            <b>{form.mes} {form.anio}</b> ya tiene la contabilidad cargada. Si este gasto ya viene ahí, no lo captures: contaría dos veces.
           </div>}
           <button onClick={save} className="btn" style={{gridColumn:"1/-1",background:"linear-gradient(135deg,"+AMBER+",#f59e0b)",color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:16,cursor:"pointer"}}>
             Guardar gasto
@@ -10510,7 +10509,7 @@ function Entregas(){
   const filt=items.filter(e=>e.pdv?.toLowerCase().includes(q.toLowerCase())||e.dir?.toLowerCase().includes(q.toLowerCase()));
   const sc={Entregado:GREEN,"En tránsito":BLUE,Pendiente:AMBER,Rechazado:ROSE};
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
         <div><h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Entregas</h1><p style={{color:MUTED,fontSize:13,marginTop:3}}>{items.length} registradas · {items.filter(e=>e.status==="Entregado").length} completadas</p></div>
@@ -10546,7 +10545,7 @@ function Entregas(){
           <Sel label="Estado" value={form.status} onChange={e=>setForm({...form,status:e.target.value})} options={["Entregado","En tránsito","Pendiente","Rechazado"]}/>
         </div>
         <Txt label="Notas / Incidencias" value={form.notas} onChange={e=>setForm({...form,notas:e.target.value})} placeholder="Observaciones…" style={{marginBottom:11}}/>
-        <button onClick={save} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:11,padding:"11px 20px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"28"}}><CheckCircle size={14}/>Confirmar entrega</button>
+        <button onClick={save} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:11,padding:"11px 20px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"28"}}><CheckCircle size={14}/>Confirmar entrega</button>
       </div>
     </div>
   );
@@ -10696,7 +10695,7 @@ function Presupuestos(){
   const pendientes=items.filter(p=>p.status==="Enviado").reduce((a,p)=>a+(p.total||0),0);
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
         <div>
@@ -10705,7 +10704,7 @@ function Presupuestos(){
         </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={()=>exportPresupuestosXLSX(items)} className="btn" style={{display:"flex",alignItems:"center",gap:7,background:"#fff",border:"1.5px solid "+GREEN+"40",color:GREEN,borderRadius:12,padding:"10px 16px",fontFamily:SANS,fontWeight:700,fontSize:13}}><Download size={13}/>Exportar XLSX</button>
-          <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Nuevo presupuesto</button>
+          <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Nuevo presupuesto</button>
         </div>
       </div>
 
@@ -10717,7 +10716,7 @@ function Presupuestos(){
       </div>
 
       <div style={{display:"flex",gap:4,marginBottom:14,flexWrap:"wrap"}}>
-        {[["presupuestos","📋 Presupuestos"],["cotizaciones","🧾 Cotizaciones ("+cots.length+")"]].map(([k,l])=>(
+        {[["presupuestos","Presupuestos"],["cotizaciones","Cotizaciones ("+cots.length+")"]].map(([k,l])=>(
           <button key={k} onClick={()=>setVista(k)} className="btn" style={{padding:"7px 18px",borderRadius:10,border:"1.5px solid "+(vista===k?A:BD2),background:vista===k?A+"10":"#fff",color:vista===k?A:MUTED,fontWeight:vista===k?700:500,fontSize:13,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
@@ -10858,7 +10857,7 @@ function Presupuestos(){
         </div>}
 
         <div style={{display:"flex",gap:8,marginTop:12}}>
-          <button onClick={save} className="btn" style={{flex:1,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15}}>
+          <button onClick={save} className="btn" style={{flex:1,background:A,color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15}}>
             {editItem?"Guardar cambios":"Crear presupuesto"}
           </button>
           <button onClick={()=>downloadPresupuestoPDF({folio:editItem?.folio||"PREVIEW",cliente:form.cliente,contacto:form.contacto,fecha:form.fecha,vigencia:form.vigencia,conceptos:form.conceptos,subtotal,ivaAmt,total,notas:form.notas,status:form.status})} className="btn" style={{background:"#fff",border:"1.5px solid "+BLUE+"40",color:BLUE,borderRadius:12,padding:"13px 20px",fontWeight:700,fontSize:14,display:"flex",alignItems:"center",gap:7}}><Download size={14}/>Vista PDF</button>
@@ -10920,14 +10919,14 @@ function Unidades(){
   };
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Flota</h1>
-          <p style={{color:MUTED,fontSize:13,marginTop:3}}>{items.filter(u=>u.status!=="Baja").length} unidades activas{alertas>0?" · ⚠️ "+alertas+" con vencimiento próximo":""}</p>
+          <p style={{color:MUTED,fontSize:13,marginTop:3}}>{items.filter(u=>u.status!=="Baja").length} unidades activas{alertas>0?" · "+alertas+" con vencimiento próximo":""}</p>
         </div>
-        <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#f59e0b)",color:"#fff",borderRadius:12,padding:"10px 18px",fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"40"}}>
+        <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:""+A+"",color:"#fff",borderRadius:12,padding:"10px 18px",fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"40"}}>
           <Plus size={14}/>Agregar unidad
         </button>
       </div>
@@ -10948,11 +10947,11 @@ function Unidades(){
                   <span style={{background:(baja?MUTED:GREEN)+"14",color:baja?MUTED:GREEN,padding:"3px 10px",borderRadius:8,fontSize:11,fontWeight:800}}>{u.status||"Activa"}</span>
                 </div>
                 <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:12,fontSize:12}}>
-                  <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span style={{color:MUTED}}>📐 Capacidad</span>{faltantesCapacidad(u).filter(x=>x!=="Tipo de unidad").length?<span style={{color:AMBER,fontWeight:800}}>PENDIENTE</span>:<span style={{fontFamily:MONO,fontWeight:700,textAlign:"right"}}>{Number(u.capacidadKg).toLocaleString("es-MX")} kg · {u.capacidadM3} m³ · {u.capacidadTarimas} tarimas</span>}</div>
-                  <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>🛡️ Seguro</span><span style={{color:seg.color,fontWeight:700}}>{seg.label}</span></div>
-                  <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>✅ Verificación</span><span style={{color:ver.color,fontWeight:700}}>{ver.label}</span></div>
-                  <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>📦 Servicios registrados</span><span style={{fontFamily:MONO,fontWeight:700}}>{u.serviciosVistos||0}</span></div>
-                  {(u.choferesFrecuentes||[]).length>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>👤 Choferes</span><span style={{fontWeight:600,textAlign:"right",maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.choferesFrecuentes.join(", ")}</span></div>}
+                  <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span style={{color:MUTED}}>Capacidad</span>{faltantesCapacidad(u).filter(x=>x!=="Tipo de unidad").length?<span style={{color:AMBER,fontWeight:800}}>PENDIENTE</span>:<span style={{fontFamily:MONO,fontWeight:700,textAlign:"right"}}>{Number(u.capacidadKg).toLocaleString("es-MX")} kg · {u.capacidadM3} m³ · {u.capacidadTarimas} tarimas</span>}</div>
+                  <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>Seguro</span><span style={{color:seg.color,fontWeight:700}}>{seg.label}</span></div>
+                  <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>Verificación</span><span style={{color:ver.color,fontWeight:700}}>{ver.label}</span></div>
+                  <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>Servicios registrados</span><span style={{fontFamily:MONO,fontWeight:700}}>{u.serviciosVistos||0}</span></div>
+                  {(u.choferesFrecuentes||[]).length>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:MUTED}}>Choferes</span><span style={{fontWeight:600,textAlign:"right",maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.choferesFrecuentes.join(", ")}</span></div>}
                 </div>
                 <div style={{display:"flex",gap:6}}>
                   <button onClick={()=>openEdit(u)} className="btn" style={{flex:1,padding:"8px 0",borderRadius:9,border:"1.5px solid "+BD2,background:"#fff",color:TEXT,fontSize:12,fontWeight:700}}>Editar</button>
@@ -10996,7 +10995,7 @@ function Unidades(){
           </div>
           <Sel label="Status" options={["Activa","En taller","Baja"]} value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}/>
           <Txt label="Notas" value={form.notas} onChange={sf("notas")} rows={2}/>
-          <button onClick={save} className="btn" style={{padding:"12px 0",borderRadius:11,background:"linear-gradient(135deg,"+A+",#f59e0b)",color:"#fff",fontWeight:800,fontSize:14}}>Guardar unidad</button>
+          <button onClick={save} className="btn" style={{padding:"12px 0",borderRadius:11,background:""+A+"",color:"#fff",fontWeight:800,fontSize:14}}>Guardar unidad</button>
         </div>
       </Modal>}
     </div>
@@ -11045,14 +11044,14 @@ function Choferes(){
   const enRuta=items.filter(c=>c.status==="En ruta").length;
 
   return(
-    <div className="slide-in" style={{flex:1,overflowY:"auto",padding:"24px 28px",background:"#f1f4fb"}}>
+    <div className="slide-in" style={{flex:1,overflowY:"auto",padding:"24px 28px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Choferes</h1>
           <p style={{color:MUTED,fontSize:13,marginTop:3}}>Equipo operativo · Asignación a rutas · Código de acceso móvil</p>
         </div>
-        <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Nuevo chofer</button>
+        <button onClick={openNew} className="btn" style={{display:"flex",alignItems:"center",gap:8,background:A,color:"#fff",borderRadius:12,padding:"10px 18px",fontFamily:SANS,fontWeight:700,fontSize:14,boxShadow:"0 4px 16px "+A+"30"}}><Plus size={14}/>Nuevo chofer</button>
       </div>
 
       <div className="g4" style={{marginBottom:16}}>
@@ -11120,7 +11119,7 @@ function Choferes(){
           <Inp label="URL foto (opcional)" value={form.fotoURL} onChange={e=>setForm({...form,fotoURL:e.target.value})} placeholder="https://…"/>
           <div style={{gridColumn:"1/-1"}}><Txt label="Notas" value={form.notas} onChange={e=>setForm({...form,notas:e.target.value})} placeholder="Observaciones, restricciones, etc."/></div>
           <div style={{gridColumn:"1/-1",fontSize:12,color:MUTED}}>La cuenta para la app del chofer se crea en <b style={{color:TEXT}}>En vivo → Choferes en ruta → Crear cuenta</b>.</div>
-          <button onClick={save} className="btn" style={{gridColumn:"1/-1",background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15}}>
+          <button onClick={save} className="btn" style={{gridColumn:"1/-1",background:A,color:"#fff",borderRadius:12,padding:"13px 0",fontFamily:DISP,fontWeight:700,fontSize:15}}>
             {editItem?"Guardar cambios":"Crear chofer"}
           </button>
         </div>
@@ -11163,7 +11162,7 @@ function Prospeccion(){
       // F4: prospecto GANADO deja de ser callejón sin salida — se convierte en cliente.
       if(data.status==="Ganado"){
         const yaExiste = await getDocs(query(collection(db,"cuentas"),where("nombre","==",data.empresa.trim())));
-        if(yaExiste.empty && confirm("🎉 Prospecto GANADO.\n\n¿Crear \""+data.empresa.trim()+"\" como CLIENTE en el catálogo?")){
+        if(yaExiste.empty && confirm("Prospecto GANADO.\n\n¿Crear \""+data.empresa.trim()+"\" como CLIENTE en el catálogo?")){
           await addDoc(collection(db,"cuentas"),{
             nombre:data.empresa.trim(), contacto:data.contacto||"", email:"", tel:"", rfc:"",
             plan:"", notas:"Creado automáticamente al ganar prospecto "+(editItem?.folio||""),
@@ -11189,7 +11188,7 @@ function Prospeccion(){
   const pipeline=statuses.filter(s=>s!=="Perdido").map(s=>({status:s,color:sc[s],count:items.filter(p=>p.status===s).length,total:items.filter(p=>p.status===s).reduce((a,p)=>a+(p.total||0),0)}));
 
   return(
-    <div className="slide-in" style={{flex:1,overflowY:"auto",padding:"24px 28px",background:"#f1f4fb"}}>
+    <div className="slide-in" style={{flex:1,overflowY:"auto",padding:"24px 28px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
         <div>
@@ -11474,7 +11473,7 @@ function LiveTracking(){
   const rutaSeleccionada = selected?rutas.find(r=>r.id===selected.rutaId):null;
 
   return(
-    <div className="slide-in" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"#f1f4fb"}}>
+    <div className="slide-in" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"#F4F6FA"}}>
       <div className="au" style={{padding:"20px 28px 16px",borderBottom:"1px solid "+BORDER,background:"#fff"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <div>
@@ -11503,7 +11502,7 @@ function LiveTracking(){
           {/* Detalle del chofer seleccionado (estilo Uber) */}
           {selected&&<div style={{padding:"16px 18px",borderBottom:"2px solid "+BORDER,background:"linear-gradient(135deg,"+A+"08,#fff)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10}}>
-              <div style={{fontSize:10,fontWeight:800,color:A,textTransform:"uppercase",letterSpacing:"0.08em"}}>🔴 EN VIVO</div>
+              <div style={{fontSize:10,fontWeight:800,color:A,textTransform:"uppercase",letterSpacing:"0.08em"}}>EN VIVO</div>
               <button onClick={()=>setSelected(null)} className="btn" style={{color:MUTED,fontSize:10,fontWeight:700}}>✕ Cerrar</button>
             </div>
             <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:10}}>
@@ -11708,7 +11707,7 @@ function ChoferLogin({onLogin,toast,setToast}){
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <form onSubmit={handle} className="pi" style={{width:"100%",maxWidth:380,background:"#fff",borderRadius:24,padding:32,boxShadow:"0 32px 80px rgba(0,0,0,.4)"}}>
         <div style={{textAlign:"center",marginBottom:28}}>
-          <div style={{width:64,height:64,borderRadius:18,background:"linear-gradient(135deg,"+A+",#fb923c)",display:"inline-flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:22,color:"#fff",margin:"0 auto 14px"}}>DM</div>
+          <div style={{width:64,height:64,borderRadius:18,background:A,display:"inline-flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:22,color:"#fff",margin:"0 auto 14px"}}>DM</div>
           <h1 style={{fontFamily:DISP,fontWeight:900,fontSize:26,color:TEXT,letterSpacing:"-0.02em"}}>D Movimiento</h1>
           <div style={{fontSize:11,color:MUTED,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",marginTop:3}}>App Chofer</div>
         </div>
@@ -11733,7 +11732,7 @@ function ChoferLogin({onLogin,toast,setToast}){
             <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} style={{width:16,height:16,accentColor:A}}/>
             <span>Mantener sesión iniciada en este dispositivo</span>
           </label>
-          <button type="submit" disabled={loading||!tel||!codigo} className="btn" style={{marginTop:6,background:loading||!tel||!codigo?"#e0e0e0":"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"14px 0",fontFamily:DISP,fontWeight:700,fontSize:15,boxShadow:"0 6px 20px "+A+"30"}}>
+          <button type="submit" disabled={loading||!tel||!codigo} className="btn" style={{marginTop:6,background:loading||!tel||!codigo?"#e0e0e0":A,color:"#fff",borderRadius:12,padding:"14px 0",fontFamily:DISP,fontWeight:700,fontSize:15,boxShadow:"0 6px 20px "+A+"30"}}>
             {loading?"Verificando…":"Ingresar"}
           </button>
           <div style={{fontSize:11,color:MUTED,textAlign:"center",marginTop:6,lineHeight:1.5}}>
@@ -11774,7 +11773,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
           // Notificación nativa del OS (si hay permiso)
           if("Notification" in window&&Notification.permission==="granted"){
             try{
-              new Notification("📦 Nueva ruta asignada",{
+              new Notification("Nueva ruta asignada",{
                 body: r.nombre + (r.cliente?" — "+r.cliente:""),
                 icon: "/icon.svg",
                 badge: "/icon.svg",
@@ -11783,7 +11782,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
               });
             }catch(e){}
           }
-          setToast({msg:"🚚 Nueva ruta: "+r.nombre,type:"ok"});
+          setToast({msg:"Nueva ruta: "+r.nombre,type:"ok"});
         });
       }
       prevRutaIdsRef.current = new Set(items.map(r=>r.id));
@@ -11828,25 +11827,25 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
     let msg = "";
     switch(evento){
       case "setout":
-        msg = `🚚 D Movimiento — ${nombreChofer} salió hacia el punto de carga (${primerPunto}). Sigue en tiempo real: ${trackUrl}`;
+        msg = `D Movimiento — ${nombreChofer} salió hacia el punto de carga (${primerPunto}). Sigue en tiempo real: ${trackUrl}`;
         break;
       case "pickup-arrived":
-        msg = `📍 D Movimiento — ${nombreChofer} llegó a ${primerPunto} y está preparando la carga. Sigue: ${trackUrl}`;
+        msg = `D Movimiento — ${nombreChofer} llegó a ${primerPunto} y está preparando la carga. Sigue: ${trackUrl}`;
         break;
       case "loaded":
-        msg = `📦✅ D Movimiento — Material cargado. En camino a ${extra.nextCity||"el siguiente destino"}. ${trackUrl}`;
+        msg = `D Movimiento — Material cargado. En camino a ${extra.nextCity||"el siguiente destino"}. ${trackUrl}`;
         break;
       case "stop-arrived":
-        msg = `📬 D Movimiento — ${nombreChofer} llegó a ${extra.city||"la parada"} ${extra.stopIdx?"(parada "+extra.stopIdx+")":""}. Tracking: ${trackUrl}`;
+        msg = `D Movimiento — ${nombreChofer} llegó a ${extra.city||"la parada"} ${extra.stopIdx?"(parada "+extra.stopIdx+")":""}. Tracking: ${trackUrl}`;
         break;
       case "stop-delivered":
-        msg = `✅ D Movimiento — Entrega confirmada en ${extra.city||"la parada"}${extra.notas?" · "+extra.notas:""}${extra.fotoURL?" · 📸 con evidencia":""}. ${trackUrl}`;
+        msg = `D Movimiento — Entrega confirmada en ${extra.city||"la parada"}${extra.notas?" · "+extra.notas:""}${extra.fotoURL?" · con evidencia":""}. ${trackUrl}`;
         break;
       case "completed":
-        msg = `🏁 D Movimiento — Ruta "${ruta.nombre}" completada con éxito. Ver detalles y evidencias: ${trackUrl}`;
+        msg = `D Movimiento — Ruta "${ruta.nombre}" completada con éxito. Ver detalles y evidencias: ${trackUrl}`;
         break;
       case "issue":
-        msg = `⚠️ D Movimiento — Incidente en ${extra.city||"la parada"}${extra.tipo?" — "+extra.tipo:""}: ${extra.notas||""}\n${trackUrl}`;
+        msg = `D Movimiento — Incidente en ${extra.city||"la parada"}${extra.tipo?" — "+extra.tipo:""}: ${extra.notas||""}\n${trackUrl}`;
         break;
     }
     const waUrl = `https://wa.me/52${ruta.clienteTel.replace(/\D/g,"")}?text=${encodeURIComponent(msg)}`;
@@ -11872,7 +11871,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
     // Notificación persistente del sistema operativo
     try{
       if("Notification" in window && Notification.permission==="granted"){
-        new Notification("🚚 GPS activo — D Movimiento",{
+        new Notification("GPS activo — D Movimiento",{
           body:"Mantén esta pestaña abierta para transmitir tu ubicación. La pantalla se mantendrá encendida.",
           icon:"/icon.svg",
           tag:"gps-active",
@@ -11902,7 +11901,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
           const now = Date.now();
           if(now-lastGeofenceAlert > 5*60*1000){
             lastGeofenceAlert = now;
-            postAlert(ruta.id,chofer.id,chofer.nombre,"geofence","⚠️ Fuera de zona autorizada de ruta",{lat,lng}).catch(()=>{});
+            postAlert(ruta.id,chofer.id,chofer.nombre,"geofence","Fuera de zona autorizada de ruta",{lat,lng}).catch(()=>{});
           }
         }
       },
@@ -12013,7 +12012,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
         <div style={{display:"flex",alignItems:"center",gap:12}}>
           <div style={{
             width:44,height:44,borderRadius:14,flexShrink:0,
-            background:"linear-gradient(135deg,"+A+",#fb923c)",
+            background:A,
             display:"flex",alignItems:"center",justifyContent:"center",
             fontFamily:DISP,fontWeight:900,fontSize:16,
             boxShadow:"0 0 0 2.5px rgba(249,115,22,.4)"
@@ -12063,7 +12062,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
             boxShadow:"0 8px 32px "+BLUE+"50"
           }}>
             <div style={{fontSize:9,fontWeight:800,letterSpacing:"0.1em",opacity:.75,textTransform:"uppercase",marginBottom:12}}>
-              📅 {horaAhora.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+              {horaAhora.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
             </div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:4}}>
               {[
@@ -12094,7 +12093,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
           {/* TAB: HOY */}
           {tabChofer==="hoy"&&(rutasActivas.length===0
             ?<div style={{background:"#fff",borderRadius:18,padding:"44px 24px",textAlign:"center",boxShadow:"0 2px 16px rgba(12,24,41,.05)"}}>
-              <div style={{fontSize:48,marginBottom:14}}>🌅</div>
+              <div style={{fontSize:48,marginBottom:14}}></div>
               <div style={{fontFamily:DISP,fontWeight:800,fontSize:17,color:TEXT,marginBottom:8}}>Sin rutas para hoy</div>
               <div style={{fontSize:12,color:MUTED,lineHeight:1.6}}>Cuando administración te asigne una ruta,<br/>aparecerá aquí de inmediato</div>
             </div>
@@ -12147,7 +12146,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
                             {(s.pdv>0||s.puntos?.length>0)&&<div style={{fontSize:10,color:MUTED}}>{s.pdv>0&&s.pdv+" PDVs"}{s.puntos?.length>0&&" · "+s.puntos.length+" punto"+(s.puntos.length===1?"":"s")}</div>}
                           </div>
                           <span style={{fontSize:9,color:sc2,fontWeight:700,flexShrink:0}}>
-                            {s.status==="entregado"?"✅":s.status==="llegue"?"📍 En sitio":s.status==="problema"?"⚠️":"⏳"}
+                            {s.status==="entregado"?"":s.status==="llegue"?"En sitio":s.status==="problema"?"":""}
                           </span>
                         </div>
                       );
@@ -12181,7 +12180,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
           {/* TAB: RUTAS ACTIVAS */}
           {tabChofer==="activas"&&(rutasActivas.length===0
             ?<div style={{background:"#fff",borderRadius:18,padding:"44px 24px",textAlign:"center",boxShadow:"0 2px 16px rgba(12,24,41,.05)"}}>
-              <div style={{fontSize:48,marginBottom:14}}>🚚</div>
+              <div style={{fontSize:48,marginBottom:14}}></div>
               <div style={{fontFamily:DISP,fontWeight:800,fontSize:17,color:TEXT,marginBottom:8}}>Sin rutas asignadas</div>
               <div style={{fontSize:12,color:MUTED}}>Contacta a administración para recibir rutas</div>
             </div>
@@ -12240,7 +12239,7 @@ function ChoferDashboard({chofer,onLogout,showT,toast,setToast}){
           {/* TAB: HISTORIAL — agrupado por fecha */}
           {tabChofer==="historial"&&(rutasCompletadas.length===0
             ?<div style={{background:"#fff",borderRadius:18,padding:"44px 24px",textAlign:"center",boxShadow:"0 2px 16px rgba(12,24,41,.05)"}}>
-              <div style={{fontSize:48,marginBottom:14}}>📋</div>
+              <div style={{fontSize:48,marginBottom:14}}></div>
               <div style={{fontFamily:DISP,fontWeight:800,fontSize:17,color:TEXT,marginBottom:8}}>Sin historial aún</div>
               <div style={{fontSize:12,color:MUTED}}>Las rutas completadas aparecerán aquí</div>
             </div>
@@ -12369,7 +12368,7 @@ function ChoferChat({chofer}){
   return(
     <div style={{background:"#fff",borderRadius:14,boxShadow:"0 1px 4px rgba(12,24,41,.04)",overflow:"hidden",display:"flex",flexDirection:"column",height:"calc(100vh - 240px)",minHeight:400}}>
       {/* Header admin */}
-      <div style={{padding:"14px 16px",borderBottom:"1px solid "+BORDER,display:"flex",alignItems:"center",gap:10,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff"}}>
+      <div style={{padding:"14px 16px",borderBottom:"1px solid "+BORDER,display:"flex",alignItems:"center",gap:10,background:A,color:"#fff"}}>
         <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,255,255,.22)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:13}}>DM</div>
         <div style={{flex:1}}>
           <div style={{fontFamily:DISP,fontWeight:800,fontSize:15}}>Administración</div>
@@ -12387,7 +12386,7 @@ function ChoferChat({chofer}){
           const mine = m.from===chofer.id;
           return(
             <div key={m.id} style={{display:"flex",justifyContent:mine?"flex-end":"flex-start",marginBottom:6}}>
-              <div style={{maxWidth:"80%",background:mine?"linear-gradient(135deg,"+A+",#fb923c)":"#fff",color:mine?"#fff":TEXT,padding:"9px 13px",borderRadius:mine?"14px 14px 4px 14px":"14px 14px 14px 4px",boxShadow:"0 1px 3px rgba(12,24,41,.08)",fontSize:13,lineHeight:1.4,wordWrap:"break-word"}}>
+              <div style={{maxWidth:"80%",background:mine?A:"#fff",color:mine?"#fff":TEXT,padding:"9px 13px",borderRadius:mine?"14px 14px 4px 14px":"14px 14px 14px 4px",boxShadow:"0 1px 3px rgba(12,24,41,.08)",fontSize:13,lineHeight:1.4,wordWrap:"break-word"}}>
                 {m.text}
                 <div style={{fontSize:9,opacity:.65,marginTop:4,textAlign:"right"}}>{m.ts?.seconds?new Date(m.ts.seconds*1000).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}):""}</div>
               </div>
@@ -12399,7 +12398,7 @@ function ChoferChat({chofer}){
       {/* Input */}
       <div style={{padding:"10px 12px",borderTop:"1px solid "+BORDER,display:"flex",gap:7,background:"#fafbfd"}}>
         <input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")enviar();}} placeholder="Escribe un mensaje…" style={{flex:1,padding:"10px 13px",border:"1.5px solid "+BD2,borderRadius:10,fontSize:13,background:"#fff"}}/>
-        <button onClick={enviar} disabled={!draft.trim()} className="btn" style={{padding:"0 14px",borderRadius:10,background:draft.trim()?"linear-gradient(135deg,"+A+",#fb923c)":"#e0e0e0",color:"#fff",fontWeight:700,fontSize:13,display:"flex",alignItems:"center"}}><Send size={14}/></button>
+        <button onClick={enviar} disabled={!draft.trim()} className="btn" style={{padding:"0 14px",borderRadius:10,background:draft.trim()?A:"#e0e0e0",color:"#fff",fontWeight:700,fontSize:13,display:"flex",alignItems:"center"}}><Send size={14}/></button>
       </div>
     </div>
   );
@@ -12407,13 +12406,13 @@ function ChoferChat({chofer}){
 
 /* ChoferGastos — registro de combustible, casetas, viáticos con foto del ticket */
 const GASTO_TIPOS = [
-  {id:"gasolina", label:"Gasolina",  emoji:"⛽", color:"#f97316"},
-  {id:"caseta",   label:"Caseta",    emoji:"🛣️", color:"#2563eb"},
-  {id:"comida",   label:"Comida",    emoji:"🍽️", color:"#059669"},
-  {id:"hotel",    label:"Hotel",     emoji:"🏨", color:"#7c3aed"},
-  {id:"estacionamiento",label:"Estacion.",emoji:"🅿️",color:"#0891b2"},
-  {id:"mantenimiento",label:"Taller",emoji:"🔧", color:"#d97706"},
-  {id:"otro",     label:"Otro",      emoji:"📋", color:"#607080"},
+  {id:"gasolina", label:"Gasolina",  emoji:"", color:"#F27B13"},
+  {id:"caseta",   label:"Caseta",    emoji:"", color:"#2563eb"},
+  {id:"comida",   label:"Comida",    emoji:"", color:"#059669"},
+  {id:"hotel",    label:"Hotel",     emoji:"", color:"#7c3aed"},
+  {id:"estacionamiento",label:"Estacion.",emoji:"",color:"#0891b2"},
+  {id:"mantenimiento",label:"Taller",emoji:"", color:"#d97706"},
+  {id:"otro",     label:"Otro",      emoji:"", color:"#607080"},
 ];
 function ChoferGastos({chofer,showT}){
   const [gastos,setGastos]=useState([]);
@@ -12493,7 +12492,7 @@ function ChoferGastos({chofer,showT}){
     <>
       {/* Resumen */}
       <div style={{background:"linear-gradient(135deg,"+AMBER+",#f59e0b)",borderRadius:14,padding:16,marginBottom:12,color:"#fff",boxShadow:"0 4px 16px "+AMBER+"30"}}>
-        <div style={{fontSize:10,fontWeight:800,letterSpacing:"0.08em",textTransform:"uppercase",opacity:.85,marginBottom:8}}>💰 Resumen</div>
+        <div style={{fontSize:10,fontWeight:800,letterSpacing:"0.08em",textTransform:"uppercase",opacity:.85,marginBottom:8}}>Resumen</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
           <div>
             <div style={{fontFamily:MONO,fontSize:22,fontWeight:900,lineHeight:1}}>{fmt(totalHoy)}</div>
@@ -12505,12 +12504,12 @@ function ChoferGastos({chofer,showT}){
           </div>
         </div>
         {pendientes>0&&<div style={{marginTop:10,paddingTop:10,borderTop:"1px solid rgba(255,255,255,.2)",fontSize:11}}>
-          ⏳ {pendientes} pendiente{pendientes===1?"":"s"} de reembolso · {fmt(pendientesMonto)}
+          {pendientes} pendiente{pendientes===1?"":"s"} de reembolso · {fmt(pendientesMonto)}
         </div>}
       </div>
 
       {/* Botón agregar */}
-      {!showForm&&<button onClick={()=>setShowForm(true)} className="btn" style={{width:"100%",padding:"14px 0",borderRadius:12,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",fontFamily:DISP,fontWeight:800,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center",gap:7,boxShadow:"0 4px 16px "+A+"30",marginBottom:12}}>
+      {!showForm&&<button onClick={()=>setShowForm(true)} className="btn" style={{width:"100%",padding:"14px 0",borderRadius:12,background:A,color:"#fff",fontFamily:DISP,fontWeight:800,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center",gap:7,boxShadow:"0 4px 16px "+A+"30",marginBottom:12}}>
         <Plus size={15}/>Registrar gasto nuevo
       </button>}
 
@@ -12565,7 +12564,7 @@ function ChoferGastos({chofer,showT}){
         const t = GASTO_TIPOS.find(x=>x.id===g.tipo)||GASTO_TIPOS[GASTO_TIPOS.length-1];
         const fecha = g.fechaTs?.seconds?new Date(g.fechaTs.seconds*1000).toLocaleDateString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
         const estadoColor = g.estado==="reembolsado"?GREEN:g.estado==="rechazado"?ROSE:AMBER;
-        const estadoLabel = g.estado==="reembolsado"?"✓ Reembolsado":g.estado==="rechazado"?"✕ Rechazado":"⏳ Pendiente";
+        const estadoLabel = g.estado==="reembolsado"?"✓ Reembolsado":g.estado==="rechazado"?"✕ Rechazado":"Pendiente";
         return(
           <div key={g.id} style={{background:"#fff",borderRadius:14,padding:12,marginBottom:8,boxShadow:"0 1px 4px rgba(12,24,41,.04)",display:"flex",alignItems:"center",gap:11,border:"1px solid "+BORDER}}>
             <div style={{width:40,height:40,borderRadius:10,background:t.color+"18",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>{t.emoji}</div>
@@ -12665,7 +12664,7 @@ function ChoferPerfil({chofer,misRutas,rutasCompletadas,onLogout}){
       {/* Checkin / Checkout de jornada */}
       <div style={{background:"#fff",borderRadius:14,padding:14,marginBottom:14,boxShadow:"0 1px 4px rgba(12,24,41,.04)",border:jornadaActiva?"2px solid "+GREEN+"45":"1px solid "+BORDER}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-          <div style={{fontSize:10,fontWeight:800,color:MUTED,letterSpacing:"0.08em",textTransform:"uppercase"}}>⏰ Jornada laboral</div>
+          <div style={{fontSize:10,fontWeight:800,color:MUTED,letterSpacing:"0.08em",textTransform:"uppercase"}}>Jornada laboral</div>
           {jornadaActiva&&<Tag color={GREEN} sm><span className="pulse">● </span>ACTIVA</Tag>}
         </div>
         {jornadaActiva?<>
@@ -12691,22 +12690,22 @@ function ChoferPerfil({chofer,misRutas,rutasCompletadas,onLogout}){
       {/* Stats hero grid */}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
         <div style={{background:"#fff",borderRadius:14,padding:"14px 16px",boxShadow:"0 1px 4px rgba(12,24,41,.04)"}}>
-          <div style={{fontSize:22}}>📦</div>
+          <div style={{fontSize:22}}></div>
           <div style={{fontFamily:MONO,fontSize:26,fontWeight:900,color:A,lineHeight:1,marginTop:4}}>{totalEntregas.toLocaleString()}</div>
           <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.05em",marginTop:3}}>Entregas totales</div>
         </div>
         <div style={{background:"#fff",borderRadius:14,padding:"14px 16px",boxShadow:"0 1px 4px rgba(12,24,41,.04)"}}>
-          <div style={{fontSize:22}}>🏁</div>
+          <div style={{fontSize:22}}></div>
           <div style={{fontFamily:MONO,fontSize:26,fontWeight:900,color:GREEN,lineHeight:1,marginTop:4}}>{rutasCompletadas.length}</div>
           <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.05em",marginTop:3}}>Rutas completadas</div>
         </div>
         <div style={{background:"#fff",borderRadius:14,padding:"14px 16px",boxShadow:"0 1px 4px rgba(12,24,41,.04)"}}>
-          <div style={{fontSize:22}}>🛣️</div>
+          <div style={{fontSize:22}}></div>
           <div style={{fontFamily:MONO,fontSize:26,fontWeight:900,color:BLUE,lineHeight:1,marginTop:4}}>{Math.round(totalKm).toLocaleString()}</div>
           <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.05em",marginTop:3}}>Km recorridos</div>
         </div>
         <div style={{background:"#fff",borderRadius:14,padding:"14px 16px",boxShadow:"0 1px 4px rgba(12,24,41,.04)"}}>
-          <div style={{fontSize:22}}>⏱️</div>
+          <div style={{fontSize:22}}></div>
           <div style={{fontFamily:MONO,fontSize:26,fontWeight:900,color:VIOLET,lineHeight:1,marginTop:4}}>{totalHoras>0?totalHoras.toFixed(1):"0"}</div>
           <div style={{fontSize:10,color:MUTED,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.05em",marginTop:3}}>Horas en ruta</div>
         </div>
@@ -12724,7 +12723,7 @@ function ChoferPerfil({chofer,misRutas,rutasCompletadas,onLogout}){
 
       {/* Mejor día */}
       {mejorDia&&<div style={{background:"linear-gradient(135deg,"+A+"10,"+A+"22)",border:"1px solid "+A+"35",borderRadius:14,padding:14,marginBottom:10}}>
-        <div style={{fontSize:10,fontWeight:800,color:A,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:4}}>🏆 Mejor día</div>
+        <div style={{fontSize:10,fontWeight:800,color:A,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:4}}>Mejor día</div>
         <div style={{fontFamily:DISP,fontWeight:800,fontSize:16,color:TEXT}}>{new Date(mejorDia[0]+"T12:00:00").toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"short"})}</div>
         <div style={{fontSize:12,color:MUTED,marginTop:2}}>{mejorDia[1]} entregas en un solo día</div>
       </div>}
@@ -12751,7 +12750,7 @@ function ChoferRutaCompletada({ruta,siguienteRuta,onIniciarSiguiente,onDescansar
     <div style={{padding:"20px 16px",minHeight:"calc(100vh - 80px)",display:"flex",flexDirection:"column",gap:14}}>
       {/* Hero celebración */}
       <div className="pi" style={{background:"linear-gradient(135deg,"+GREEN+",#10b981)",color:"#fff",borderRadius:20,padding:"32px 22px",textAlign:"center",boxShadow:"0 12px 40px "+GREEN+"55"}}>
-        <div style={{fontSize:54,marginBottom:8,lineHeight:1}}>🎉</div>
+        <div style={{fontSize:54,marginBottom:8,lineHeight:1}}></div>
         <div style={{fontFamily:DISP,fontWeight:900,fontSize:24,letterSpacing:"-0.02em",marginBottom:4}}>¡Ruta completada!</div>
         <div style={{fontSize:13,opacity:.9,marginBottom:16}}>{ruta.nombre}</div>
         <div style={{display:"grid",gridTemplateColumns:duracionMin?"repeat(3,1fr)":"repeat(2,1fr)",gap:10,maxWidth:320,margin:"0 auto"}}>
@@ -12782,7 +12781,7 @@ function ChoferRutaCompletada({ruta,siguienteRuta,onIniciarSiguiente,onDescansar
           <span><Package size={11} style={{display:"inline",marginRight:3,verticalAlign:"text-bottom"}}/>{(siguienteRuta.totalPDV||0).toLocaleString()} PDVs</span>
           {siguienteRuta.totalKm>0&&<span><Globe size={11} style={{display:"inline",marginRight:3,verticalAlign:"text-bottom"}}/>{siguienteRuta.totalKm.toLocaleString()} km</span>}
         </div>
-        <button onClick={onIniciarSiguiente} className="btn" style={{width:"100%",padding:"14px 0",borderRadius:12,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",fontFamily:DISP,fontWeight:800,fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:"0 6px 20px "+A+"40"}}>
+        <button onClick={onIniciarSiguiente} className="btn" style={{width:"100%",padding:"14px 0",borderRadius:12,background:A,color:"#fff",fontFamily:DISP,fontWeight:800,fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",gap:8,boxShadow:"0 6px 20px "+A+"40"}}>
           <Play size={16}/>Iniciar siguiente ruta
         </button>
       </div>
@@ -12807,12 +12806,12 @@ function ChoferRutaCompletada({ruta,siguienteRuta,onIniciarSiguiente,onDescansar
 
 /* Tipos de incidentes con templates de mensaje al cliente */
 const INCIDENT_TYPES = [
-  {id:"ausente",   label:"Cliente ausente",     emoji:"👤", template:"No había quien recibiera el pedido"},
-  {id:"direccion", label:"Dirección incorrecta",emoji:"📍", template:"La dirección proporcionada es incorrecta / no existe"},
-  {id:"acceso",    label:"Acceso restringido",  emoji:"🚫", template:"No se permitió el acceso al lugar de entrega"},
+  {id:"ausente",   label:"Cliente ausente",     emoji:"", template:"No había quien recibiera el pedido"},
+  {id:"direccion", label:"Dirección incorrecta",emoji:"", template:"La dirección proporcionada es incorrecta / no existe"},
+  {id:"acceso",    label:"Acceso restringido",  emoji:"", template:"No se permitió el acceso al lugar de entrega"},
   {id:"devolucion",label:"Devolución",          emoji:"↩️", template:"Cliente rechazó el pedido"},
-  {id:"danado",    label:"Producto dañado",     emoji:"📦", template:"Pedido llegó con daños"},
-  {id:"otro",      label:"Otro",                emoji:"⚠️", template:""},
+  {id:"danado",    label:"Producto dañado",     emoji:"", template:"Pedido llegó con daños"},
+  {id:"otro",      label:"Otro",                emoji:"", template:""},
 ];
 
 function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
@@ -12874,10 +12873,10 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
   const notifyCliente = (tipo, stop, fotoURL="", notas="", incidentLabel="")=>{
     if(!ruta.clienteTel||ruta.clienteTel.replace(/\D/g,"").length!==10) return;
     const trackUrl = `${window.location.origin}/track/${ruta.trackingId||ruta.id}`;
-    const emoji = tipo==="arrival"?"📍":tipo==="delivered"?"✅":tipo==="issue"?"⚠️":"🚚";
+    const emoji = tipo==="arrival"?"":tipo==="delivered"?"":tipo==="issue"?"":"";
     let msg = "";
     if(tipo==="arrival") msg = `${emoji} D Movimiento: El chofer ${chofer.nombre} llegó a ${stop.city}. Puedes verlo en tiempo real: ${trackUrl}`;
-    else if(tipo==="delivered") msg = `${emoji} D Movimiento: Entrega completada en ${stop.city}${notas?" · "+notas:""}${fotoURL?"\n📸 Con evidencia fotográfica.":""}\nVer todo: ${trackUrl}`;
+    else if(tipo==="delivered") msg = `${emoji} D Movimiento: Entrega completada en ${stop.city}${notas?" · "+notas:""}${fotoURL?"\nCon evidencia fotográfica.":""}\nVer todo: ${trackUrl}`;
     else if(tipo==="issue") msg = `${emoji} D Movimiento: Incidencia en ${stop.city}${incidentLabel?" — "+incidentLabel:""}: ${notas}\nTracking: ${trackUrl}`;
     const waUrl = `https://wa.me/52${ruta.clienteTel.replace(/\D/g,"")}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl,"_blank");
@@ -12998,7 +12997,7 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
           const c = s.status==="entregado"?GREEN:s.status==="llegue"?BLUE:s.status==="problema"?ROSE:s.isOrigin?MUTED:A;
           const el = document.createElement("div");
           el.style.cssText = `width:26px;height:26px;border-radius:50%;background:${c};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);color:#fff;font-weight:800;font-size:10px;display:flex;align-items:center;justify-content:center;font-family:${MONO}`;
-          el.textContent = s.isOrigin?"🏠":String(i);
+          el.textContent = s.isOrigin?"":String(i);
           new mapboxgl.Marker(el).setLngLat([p.lng,p.lat]).addTo(m);
           bnds.extend([p.lng,p.lat]);
         });
@@ -13055,9 +13054,9 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
       </div>
 
       {/* Sticky CTA "Próxima parada" — visible siempre hasta completar */}
-      {siguiente&&<div style={{position:"sticky",top:72,zIndex:40,margin:"10px 14px 0",background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:14,padding:"12px 14px",boxShadow:"0 6px 22px "+A+"45",display:"flex",alignItems:"center",gap:10}}>
+      {siguiente&&<div style={{position:"sticky",top:72,zIndex:40,margin:"10px 14px 0",background:A,color:"#fff",borderRadius:14,padding:"12px 14px",boxShadow:"0 6px 22px "+A+"45",display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1,minWidth:0}}>
-          <div style={{fontSize:9,fontWeight:800,letterSpacing:"0.08em",textTransform:"uppercase",opacity:.9,marginBottom:2}}>{siguiente.status==="llegue"?"🎯 En sitio":"🧭 Próxima parada"}</div>
+          <div style={{fontSize:9,fontWeight:800,letterSpacing:"0.08em",textTransform:"uppercase",opacity:.9,marginBottom:2}}>{siguiente.status==="llegue"?"En sitio":"Próxima parada"}</div>
           <div style={{fontWeight:800,fontSize:14,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{siguiente.city}</div>
           <div style={{fontSize:10,opacity:.9,display:"flex",gap:8,flexWrap:"wrap"}}>
             {siguiente.pdv>0&&<span>{siguiente.pdv} PDVs</span>}
@@ -13088,9 +13087,9 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontWeight:700,fontSize:14,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s.city}</div>
                   {s.pdv>0&&<div style={{fontSize:11,color:MUTED}}>{s.pdv} PDVs {tienePuntos?"· "+s.puntos.length+" puntos":""}</div>}
-                  {s.notas&&<div style={{fontSize:11,color:sc,marginTop:2}}>📝 {s.notas}</div>}
+                  {s.notas&&<div style={{fontSize:11,color:sc,marginTop:2}}>{s.notas}</div>}
                 </div>
-                <Tag color={sc} sm>{isOrigen?"Origen":s.status==="entregado"?"✓ Entregado":s.status==="llegue"?"En sitio":s.status==="problema"?"⚠ Problema":"Pendiente"}</Tag>
+                <Tag color={sc} sm>{isOrigen?"Origen":s.status==="entregado"?"✓ Entregado":s.status==="llegue"?"En sitio":s.status==="problema"?"Problema":"Pendiente"}</Tag>
               </div>
               {/* Puntos específicos dentro de la ciudad */}
               {tienePuntos&&<div style={{marginBottom:s.status!=="entregado"?10:0}}>
@@ -13100,7 +13099,7 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{fontWeight:700,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
                       <div style={{fontSize:10,color:MUTED,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.address}</div>
-                      {p.notas&&<div style={{fontSize:11,color:AMBER,background:AMBER+"10",padding:"5px 8px",borderRadius:6,marginTop:5,fontWeight:600,lineHeight:1.4,border:"1px solid "+AMBER+"28"}}>⚠ {p.notas}</div>}
+                      {p.notas&&<div style={{fontSize:11,color:AMBER,background:AMBER+"10",padding:"5px 8px",borderRadius:6,marginTop:5,fontWeight:600,lineHeight:1.4,border:"1px solid "+AMBER+"28"}}>{p.notas}</div>}
                       {p.telContacto&&<button onClick={()=>callTel(p.telContacto)} className="btn" style={{marginTop:4,color:BLUE,background:BLUE+"10",border:"1px solid "+BLUE+"30",borderRadius:6,padding:"3px 8px",fontSize:10,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4}}><Phone size={9}/>{p.telContacto}</button>}
                     </div>
                     {!isOrigen&&<button onClick={()=>openNavigation(s,p)} className="btn" style={{color:"#fff",background:BLUE,borderRadius:7,padding:"6px 10px",fontSize:10,fontWeight:700,display:"flex",alignItems:"center",gap:4,flexShrink:0}}><Navigation size={10}/>Ir</button>}
@@ -13145,11 +13144,11 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
       {/* Sticky bottom controls */}
       <div style={{position:"fixed",bottom:0,left:0,right:0,background:"#fff",borderTop:"1px solid "+BORDER,padding:"10px 14px calc(env(safe-area-inset-bottom,0) + 10px)",display:"flex",gap:8,boxShadow:"0 -4px 16px rgba(12,24,41,.08)",zIndex:50}}>
         <button onClick={async()=>{
-          if(!confirm("⚠️ ENVIAR SOS?\n\nSe notificará al administrador de inmediato con tu ubicación actual. Solo usa esto en emergencia.")) return;
+          if(!confirm("ENVIAR SOS?\n\nSe notificará al administrador de inmediato con tu ubicación actual. Solo usa esto en emergencia.")) return;
           try{navigator.vibrate&&navigator.vibrate([400,100,400]);}catch(e){}
           const coords = myLoc||{lat:0,lng:0};
-          await postAlert(ruta.id,chofer.id,chofer.nombre,"sos","🚨 SOS EMERGENCIA - Chofer solicita ayuda inmediata",{lat:coords.lat,lng:coords.lng,timestamp:Date.now(),critical:true}).catch(()=>{});
-          showT("🚨 SOS enviado al administrador");
+          await postAlert(ruta.id,chofer.id,chofer.nombre,"sos","SOS EMERGENCIA - Chofer solicita ayuda inmediata",{lat:coords.lat,lng:coords.lng,timestamp:Date.now(),critical:true}).catch(()=>{});
+          showT("SOS enviado al administrador");
         }} className="btn" style={{padding:"12px 14px",borderRadius:11,background:"linear-gradient(135deg,#dc2626,#ef4444)",color:"#fff",fontFamily:DISP,fontWeight:900,fontSize:14,display:"flex",alignItems:"center",gap:5,boxShadow:"0 6px 18px #dc262655"}}>
           <AlertCircle size={15}/>SOS
         </button>
@@ -13208,7 +13207,7 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
             <div style={{marginBottom:12}}>
               <div style={{fontSize:10,fontWeight:800,color:MUTED,marginBottom:7,textTransform:"uppercase",letterSpacing:"0.06em"}}>Estado de la mercancía <span style={{color:ROSE}}>*</span></div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-                {[["ok",GREEN,"✅","Sin daños — OK"],["dano",ROSE,"⚠️","Con daños"]].map(([v,c,e,l])=>(
+                {[["ok",GREEN,"","Sin daños — OK"],["dano",ROSE,"","Con daños"]].map(([v,c,e,l])=>(
                   <button key={v} type="button" onClick={()=>setEstadoMerc(v)} className="btn" style={{padding:"12px 10px",borderRadius:11,border:"2px solid "+(estadoMerc===v?c:BD2),background:estadoMerc===v?c+"14":"#fff",color:estadoMerc===v?c:TEXT,fontWeight:800,fontSize:13,display:"flex",alignItems:"center",gap:7,justifyContent:"center"}}>
                     <span>{e}</span>{l}
                   </button>
@@ -13282,7 +13281,7 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
               if(fotoFile2) try{fotoURL2=await uploadEvidencia(fotoFile2);}catch(e){showT("Error foto daño: "+e.message,"err");setSubmitting(false);return;}
               const incident = INCIDENT_TYPES.find(t=>t.id===incidentType);
               const incidentLabel = !isEntrega?(incident?.label||""):"";
-              const danioTag = estadoMerc==="dano"?`⚠ DAÑO: ${danioDesc}`:"";
+              const danioTag = estadoMerc==="dano"?`DAÑO: ${danioDesc}`:"";
               const notasFull = isEntrega
                 ? [receptor?"Recibió: "+receptor:"",danioTag,comentario].filter(Boolean).join(" · ")
                 : [incidentLabel,comentario].filter(Boolean).join(" — ");
@@ -13299,7 +13298,7 @@ function ChoferRutaActiva({ruta,chofer,tracking,onStop,showT}){
                   notifyCliente(isEntrega?"delivered":"issue",modalStop,fotoURL,notatsFinal,incidentLabel);
                 }
               }
-              showT(isEntrega?"✓ Entrega confirmada — evidencia guardada":"⚠ Incidente reportado");
+              showT(isEntrega?"✓ Entrega confirmada — evidencia guardada":"Incidente reportado");
             }catch(e){showT(e.message,"err");}
             setSubmitting(false);
             resetModal();
@@ -13565,9 +13564,9 @@ function ClientTracking({trackingId}){
     if(src) src.setData({type:"Feature",geometry:routeGeometry});
   },[routeGeometry]);
 
-  if(loading) return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#f1f4fb"}}><Skeleton w={220} h={20}/></div>;
+  if(loading) return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#F4F6FA"}}><Skeleton w={220} h={20}/></div>;
   if(notFound) return(
-    <div style={{minHeight:"100vh",background:"#f1f4fb",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+    <div style={{minHeight:"100vh",background:"#F4F6FA",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
       <div style={{textAlign:"center",maxWidth:340}}>
         <AlertCircle size={48} color={ROSE} style={{marginBottom:12}}/>
         <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:22,color:TEXT}}>Ruta no encontrada</h1>
@@ -13583,22 +13582,22 @@ function ClientTracking({trackingId}){
   // Mapea fase + status a un indicador visual estilo Rappi
   const fase = ruta.fase||ruta.status;
   let faseConfig;
-  if(ruta.status==="Completada") faseConfig = {label:"Ruta completada",emoji:"🏁",color:GREEN,sub:"Revisa evidencias abajo"};
-  else if(fase==="camino-a-carga"||ruta.status==="Camino a carga") faseConfig = {label:"Camino al punto de carga",emoji:"🚚",color:VIOLET,sub:"El chofer va en camino a recoger el material"};
-  else if(fase==="cargando"||ruta.status==="Cargando") faseConfig = {label:"Cargando material",emoji:"📦",color:AMBER,sub:"El chofer está cargando la mercancía"};
-  else if(fase==="en-ruta"||ruta.status==="En curso") faseConfig = {label:"En ruta de entrega",emoji:"🚛",color:BLUE,sub:"Material cargado, en camino a destino"};
-  else faseConfig = {label:"Programada",emoji:"📅",color:MUTED,sub:"La ruta aún no ha iniciado"};
+  if(ruta.status==="Completada") faseConfig = {label:"Ruta completada",emoji:"",color:GREEN,sub:"Revisa evidencias abajo"};
+  else if(fase==="camino-a-carga"||ruta.status==="Camino a carga") faseConfig = {label:"Camino al punto de carga",emoji:"",color:VIOLET,sub:"El chofer va en camino a recoger el material"};
+  else if(fase==="cargando"||ruta.status==="Cargando") faseConfig = {label:"Cargando material",emoji:"",color:AMBER,sub:"El chofer está cargando la mercancía"};
+  else if(fase==="en-ruta"||ruta.status==="En curso") faseConfig = {label:"En ruta de entrega",emoji:"",color:BLUE,sub:"Material cargado, en camino a destino"};
+  else faseConfig = {label:"Programada",emoji:"",color:MUTED,sub:"La ruta aún no ha iniciado"};
   const etaEstado = faseConfig.label;
   const estadoColor = faseConfig.color;
   const sc = {Completada:GREEN,"En curso":BLUE,Programada:VIOLET};
 
   return(
-    <div style={{minHeight:"100vh",background:"#f1f4fb",fontFamily:SANS,paddingBottom:20}}>
+    <div style={{minHeight:"100vh",background:"#F4F6FA",fontFamily:SANS,paddingBottom:20}}>
       {/* Header */}
       <div style={{background:"linear-gradient(135deg,#0a1628,#1e293b)",color:"#fff",padding:"22px 20px"}}>
         <div style={{maxWidth:800,margin:"0 auto"}}>
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
-            <div style={{width:36,height:36,borderRadius:11,background:"linear-gradient(135deg,"+A+",#fb923c)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:14}}>DM</div>
+            <div style={{width:36,height:36,borderRadius:11,background:A,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:14}}>DM</div>
             <div>
               <div style={{fontFamily:DISP,fontWeight:800,fontSize:15}}>D Movimiento Tracking</div>
               <div style={{fontSize:10,color:"#ffffff70",fontFamily:MONO,letterSpacing:"0.1em"}}>#{trackingId}</div>
@@ -13654,7 +13653,7 @@ function ClientTracking({trackingId}){
         </div>}
         {/* Leyenda de colores */}
         <div style={{position:"absolute",bottom:10,left:14,right:14,zIndex:10,background:"rgba(255,255,255,.92)",backdropFilter:"blur(6px)",borderRadius:10,padding:"6px 12px",display:"flex",gap:12,fontSize:10,justifyContent:"center"}}>
-          <span style={{display:"flex",alignItems:"center",gap:4}}><div style={{width:8,height:8,borderRadius:"50%",background:A}}/>🚚 Chofer</span>
+          <span style={{display:"flex",alignItems:"center",gap:4}}><div style={{width:8,height:8,borderRadius:"50%",background:A}}/>Chofer</span>
           <span style={{display:"flex",alignItems:"center",gap:4}}><div style={{width:8,height:8,borderRadius:"50%",background:GREEN}}/>Entregado</span>
           <span style={{display:"flex",alignItems:"center",gap:4}}><div style={{width:8,height:8,borderRadius:"50%",background:BLUE}}/>En sitio</span>
           <span style={{display:"flex",alignItems:"center",gap:4}}><div style={{width:8,height:8,borderRadius:"50%",background:A}}/>Pendiente</span>
@@ -13692,11 +13691,11 @@ function ClientTracking({trackingId}){
                   <div style={{fontWeight:700,fontSize:14}}>{s.city}</div>
                   {s.pdv>0&&<div style={{fontSize:11,color:MUTED}}>{s.pdv} PDVs</div>}
                 </div>
-                <Tag color={color} sm>{isOrigen?"Origen":st?.status==="entregado"?"✓ Entregado":st?.status==="llegue"?"En sitio":st?.status==="problema"?"⚠ Problema":"Pendiente"}</Tag>
+                <Tag color={color} sm>{isOrigen?"Origen":st?.status==="entregado"?"✓ Entregado":st?.status==="llegue"?"En sitio":st?.status==="problema"?"Problema":"Pendiente"}</Tag>
               </div>
               {st&&(st.receptor||st.notas||st.fotoURL)&&<div style={{background:"#f8fafd",borderRadius:10,padding:"10px 12px",marginBottom:8,marginTop:6}}>
                 {st.receptor&&<div style={{fontSize:12}}><strong>Recibió:</strong> {st.receptor}</div>}
-                {st.notas&&<div style={{fontSize:12,color:MUTED,marginTop:3}}>📝 {st.notas}</div>}
+                {st.notas&&<div style={{fontSize:12,color:MUTED,marginTop:3}}>{st.notas}</div>}
                 {st.ts&&<div style={{fontSize:10,color:MUTED,fontFamily:MONO,marginTop:4}}>{new Date(st.ts).toLocaleString("es-MX",{dateStyle:"short",timeStyle:"short"})}</div>}
                 {st.fotoURL&&<button onClick={()=>setPhotoModal(st.fotoURL)} className="btn" style={{marginTop:8,display:"flex",alignItems:"center",gap:6,background:A+"10",border:"1.5px solid "+A+"30",color:A,borderRadius:8,padding:"6px 12px",fontSize:11,fontWeight:700}}><Camera size={12}/>Ver evidencia</button>}
               </div>}
@@ -13716,7 +13715,7 @@ function ClientTracking({trackingId}){
         })}
 
         <div style={{textAlign:"center",marginTop:20,padding:"16px",color:MUTED,fontSize:10,borderTop:"1px solid "+BORDER+"60"}}>
-          🚚 D Movimiento Logistics · Actualización en tiempo real
+          D Movimiento Logistics · Actualización en tiempo real
         </div>
       </div>
 
@@ -13785,7 +13784,7 @@ function GastosAdmin(){
   };
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22,flexWrap:"wrap",gap:10}}>
         <div>
@@ -13832,7 +13831,7 @@ function GastosAdmin(){
             const t = GASTO_TIPOS.find(x=>x.id===g.tipo)||GASTO_TIPOS[GASTO_TIPOS.length-1];
             const fecha = g.fechaTs?.seconds?new Date(g.fechaTs.seconds*1000).toLocaleDateString("es-MX",{day:"2-digit",month:"short",year:"2-digit"}):"—";
             const estadoColor = g.estado==="reembolsado"?GREEN:g.estado==="rechazado"?ROSE:AMBER;
-            const estadoLabel = g.estado==="reembolsado"?"✓ Reembolsado":g.estado==="rechazado"?"✕ Rechazado":"⏳ Pendiente";
+            const estadoLabel = g.estado==="reembolsado"?"✓ Reembolsado":g.estado==="rechazado"?"✕ Rechazado":"Pendiente";
             return(
               <tr key={g.id} className="fr" style={{borderBottom:"1px solid "+BORDER}}>
                 <td style={{padding:"10px 12px",fontSize:12,whiteSpace:"nowrap"}}>{fecha}</td>
@@ -13938,7 +13937,7 @@ function JornadasAdmin(){
   };
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22,flexWrap:"wrap",gap:10}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Jornadas & Horas Trabajadas</h1>
@@ -13974,7 +13973,7 @@ function JornadasAdmin(){
       <div className="g2-side">
         {/* Ranking por chofer */}
         <div style={{background:"#fff",border:"1px solid "+BORDER,borderRadius:15,padding:18,height:"fit-content"}}>
-          <div style={{fontFamily:DISP,fontWeight:700,fontSize:15,marginBottom:14}}>🏆 Horas por chofer</div>
+          <div style={{fontFamily:DISP,fontWeight:700,fontSize:15,marginBottom:14}}>Horas por chofer</div>
           {ranking.length===0?<div style={{padding:20,textAlign:"center",color:MUTED,fontSize:12}}>Sin datos en el rango</div>
           :ranking.map((r,i)=>{
             const maxH = ranking[0].horas||1;
@@ -14030,25 +14029,25 @@ function AlertasCentro({setView}){
   useEffect(()=>suscribirAlertas(x=>{setItems(x);setLoad(false);},{historial:300}),[]);
 
   const ALERT_META = {
-    sos:      {color:"#dc2626",icon:"🚨",label:"SOS EMERGENCIA",priority:1},
-    geofence: {color:ROSE,icon:"📍",label:"Fuera de zona",priority:2},
-    issue:    {color:AMBER,icon:"⚠️",label:"Problema en parada",priority:3},
-    arrival:  {color:BLUE,icon:"📬",label:"Llegada",priority:5},
-    delivered:{color:GREEN,icon:"✅",label:"Entrega",priority:5},
+    sos:      {color:"#dc2626",icon:"",label:"SOS EMERGENCIA",priority:1},
+    geofence: {color:ROSE,icon:"",label:"Fuera de zona",priority:2},
+    issue:    {color:AMBER,icon:"",label:"Problema en parada",priority:3},
+    arrival:  {color:BLUE,icon:"",label:"Llegada",priority:5},
+    delivered:{color:GREEN,icon:"",label:"Entrega",priority:5},
     start:    {color:VIOLET,icon:"▶️",label:"Ruta iniciada",priority:6},
-    complete: {color:GREEN,icon:"🏁",label:"Ruta completada",priority:6},
+    complete: {color:GREEN,icon:"",label:"Ruta completada",priority:6},
     /* Vigilante (servidor, cada 5 min): se resuelven solas cuando la situación se atiende. */
-    cierre_fuera_de_punto:{color:ROSE,icon:"📍",label:"Entrega cerrada lejos del punto",priority:2},
-    ubicacion_simulada:{color:ROSE,icon:"🛰️",label:"Ubicación falsa en el teléfono",priority:2},
-    velocidad_imposible:{color:ROSE,icon:"⚡",label:"Velocidad imposible",priority:2},
-    dispositivo_no_autorizado:{color:ROSE,icon:"📱",label:"Teléfono no autorizado",priority:2},
-    reloj_adelantado:{color:AMBER,icon:"🕒",label:"Hora del teléfono mal",priority:4},
-    incidencia:{color:AMBER,icon:"⚠️",label:"Problema en la entrega",priority:3},
-    solicitud_sin_respuesta:{color:ROSE,icon:"⏱️",label:"Solicitud sin responder",priority:2},
-    cotizacion_por_aprobar: {color:AMBER,icon:"💲",label:"Cotización por aprobar",priority:3},
-    cotizacion_sin_enviar:  {color:AMBER,icon:"📤",label:"Cotización aprobada sin enviar",priority:3},
-    servicio_sin_asignar:   {color:ROSE,icon:"🚚",label:"Servicio de hoy sin asignar",priority:2},
-    conector_sin_senal:     {color:ROSE,icon:"📡",label:"Conector sin señal",priority:2},
+    cierre_fuera_de_punto:{color:ROSE,icon:"",label:"Entrega cerrada lejos del punto",priority:2},
+    ubicacion_simulada:{color:ROSE,icon:"",label:"Ubicación falsa en el teléfono",priority:2},
+    velocidad_imposible:{color:ROSE,icon:"",label:"Velocidad imposible",priority:2},
+    dispositivo_no_autorizado:{color:ROSE,icon:"",label:"Teléfono no autorizado",priority:2},
+    reloj_adelantado:{color:AMBER,icon:"",label:"Hora del teléfono mal",priority:4},
+    incidencia:{color:AMBER,icon:"",label:"Problema en la entrega",priority:3},
+    solicitud_sin_respuesta:{color:ROSE,icon:"",label:"Solicitud sin responder",priority:2},
+    cotizacion_por_aprobar: {color:AMBER,icon:"",label:"Cotización por aprobar",priority:3},
+    cotizacion_sin_enviar:  {color:AMBER,icon:"",label:"Cotización aprobada sin enviar",priority:3},
+    servicio_sin_asignar:   {color:ROSE,icon:"",label:"Servicio de hoy sin asignar",priority:2},
+    conector_sin_senal:     {color:ROSE,icon:"",label:"Conector sin señal",priority:2},
   };
   const VISTA_REF = {solicitudes:"solicitudes",cotizaciones_logistica:"cotizaciones",servicios:"servicios",sistema:"reportesOperacion"};
 
@@ -14075,7 +14074,7 @@ function AlertasCentro({setView}){
   };
 
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       <div className="au" style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22,flexWrap:"wrap",gap:10}}>
         <div>
           <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Centro de Alertas</h1>
@@ -14090,7 +14089,7 @@ function AlertasCentro({setView}){
       {sosActivas.length>0&&<div style={{marginBottom:18}}>
         {sosActivas.map(a=>(
           <div key={a.id} style={{background:"linear-gradient(135deg,#dc2626,#ef4444)",color:"#fff",borderRadius:14,padding:"16px 20px",marginBottom:10,boxShadow:"0 8px 30px #dc262655",display:"flex",alignItems:"center",gap:14}} className="pulse">
-            <div style={{fontSize:32}}>🚨</div>
+            <div style={{fontSize:32}}></div>
             <div style={{flex:1}}>
               <div style={{fontFamily:DISP,fontWeight:900,fontSize:16,letterSpacing:"-0.02em"}}>SOS EMERGENCIA ACTIVA</div>
               <div style={{fontSize:13,opacity:.95,marginTop:2}}>Chofer: <strong>{a.choferNombre}</strong> · {a.ts?.seconds?ago(a.ts.seconds):"ahora"}</div>
@@ -14108,7 +14107,7 @@ function AlertasCentro({setView}){
 
       {/* Filtros */}
       <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:14}}>
-        {[["todas","Todas"],["operacion","⏱️ Operación"],["criticas","⚠️ Críticas"],["sos","🚨 SOS"],["geofence","📍 Fuera zona"],["issue","⚠️ Problemas"],["arrival","📬 Llegadas"],["delivered","✅ Entregas"],["start","▶️ Inicios"],["complete","🏁 Finales"]].map(([v,l])=>(
+        {[["todas","Todas"],["operacion","Operación"],["criticas","Críticas"],["sos","SOS"],["geofence","Fuera zona"],["issue","Problemas"],["arrival","Llegadas"],["delivered","Entregas"],["start","▶️ Inicios"],["complete","Finales"]].map(([v,l])=>(
           <button key={v} onClick={()=>setFiltro(v)} className="btn" style={{padding:"6px 13px",borderRadius:9,border:"1.5px solid "+(filtro===v?A:BD2),background:filtro===v?A+"10":"#fff",color:filtro===v?A:MUTED,fontWeight:filtro===v?700:500,fontSize:11,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
@@ -14122,7 +14121,7 @@ function AlertasCentro({setView}){
           const atend = a.atendida;
           return(
             <div key={a.id} style={{padding:"14px 18px",borderBottom:i<filtered.length-1?"1px solid "+BORDER:"none",display:"flex",alignItems:"flex-start",gap:12,background:atend?"#fafbfd":"#fff",opacity:atend?.7:1}}>
-              <div style={{width:38,height:38,borderRadius:10,background:meta.color+"14",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>{meta.icon}</div>
+              <div style={{width:38,height:38,borderRadius:10,background:meta.color+"14",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}><AlertCircle size={17} color={meta.color}/></div>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
                   <span style={{fontWeight:700,fontSize:13,color:meta.color}}>{meta.label}</span>
@@ -14131,7 +14130,7 @@ function AlertasCentro({setView}){
                   {atend&&<Tag color={GREEN} sm>✓ Atendida</Tag>}
                 </div>
                 {a.message&&<div style={{fontSize:12,color:TEXT,marginTop:3}}>{a.message}</div>}
-                {a.data?.lat&&a.data?.lng&&<div style={{fontSize:10,fontFamily:MONO,color:MUTED,marginTop:2}}>📍 {a.data.lat.toFixed(5)}, {a.data.lng.toFixed(5)}</div>}
+                {a.data?.lat&&a.data?.lng&&<div style={{fontSize:10,fontFamily:MONO,color:MUTED,marginTop:2}}>{a.data.lat.toFixed(5)}, {a.data.lng.toFixed(5)}</div>}
               </div>
               <div style={{display:"flex",gap:5,flexShrink:0}}>
                 {a.data?.lat&&a.data?.lng&&<button onClick={()=>abrirUbicacion(a)} className="btn" style={{padding:"5px 10px",borderRadius:7,background:BLUE+"10",border:"1px solid "+BLUE+"30",color:BLUE,fontSize:11,fontWeight:700}}>Mapa</button>}
@@ -14214,7 +14213,7 @@ function ChatCentro(){
   };
 
   return(
-    <div style={{flex:1,display:"flex",flexDirection:"column",padding:"24px 28px",background:"#f1f4fb",minHeight:0}}>
+    <div style={{flex:1,display:"flex",flexDirection:"column",padding:"24px 28px",background:"#F4F6FA",minHeight:0}}>
       <div className="au" style={{marginBottom:16}}>
         <h1 style={{fontFamily:DISP,fontWeight:800,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Chat interno</h1>
         <p style={{color:MUTED,fontSize:13,marginTop:3}}>Mensajería directa con choferes · Tiempo real · Sin WhatsApp</p>
@@ -14263,8 +14262,8 @@ function ChatCentro(){
                 const mine = m.from==="admin";
                 return(
                   <div key={m.id} style={{display:"flex",justifyContent:mine?"flex-end":"flex-start",marginBottom:6}}>
-                    <div style={{maxWidth:"70%",background:mine?"linear-gradient(135deg,"+A+",#fb923c)":"#fff",color:mine?"#fff":TEXT,padding:"9px 13px",borderRadius:mine?"14px 14px 4px 14px":"14px 14px 14px 4px",boxShadow:"0 1px 3px rgba(12,24,41,.08)",fontSize:13,lineHeight:1.4,wordWrap:"break-word"}}>
-                      {m.rutaNombre&&<div style={{fontSize:9,fontWeight:800,opacity:.75,marginBottom:3,letterSpacing:"0.05em",textTransform:"uppercase"}}>📍 {m.rutaNombre}</div>}
+                    <div style={{maxWidth:"70%",background:mine?A:"#fff",color:mine?"#fff":TEXT,padding:"9px 13px",borderRadius:mine?"14px 14px 4px 14px":"14px 14px 14px 4px",boxShadow:"0 1px 3px rgba(12,24,41,.08)",fontSize:13,lineHeight:1.4,wordWrap:"break-word"}}>
+                      {m.rutaNombre&&<div style={{fontSize:9,fontWeight:800,opacity:.75,marginBottom:3,letterSpacing:"0.05em",textTransform:"uppercase"}}>{m.rutaNombre}</div>}
                       {m.text}
                       <div style={{fontSize:9,opacity:.65,marginTop:4,textAlign:"right"}}>{m.ts?.seconds?new Date(m.ts.seconds*1000).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}):""}</div>
                     </div>
@@ -14275,7 +14274,7 @@ function ChatCentro(){
             </div>
             <div style={{padding:"10px 14px",borderTop:"1px solid "+BORDER,display:"flex",gap:8,background:"#fafbfd"}}>
               <input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")enviar();}} placeholder="Escribe un mensaje…" style={{flex:1,padding:"10px 14px",border:"1.5px solid "+BD2,borderRadius:10,fontSize:13,background:"#fff"}}/>
-              <button onClick={enviar} disabled={!draft.trim()} className="btn" style={{padding:"0 18px",borderRadius:10,background:draft.trim()?"linear-gradient(135deg,"+A+",#fb923c)":"#e0e0e0",color:"#fff",fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:6}}><Send size={14}/>Enviar</button>
+              <button onClick={enviar} disabled={!draft.trim()} className="btn" style={{padding:"0 18px",borderRadius:10,background:draft.trim()?A:"#e0e0e0",color:"#fff",fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:6}}><Send size={14}/>Enviar</button>
             </div>
           </>:<div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",color:MUTED,fontSize:13,textAlign:"center",padding:40}}>
             <div>
@@ -14372,7 +14371,7 @@ class ErrorBoundary extends Component{
       return(
         <div style={{minHeight:"100vh",background:"#fff7ed",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
           <div style={{background:"#fff",borderRadius:16,padding:28,maxWidth:520,width:"100%",boxShadow:"0 8px 32px rgba(0,0,0,.1)"}}>
-            <div style={{fontSize:28,marginBottom:8}}>⚠️</div>
+            <div style={{fontSize:28,marginBottom:8}}></div>
             <div style={{fontWeight:800,fontSize:18,color:"#dc2626",marginBottom:8}}>Error al cargar la app</div>
             <div style={{fontFamily:"monospace",fontSize:12,background:"#fef2f2",borderRadius:8,padding:12,color:"#991b1b",wordBreak:"break-all",marginBottom:12}}>
               {this.state.err?.toString()}
@@ -14393,14 +14392,14 @@ class ErrorBoundary extends Component{
 
 /* ── Pantalla de login para oficina ── */
 /* Dentro de la app nativa Google no deja iniciar sesión (lo bloquea por seguridad en apps):
-   la oficina entra con su correo y la contraseña que creó en "📱 Activar la app en mi celular". */
+   la oficina entra con su correo y la contraseña que creó en "Activar la app en mi celular". */
 function LoginApp(){
   const [correo,setCorreo]=useState(""),[clave,setClave]=useState(""),[ver,setVer]=useState(false),[err,setErr]=useState(""),[cargando,setCargando]=useState(false);
   const entrar=async()=>{
     if(!correo.trim()||!clave){setErr("Escribe tu correo y tu contraseña.");return;}
     setCargando(true);setErr("");
     try{await signInWithEmailAndPassword(auth,correo.trim(),clave);}
-    catch(e){setErr(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(e.code||"")?"Correo o contraseña incorrectos. Si es tu primera vez, crea tu contraseña desde Chrome: Operación → 📱 Activar la app en mi celular.":/too-many/.test(e.code||"")?"Demasiados intentos. Espera unos minutos.":"No se pudo entrar. Revisa tu señal.");setCargando(false);}
+    catch(e){setErr(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(e.code||"")?"Correo o contraseña incorrectos. Si es tu primera vez, crea tu contraseña desde Chrome: Operación → Activar la app en mi celular.":/too-many/.test(e.code||"")?"Demasiados intentos. Espera unos minutos.":"No se pudo entrar. Revisa tu señal.");setCargando(false);}
   };
   const caja={width:"100%",border:"2px solid #d6deea",borderRadius:14,padding:"14px 14px",fontSize:17,fontFamily:"inherit",boxSizing:"border-box",marginBottom:12};
   return(
@@ -14415,7 +14414,7 @@ function LoginApp(){
         </div>
         {err&&<div style={{color:"#b91c1c",fontWeight:700,fontSize:14,marginBottom:10}}>{err}</div>}
         <button onClick={entrar} disabled={cargando} style={{width:"100%",border:0,borderRadius:16,padding:"16px 0",fontSize:18,fontWeight:900,color:"#fff",background:"#F27B13"}}>{cargando?"Entrando…":"Entrar"}</button>
-        <a href="/chofer" style={{display:"block",textAlign:"center",marginTop:18,color:"#042552",fontWeight:800,fontSize:15}}>🚚 Soy chofer</a>
+        <a href="/chofer" style={{display:"block",textAlign:"center",marginTop:18,color:"#042552",fontWeight:800,fontSize:15}}>Soy chofer</a>
       </div>
     </div>);
 }
@@ -14558,7 +14557,7 @@ function PinScreen({userProfile,onVerified,onBack}){
 
         {/* Aviso de creación obligatoria (perfil sin PIN) */}
         {creando&&<div style={{background:AMBER+"12",border:"1.5px solid "+AMBER+"40",borderRadius:12,padding:"11px 14px",marginBottom:14,fontSize:12,color:TEXT,lineHeight:1.5}}>
-          <strong style={{color:AMBER}}>🔐 Primera vez:</strong> tu perfil no tiene contraseña. Crea una ahora (mínimo 6 caracteres) — se te pedirá confirmar identidad con tu cuenta Google.
+          <strong style={{color:AMBER}}>Primera vez:</strong> tu perfil no tiene contraseña. Crea una ahora (mínimo 6 caracteres) — se te pedirá confirmar identidad con tu cuenta Google.
           <div style={{marginTop:6,fontSize:11,color:MUTED}}>¿Tu perfil no tiene cuenta Google asociada? Pide al administrador que te asigne una contraseña en <strong>Usuarios &amp; Roles</strong>.</div>
         </div>}
 
@@ -14769,7 +14768,7 @@ function Usuarios(){
   };
   const initials=(nombre)=>(nombre||"?").split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();
   return(
-    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#f1f4fb"}}>
+    <div style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"#F4F6FA"}}>
       {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
       <div className="au" style={{marginBottom:22}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
@@ -14784,7 +14783,7 @@ function Usuarios(){
         </div>
       </div>
 
-      <button onClick={()=>setShowNew(v=>!v)} className="btn" style={{display:"flex",alignItems:"center",gap:7,background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:12,padding:"10px 16px",fontWeight:700,fontSize:13,border:"none",cursor:"pointer",marginBottom:16,boxShadow:"0 4px 14px "+A+"30"}}>
+      <button onClick={()=>setShowNew(v=>!v)} className="btn" style={{display:"flex",alignItems:"center",gap:7,background:A,color:"#fff",borderRadius:12,padding:"10px 16px",fontWeight:700,fontSize:13,border:"none",cursor:"pointer",marginBottom:16,boxShadow:"0 4px 14px "+A+"30"}}>
         <Plus size={14}/>{showNew?"Cancelar":"Nuevo perfil"}
       </button>
       {showNew&&(
@@ -14806,11 +14805,11 @@ function Usuarios(){
                 <option value="operaciones">operaciones</option>
               </select>
             </div>
-            <button onClick={crearPerfil} disabled={savingNew} className="btn" style={{padding:"8px 16px",borderRadius:9,background:savingNew?"#f5f5f5":"linear-gradient(135deg,"+A+",#fb923c)",color:savingNew?"#999":"#fff",fontSize:13,fontWeight:700,cursor:savingNew?"wait":"pointer",border:"none",flexShrink:0}}>
+            <button onClick={crearPerfil} disabled={savingNew} className="btn" style={{padding:"8px 16px",borderRadius:9,background:savingNew?"#f5f5f5":A,color:savingNew?"#999":"#fff",fontSize:13,fontWeight:700,cursor:savingNew?"wait":"pointer",border:"none",flexShrink:0}}>
               {savingNew?"Creando…":"Crear"}
             </button>
           </div>
-          <div style={{fontSize:11,color:MUTED,marginTop:10}}>💡 Después de crear el perfil, asigna una contraseña desde las tarjetas de abajo.</div>
+          <div style={{fontSize:11,color:MUTED,marginTop:10}}>Después de crear el perfil, asigna una contraseña desde las tarjetas de abajo.</div>
         </div>
       )}
 
@@ -15109,7 +15108,7 @@ export default function App(){
     return <><style>{CSS}</style>
       <div style={{minHeight:"100vh",background:"linear-gradient(135deg,#0a1628,#0f2040)",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
         <div style={{background:"#fff",borderRadius:22,padding:"38px 32px",maxWidth:400,textAlign:"center"}}>
-          <div style={{fontSize:44,marginBottom:12}}>⏳</div>
+          <div style={{fontSize:44,marginBottom:12}}></div>
           <div style={{fontFamily:DISP,fontWeight:800,fontSize:20,marginBottom:8}}>Cuenta pendiente de aprobación</div>
           <div style={{fontSize:13,color:MUTED,lineHeight:1.6,marginBottom:6}}>Hola <strong>{pendingProfile.nombre||pendingProfile.email}</strong>. Tu acceso fue registrado pero un administrador debe activarlo en <strong>Usuarios &amp; Roles</strong>.</div>
           <div style={{fontSize:12,color:MUTED,marginBottom:20}}>Avísale a Iván o Erika para que te activen.</div>
@@ -15202,7 +15201,7 @@ export default function App(){
     <><style>{CSS}</style>
       <ErrorBoundary>
         {saliendoDia&&<Suspense fallback={null}><CheckOficinaVista app={fbApp} usuario={{uid:authUser.uid,nombre:userProfile.nombre||""}} modo="salida" onCerrar={()=>setSaliendoDia(false)} onListo={()=>setSaliendoDia(false)}/></Suspense>}
-        <div style={{display:"flex",minHeight:"100vh",background:"#f1f4fb",color:TEXT,fontFamily:SANS}}>
+        <div style={{display:"flex",minHeight:"100vh",background:"#F4F6FA",color:TEXT,fontFamily:SANS}}>
           {sidebarOpen&&<div className="mobile-backdrop" onClick={()=>setSidebarOpen(false)}/>}
           <Sidebar onBuscar={()=>setSearchOpen(true)} view={view} setView={v=>{
             /* Al elegir algo en el menú se suelta lo que venía de otra pantalla (una solicitud
@@ -15220,9 +15219,9 @@ export default function App(){
         </div>
         {searchOpen&&<SearchPalette rol={rol} cots={cots} facts={facts} rutas={rutas} clientes={clientes} entregas={entregas} onSelect={v=>setView(v)} onClose={()=>setSearchOpen(false)}/>}
         {showInstallBanner&&installPrompt&&<div style={{position:"fixed",bottom:16,right:16,zIndex:200,background:"#fff",borderRadius:14,padding:"14px 18px",boxShadow:"0 16px 50px rgba(12,24,41,.2)",border:"1.5px solid "+A+"30",display:"flex",alignItems:"center",gap:12,maxWidth:380}}>
-          <div style={{width:40,height:40,borderRadius:11,background:"linear-gradient(135deg,"+A+",#fb923c)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:14,color:"#fff",flexShrink:0}}>DM</div>
+          <div style={{width:40,height:40,borderRadius:11,background:A,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:DISP,fontWeight:900,fontSize:14,color:"#fff",flexShrink:0}}>DM</div>
           <div style={{flex:1}}><div style={{fontWeight:700,fontSize:13}}>Instalar app D Movimiento</div><div style={{fontSize:11,color:MUTED}}>Acceso rápido desde tu home screen</div></div>
-          <button onClick={async()=>{installPrompt.prompt();const r=await installPrompt.userChoice;if(r.outcome==="accepted")localStorage.setItem("dmov_install_dismissed","1");setShowInstallBanner(false);setInstallPrompt(null);}} className="btn" style={{background:"linear-gradient(135deg,"+A+",#fb923c)",color:"#fff",borderRadius:9,padding:"8px 14px",fontSize:12,fontWeight:700}}>Instalar</button>
+          <button onClick={async()=>{installPrompt.prompt();const r=await installPrompt.userChoice;if(r.outcome==="accepted")localStorage.setItem("dmov_install_dismissed","1");setShowInstallBanner(false);setInstallPrompt(null);}} className="btn" style={{background:A,color:"#fff",borderRadius:9,padding:"8px 14px",fontSize:12,fontWeight:700}}>Instalar</button>
           <button onClick={()=>{localStorage.setItem("dmov_install_dismissed","1");setShowInstallBanner(false);}} className="btn" style={{color:MUTED,fontSize:10}}>✕</button>
         </div>}
       </ErrorBoundary>

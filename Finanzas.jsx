@@ -175,8 +175,8 @@ function Cobranza({ d, esAdmin, db }){
             {esAdmin && <td><button className="boton" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => setCobrando(cobrando === x.id ? "" : x.id)}>Registrar cobro</button></td>}</tr>)}</tbody></table>
         {c.fs.filter(x => x.id === cobrando).map(x => <RegistrarCobro key={x.id} db={db} factura={x.f} pagado={pagadoDe(x.id)} onListo={m => { setCobrando(""); if(m) setAviso(m); }}/>)}
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <a className="boton" style={{ textDecoration: "none" }} href={`mailto:${mail}?subject=${encodeURIComponent(ec.asunto)}&body=${encodeURIComponent(ec.cuerpo)}`}>✉️ Mandar estado de cuenta{mail ? "" : " (sin correo)"}</a>
-          <button className="boton" onClick={() => navigator.clipboard?.writeText(ec.cuerpo).then(() => setAviso("✓ Estado de cuenta copiado: pégalo en WhatsApp o en el correo."))}>📋 Copiar para WhatsApp</button></div>
+          <a className="boton" style={{ textDecoration: "none" }} href={`mailto:${mail}?subject=${encodeURIComponent(ec.asunto)}&body=${encodeURIComponent(ec.cuerpo)}`}>Mandar estado de cuenta{mail ? "" : " (sin correo)"}</a>
+          <button className="boton" onClick={() => navigator.clipboard?.writeText(ec.cuerpo).then(() => setAviso("✓ Estado de cuenta copiado: pégalo en WhatsApp o en el correo."))}>Copiar para WhatsApp</button></div>
       </div>; })}
     {ver === "conciliacion" && (conc ? <div className="card">
       <b>Sistema contra contabilidad al {fechaCorta(d.cierre.corte)}</b>

@@ -56,7 +56,7 @@ export default function HistorialRutas({ db }){
           <select style={{ ...caja, width: "auto" }} value={chofer} onChange={e => setChofer(e.target.value)}>
             <option value="">Todos los choferes</option>{choferes.map(c => <option key={c} value={c}>{c}</option>)}</select>
           <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}><input type="checkbox" checked={soloSinFactura} onChange={e => setSoloSinFactura(e.target.checked)}/> Solo sin factura</label>
-          <button onClick={descargar} style={{ ...boton(BLUE, false), marginLeft: "auto" }}>⬇️ Descargar (Excel)</button>
+          <button onClick={descargar} style={{ ...boton(BLUE, false), marginLeft: "auto" }}>Descargar (Excel)</button>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, marginBottom: 16 }}>

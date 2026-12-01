@@ -56,7 +56,7 @@ describe("aviso a operaciones: chofer trabajando sin ruta", () => {
   });
   it("le llega a operaciones (Ilse) y al director", () => {
     expect(coleccionDeAlerta("chofer_sin_ruta")).toBe("alertas");
-    expect(avisoDeAlerta({ id: "z", type: "chofer_sin_ruta", choferNombre: "Israel", message: "Israel hizo check-in…" })).toMatchObject({ title: "🚚 Chofer sin ruta: regístrala", soloDirector: false });
+    expect(avisoDeAlerta({ id: "z", type: "chofer_sin_ruta", choferNombre: "Israel", message: "Israel hizo check-in…" })).toMatchObject({ title: "Chofer sin ruta: regístrala", soloDirector: false });
   });
 });
 
@@ -110,7 +110,7 @@ describe("reportes al teléfono del director", () => {
     expect(t).toContain("08:10");
     expect(t).toContain("placas KV1043A");
     expect(textoReporte({ type: "cotizacion_por_aprobar", msg: "x" })).toBe("");
-    expect(textoReporte({ type: "checkout_registrado", msg: "🏁 Salida de Elías" })).not.toMatch(/🏁/);
+    expect(textoReporte({ type: "checkout_registrado", msg: "\u{1F3C1} Salida de Elías" })).not.toMatch(/\u{1F3C1}/u);
   });
   it("inicio y fin de ruta son del director; operaciones no los recibe", () => {
     expect(colAl("ruta_iniciada")).toBe("alertas_director");

@@ -1,4 +1,4 @@
-/* 📺 TABLERO EN VIVO · el cronograma del día de toda la operación en una sola pantalla:
+/* TABLERO EN VIVO · el cronograma del día de toda la operación en una sola pantalla:
    cada ruta en su línea de tiempo (salida, paradas con hora pactada contra hora real, la raya de "ahora"),
    lo que va tarde en este momento, lo que sigue y los próximos días. Se actualiza solo.
    Sin montos. La lógica vive en cronograma.ts. */
@@ -19,9 +19,9 @@ const retraso = m => m === null || m === undefined ? "" : m > 0 ? `${dur(m)} tar
 const ESTILO = {
   a_tiempo:   { color: GREEN, forma: "circulo", relleno: true,  icono: "✓", texto: "A tiempo" },
   tarde:      { color: ROSE,  forma: "rombo",   relleno: true,  icono: "!", texto: "Llegó tarde" },
-  atrasada:   { color: ROSE,  forma: "circulo", relleno: false, icono: "⏰", texto: "Va tarde (aún no llega)" },
+  atrasada:   { color: ROSE,  forma: "circulo", relleno: false, icono: "", texto: "Va tarde (aún no llega)" },
   pendiente:  { color: BLUE,  forma: "circulo", relleno: false, icono: "",  texto: "Pendiente" },
-  incidencia: { color: AMBER, forma: "triangulo", relleno: true, icono: "⚠", texto: "Incidencia" },
+  incidencia: { color: AMBER, forma: "triangulo", relleno: true, icono: "", texto: "Incidencia" },
 };
 function Marca({ semaforo, size = 14 }){
   const e = ESTILO[semaforo] || ESTILO.pendiente;
@@ -80,14 +80,14 @@ export default function TableroVivo({ db, dia, setDia, hoy, servicios = [], jorn
     <div ref={caja} style={{ background: "#f1f4fb", padding: 2, overflowY: "auto" }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
         <div style={{ flex: "1 1 240px" }}>
-          <div style={{ fontFamily: DISP, fontWeight: 800, fontSize: 22, color: TEXT }}>📺 Tablero {esHoy ? "en vivo" : "del día"} · {diaBonito(dia)}</div>
+          <div style={{ fontFamily: DISP, fontWeight: 800, fontSize: 22, color: TEXT }}>Tablero {esHoy ? "en vivo" : "del día"} · {diaBonito(dia)}</div>
           <div style={{ fontSize: 12, color: MUTED }}>{esHoy ? `Se actualiza solo · ${hhmm(ahoraMs)}` : "Plan del día (todavía no empieza o ya pasó)"} · tolerancia {c.tolMin} min sobre la hora pactada</div>
         </div>
         <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
           <button onClick={() => setDia(hoy)} style={{ ...boton(esHoy ? BLUE : MUTED, !esHoy ? false : true), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Hoy</button>
           <button onClick={() => setDia(manana)} style={{ ...boton(dia === manana ? BLUE : MUTED, dia === manana), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Mañana</button>
           <input type="date" value={dia} onChange={e => e.target.value && setDia(e.target.value)} style={{ border: "1.5px solid " + BD2, borderRadius: 10, padding: "5px 8px", fontSize: 13, fontFamily: "inherit" }}/>
-          <button onClick={pantallaCompleta} style={{ ...boton(BLUE, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>⛶ Pantalla completa</button>
+          <button onClick={pantallaCompleta} style={{ ...boton(BLUE, false), padding: "6px 12px", minHeight: 34, fontSize: 13 }}>Pantalla completa</button>
         </div>
       </div>
 
@@ -118,7 +118,7 @@ export default function TableroVivo({ db, dia, setDia, hoy, servicios = [], jorn
                 <div style={{ fontWeight: 800, fontSize: 13, color: TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.chofer}</div>
                 <div style={{ fontSize: 11, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ fontFamily: MONO }}>{f.folio}</span> · {f.empresa}{f.placa ? " · " + f.placa : ""}</div>
                 <div style={{ fontSize: 11, marginTop: 2, color: f.atrasadas ? ROSE : f.activa ? BLUE : MUTED, fontWeight: 700 }}>
-                  {f.atrasadas ? `⏰ ${f.atrasadas} va${f.atrasadas > 1 ? "n" : ""} tarde · ` : ""}{f.activa ? "En ruta" : f.total > 0 && f.hechas === f.total ? "Terminó" : f.estado === "Asignada" ? "Por salir" : f.estado} · {f.hechas}/{f.total}{f.foraneo ? " · foránea" : ""}</div>
+                  {f.atrasadas ? `${f.atrasadas} va${f.atrasadas > 1 ? "n" : ""} tarde · ` : ""}{f.activa ? "En ruta" : f.total > 0 && f.hechas === f.total ? "Terminó" : f.estado === "Asignada" ? "Por salir" : f.estado} · {f.hechas}/{f.total}{f.foraneo ? " · foránea" : ""}</div>
               </div>
               <div style={{ flex: 1, position: "relative" }}>
                 {horas.map(h => <span key={h} style={{ position: "absolute", left: x(h), top: 0, bottom: 0, width: 1, background: "#eef2f8" }}/>)}
@@ -144,17 +144,17 @@ export default function TableroVivo({ db, dia, setDia, hoy, servicios = [], jorn
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 12 }}>
         <div style={tarjeta}>
-          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>⏭️ Lo que sigue</div>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>Lo que sigue</div>
           {c.siguientes.length === 0 ? <div style={{ fontSize: 13, color: MUTED }}>No hay paradas pendientes.</div> : c.siguientes.map(p =>
             <div key={p.folio + p.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid " + BORDER, fontSize: 13 }}>
               <Marca semaforo={p.semaforo} size={12}/>
               <b style={{ fontFamily: MONO, minWidth: 44 }}>{p.pactadaMs ? hhmm(p.pactadaMs) : "—"}</b>
               <span style={{ flex: 1, minWidth: 0 }}><span style={{ fontWeight: 700 }}>{p.nombre}</span>
-                <span style={{ display: "block", fontSize: 11, color: MUTED }}>{p.chofer} · {p.folio}{p.semaforo === "atrasada" ? <b style={{ color: ROSE }}> · ⏰ {retraso(p.retrasoMin)}</b> : null}</span></span>
+                <span style={{ display: "block", fontSize: 11, color: MUTED }}>{p.chofer} · {p.folio}{p.semaforo === "atrasada" ? <b style={{ color: ROSE }}> · {retraso(p.retrasoMin)}</b> : null}</span></span>
             </div>)}
         </div>
         <div style={tarjeta}>
-          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>📅 Próximos días</div>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>Próximos días</div>
           {porDia.length === 0 ? <div style={{ fontSize: 13, color: MUTED }}>No hay rutas cargadas para los próximos días.</div> : porDia.map(([d, lista]) =>
             <div key={d} onClick={() => setDia(d)} style={{ display: "flex", gap: 10, alignItems: "baseline", padding: "6px 0", borderTop: "1px solid " + BORDER, fontSize: 13, cursor: "pointer" }}>
               <b style={{ minWidth: 92 }}>{diaBonito(d)}</b>

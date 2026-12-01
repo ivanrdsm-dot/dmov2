@@ -55,7 +55,7 @@ export default function EditarRuta({ db, usuario, servicio, lugares, token, llam
     <div style={{ borderTop: "1px solid " + BORDER, marginTop: 10, paddingTop: 10 }}>
       {cp && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, padding: "8px 10px", borderRadius: 10,
         background: cp.enteradoMs ? GREEN + "14" : AMBER + "18", color: cp.enteradoMs ? GREEN : AMBER }}>
-        {cp.enteradoMs ? `El chofer confirmó el último cambio a las ${horaDe(cp.enteradoMs)}` : `⏳ Cambio enviado a las ${horaDe(cp.enMs)}: esperando que el chofer toque "Enterado". Si no lo hace en 5 min, te llega alerta.`}
+        {cp.enteradoMs ? `El chofer confirmó el último cambio a las ${horaDe(cp.enteradoMs)}` : `Cambio enviado a las ${horaDe(cp.enMs)}: esperando que el chofer toque "Enterado". Si no lo hace en 5 min, te llega alerta.`}
         <div style={{ fontWeight: 400, color: TEXT, marginTop: 2 }}>{(cp.lineas || []).join(" · ")}</div></div>}
       <div style={{ fontSize: 13, color: MUTED, marginBottom: 8 }}>Toca <b>Quitar</b> en lo que ya no va, <b>Detener</b> si no se debe entregar, o agrega lugares abajo.</div>
       {actuales.map(p => {
