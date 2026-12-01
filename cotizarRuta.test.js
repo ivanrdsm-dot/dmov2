@@ -89,7 +89,7 @@ describe("misma tabla que el resto del sistema", () => {
   it("el aviso de cotización llega solo al director y abre Cotizaciones", () => {
     expect(coleccionDeAlerta("cotizacion_por_aprobar")).toBe("alertas_director");
     const a = avisoDeAlerta({ id: "x", type: "cotizacion_por_aprobar", informativa: true, atendida: true, msg: "COT-2026-0002 · SRV · $3,200 + IVA", url: "/?v=cotizaciones" });
-    expect(a).toMatchObject({ title: "📄 Cotización por aprobar", url: "/?v=cotizaciones", soloDirector: true });
+    expect(a).toMatchObject({ title: "Cotización por aprobar", url: "/?v=cotizaciones", soloDirector: true });
     expect(avisoDeAlerta({ id: "y", type: "cotizacion_por_aprobar", informativa: true, url: "https://malo.example" }).url).toBe("/?v=operacion");
   });
 });

@@ -1,4 +1,4 @@
-/* 📱 ACTIVAR LA APP EN MI CELULAR (oficina, desde Chrome con su sesión de Google).
+/* ACTIVAR LA APP EN MI CELULAR (oficina, desde Chrome con su sesión de Google).
    Dentro de la app Google no deja iniciar sesión, así que se le agrega a SU MISMA cuenta una contraseña para la app
    (mismo usuario, mismos permisos e historial). También sirve para cambiarla. */
 import { useState } from "react";
@@ -37,7 +37,7 @@ export default function ClaveApp({ app, onCerrar }){
   return (
     <div role="dialog" aria-label="Activar la app en mi celular" style={{ position: "fixed", inset: 0, zIndex: 900, background: "rgba(4,37,82,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div style={{ background: "#fff", borderRadius: 20, padding: 22, maxWidth: 440, width: "100%", maxHeight: "92dvh", overflowY: "auto", color: TEXT }}>
-        <div style={{ fontWeight: 900, fontSize: 22 }}>📱 Activar la app en mi celular</div>
+        <div style={{ fontWeight: 900, fontSize: 22 }}>Activar la app en mi celular</div>
         {!listo ? <>
           <p style={{ fontSize: 14, color: MUTED, margin: "6px 0 12px" }}>Dentro de la app de D Movimiento, Google no deja iniciar sesión. Crea una contraseña para <b>tu misma cuenta</b> ({u?.email}). En la app entras con tu correo y esta contraseña.</p>
           <label style={{ fontWeight: 700, fontSize: 14 }}>{yaTiene ? "Nueva contraseña de la app" : "Contraseña de la app"}
@@ -55,7 +55,7 @@ export default function ClaveApp({ app, onCerrar }){
           <p style={{ fontSize: 15, color: GREEN, fontWeight: 800, margin: "10px 0" }}>✓ Listo. Ya puedes entrar a la app.</p>
           <ol style={{ fontSize: 15, lineHeight: 1.6, paddingLeft: 20, margin: "0 0 10px" }}>
             <li>En tu Android abre <a href={ENLACE_APP_ANDROID} style={{ color: BLUE, fontWeight: 700 }}>este enlace</a> y descarga la app <b>D Movimiento Choferes</b> (es la misma para la oficina). Si pide permiso para instalar, actívalo.</li>
-            <li>Ábrela y toca <b>🏢 Soy de la oficina</b>.</li>
+            <li>Ábrela y toca <b>Soy de la oficina</b>.</li>
             <li>Entra con <b>{u?.email}</b> y tu contraseña.</li>
             <li>Cuando pida ubicación elige <b>Permitir todo el tiempo</b> y permite las notificaciones.</li>
           </ol>

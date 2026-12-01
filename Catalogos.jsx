@@ -33,7 +33,7 @@ function FormPunto({ inicial, onGuardar, onClose, guardando, SelectorMapa = null
           <Campo label="Coordenada (latitud, longitud)" value={f.coordenada} onChange={e => setF(x => ({ ...x, coordenada: e.target.value, pinConfirmado: false }))} placeholder="19.432608, -99.133209"/>
           <Campo label={`¿A cuántos metros puede cerrar la entrega el chofer? (normal ${RADIO_GEOCERCA_DEFAULT_M})`} inputMode="numeric" value={f.radioM} onChange={s("radioM")} placeholder={String(RADIO_GEOCERCA_DEFAULT_M)}/>
         </div>
-        {SelectorMapa && <button type="button" onClick={() => setMapa(true)} style={{ ...boton(A), marginTop: 10 }}>📍 Buscar el lugar en el mapa</button>}
+        {SelectorMapa && <button type="button" onClick={() => setMapa(true)} style={{ ...boton(A), marginTop: 10 }}>Buscar el lugar en el mapa</button>}
         <p style={{ fontSize: 12, color: MUTED, margin: "8px 0" }}>{SelectorMapa ? "Busca la dirección y toca el lugar exacto de la recepción. También puedes pegar la coordenada de Google Maps." : "En Google Maps, deja presionado sobre la puerta de recepción y copia los dos números que aparecen."}</p>
         {mapa && SelectorMapa && <SelectorMapa title="Ubica el lugar" initialQuery={[f.nombre, f.direccion].filter(Boolean).join(", ")} onClose={() => setMapa(false)}
           onSelect={p => { setF(x => ({ ...x, coordenada: `${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}`, direccion: x.direccion || p.address || "", nombre: x.nombre || p.name || "", pinConfirmado: false })); setMapa(false); }}/>}

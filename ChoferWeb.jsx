@@ -540,7 +540,7 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
                 <span style={{ fontWeight: 700, letterSpacing: ".04em" }}>{u.placa}</span>{u.modelo && <span style={{ fontSize: 12, opacity: .8, fontWeight: 500 }}>{u.modelo}</span>}</button>; })}
           </div></div>
           : <div><div className="dm-et">Placas</div><input className="dm-in" value={placa} onChange={e => setPlaca(e.target.value.toUpperCase())} placeholder="ABC1234" autoCapitalize="characters"/></div>}
-        <div><div className="dm-et">Kilómetros</div><input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85230"/></div>
+        <div style={lista.length ? { gridColumn: "1 / -1" } : undefined}><div className="dm-et">Kilómetros que marca el tablero</div><input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder="85230"/></div>
       </div>
       <div className="dm-et">Gasolina</div>
       <div className="dm-seg">

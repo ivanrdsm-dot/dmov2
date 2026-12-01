@@ -116,7 +116,7 @@ export function reporteDia({ dia, ahoraMs, choferes = [], jornadas = [], oficina
 /** Texto corto para mandar por WhatsApp. */
 export function textoReporte(dia: string, r: ReturnType<typeof reporteDia>): string {
   const l = [`Reporte D Movimiento · ${dia}`, `Asistencia: ${r.resumen.vinieron}/${r.resumen.personas} · tarde: ${r.resumen.tarde} · sin salida: ${r.resumen.sinSalida}`, ""];
-  for(const f of r.filas) l.push(`${f.falto ? "❌" : f.tardeMin ? "⏰" : "✅"} ${f.nombre}: ${f.falto ? "sin check-in" : `${hhmm(f.entradaMs)}${f.tardeMin ? ` (${dur(f.tardeMin)} tarde)` : ""} → ${f.salidaMs ? hhmm(f.salidaMs) : "sin salida"}${f.extraMin ? ` · +${dur(f.extraMin)} extra` : ""}${f.salioAntesMin ? ` · salió ${dur(f.salioAntesMin)} antes` : ""}`}`);
+  for(const f of r.filas) l.push(`${f.falto ? "" : f.tardeMin ? "" : ""} ${f.nombre}: ${f.falto ? "sin check-in" : `${hhmm(f.entradaMs)}${f.tardeMin ? ` (${dur(f.tardeMin)} tarde)` : ""} → ${f.salidaMs ? hhmm(f.salidaMs) : "sin salida"}${f.extraMin ? ` · +${dur(f.extraMin)} extra` : ""}${f.salioAntesMin ? ` · salió ${dur(f.salioAntesMin)} antes` : ""}`}`);
   if(r.hallazgos.length){ l.push("", "Qué faltó:"); for(const h of r.hallazgos.filter(h => h.nivel !== "info")) l.push(`• ${h.quien ? h.quien + ": " : ""}${h.titulo} — ${h.detalle}`); }
   return l.join("\n");
 }

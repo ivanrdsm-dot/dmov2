@@ -47,7 +47,7 @@ describe("kilómetros tablero vs GPS", () => {
 describe("avisos al celular", () => {
   it("check-in informativo llega aunque nazca cerrado y abre el mapa", () => {
     const n = avisoDeAlerta({ id: "x", type: "checkin_tarde", informativa: true, atendida: true, choferNombre: "Enrique Vite", message: "Enrique Vite · 7:23 · 23 min tarde · Iztapalapa", lat: 19.35, lng: -99.07 });
-    expect(n.title).toBe("⏰ Check-in TARDE");
+    expect(n.title).toBe("Check-in TARDE");
     expect(n.url).toBe("https://www.google.com/maps?q=19.35,-99.07");
     expect(avisoDeAlerta({ id: "y", type: "checkin_registrado", atendida: true, message: "x" })).toBe(null);   // sin marca informativa no se manda
     expect(avisoDeAlerta({ id: "z", type: "fuera_de_cdmx", message: "a 210 km", choferNombre: "Israel" }).title).toContain("Fuera de CDMX");

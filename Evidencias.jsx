@@ -24,11 +24,11 @@ export default function Evidencias({ paradas = [] }){
           <div key={p.id} style={{ border: "1px solid " + BORDER, borderRadius: 14, padding: 12 }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <b style={{ color: TEXT }}>{p.orden}. {p.tipo === "carga" ? "Recoger" : "Entregar"} · {p.nombre}</b>
-              <span style={{ marginLeft: "auto" }}><Chip color={p.estado === "Entregada" ? GREEN : p.estado === "Incidencia" ? AMBER : MUTED}>{p.estado === "Incidencia" ? "⚠️ " + (p.incidencia || "Con problema") : p.estado === "Quitada" ? "Quitada por la oficina" : p.detenida?.activa ? "⛔ Detenida: " + (p.detenida.motivo || "") : p.estado}</Chip></span>
+              <span style={{ marginLeft: "auto" }}><Chip color={p.estado === "Entregada" ? GREEN : p.estado === "Incidencia" ? AMBER : MUTED}>{p.estado === "Incidencia" ? "" + (p.incidencia || "Con problema") : p.estado === "Quitada" ? "Quitada por la oficina" : p.detenida?.activa ? "Detenida: " + (p.detenida.motivo || "") : p.estado}</Chip></span>
             </div>
             {cerrada && <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>
               {[ev.receptor && "Recibió: " + ev.receptor, p.cerradaEn && fechaHora(p.cerradaEn), p.distanciaAlCerrarM != null && `a ${p.distanciaAlCerrarM} m del punto`, p.cerradaPorExcepcion && "cierre autorizado por oficina", p.cerradaDiferida && "cerrada sin señal (se envió después)"].filter(Boolean).join(" · ")}
-              {ev.notas && <div style={{ color: TEXT, marginTop: 2 }}>📝 {ev.notas}</div>}
+              {ev.notas && <div style={{ color: TEXT, marginTop: 2 }}>{ev.notas}</div>}
             </div>}
             {(fotos.length > 0 || ev.firmaRuta) && <div style={{ display: "flex", gap: 8, marginTop: 10, overflowX: "auto", paddingBottom: 2 }}>
               {fotos.map((f, i) => <Miniatura key={f} ruta={f} etiqueta={`Foto ${i + 1} · ${p.nombre}`}/>)}

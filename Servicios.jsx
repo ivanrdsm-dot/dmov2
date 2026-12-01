@@ -256,7 +256,7 @@ function LinkCliente({ s, despacho, avisar }){
   const copiar = async () => { try { await navigator.clipboard.writeText(url); avisar("Link copiado"); } catch { avisar("Cópialo a mano: " + url, true); } };
   return (
     <Seccion titulo="Link para el cliente">
-      {s.encuestaCalificacion ? <div style={{ fontSize: 14, marginBottom: 8 }}>El cliente calificó: <b style={{ color: A }}>{"★".repeat(s.encuestaCalificacion)}{"☆".repeat(5 - s.encuestaCalificacion)}</b></div> : null}
+      {s.encuestaCalificacion ? <div style={{ fontSize: 14, marginBottom: 8 }}>El cliente calificó: <b style={{ color: A }}>{"".repeat(s.encuestaCalificacion)}{"".repeat(5 - s.encuestaCalificacion)}</b></div> : null}
       {url ? <>
         <div style={{ fontFamily: MONO, fontSize: 12, wordBreak: "break-all", background: "#f8fafc", border: "1px solid " + BORDER, borderRadius: 10, padding: "8px 10px" }}>{url}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>

@@ -54,7 +54,7 @@ describe("reporte del día", () => {
   it("texto para WhatsApp sin montos", () => {
     const tx = textoReporte(dia, r);
     expect(tx).toContain("Asistencia: 5/5 · tarde: 5 · sin salida: 4");
-    expect(tx).toContain("⏰ Elías M: 9:06 a.m. (2 h 6 min tarde) → sin salida");
+    expect(tx).toContain("Elías M: 9:06 a.m. (2 h 6 min tarde) → sin salida");
     expect(tx).toContain("Qué faltó:");
     expect(tx).not.toMatch(/\$/);
   });

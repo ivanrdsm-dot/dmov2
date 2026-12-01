@@ -1,4 +1,4 @@
-/* 🏆 DESEMPEÑO DE OPERADORES (solo director): cuánto tarda cada chofer por ruta, puntualidad, evidencia,
+/* DESEMPEÑO DE OPERADORES (solo director): cuánto tarda cada chofer por ruta, puntualidad, evidencia,
    alertas y si califica a incentivo. Los números salen de lo que registró el servidor (desempeno.ts);
    el monto del incentivo lo decide el dueño (PENDIENTE). */
 import { useEffect, useMemo, useState } from "react";
@@ -23,7 +23,7 @@ function Dato({ t, v, sub, color = TEXT }){
     {sub && <div style={{ fontSize: 12, color: MUTED }}>{sub}</div>}</div>;
 }
 
-/* 🤖 Resumen del día que escribe la IA con los números del sistema (21:00 automático, o con el botón). */
+/* Resumen del día que escribe la IA con los números del sistema (21:00 automático, o con el botón). */
 function ResumenIA({ db, app }){
   const hoy = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
   const [r, setR] = useState(null), [estado, setEstado] = useState("");
@@ -36,7 +36,7 @@ function ResumenIA({ db, app }){
   };
   return <div style={{ ...tarjeta, borderColor: A + "66" }}>
     <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-      <b style={{ fontSize: 16, color: TEXT }}>🤖 Resumen del día (IA)</b>
+      <b style={{ fontSize: 16, color: TEXT }}>Resumen del día (IA)</b>
       <button onClick={generar} disabled={!!estado && estado.endsWith("…")} style={{ ...boton(A, false), marginLeft: "auto", padding: "5px 12px", minHeight: 32, fontSize: 13 }}>{r ? "Actualizar" : "Generar ahora"}</button>
     </div>
     {estado && <div style={{ fontSize: 13, color: estado.startsWith("No") ? ROSE : MUTED, marginTop: 6 }}>{estado}</div>}
@@ -108,8 +108,8 @@ export default function Desempeno({ db, app }){
           {datos.tarjetas.map(t => <div key={t.choferId} style={tarjeta}>
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               <b style={{ fontSize: 18, color: TEXT }}>{bonito(t.nombre)}</b>
-              <Chip color={COLOR[t.incentivo.estado] || MUTED}>{t.incentivo.estado === "Califica" ? "🏆 " : ""}{t.incentivo.estado} · {t.incentivo.cumple}/{t.incentivo.total}</Chip>
-              {t.trampas > 0 && <Chip color={ROSE}>🛑 {t.trampas} alerta{t.trampas > 1 ? "s" : ""} de posible engaño</Chip>}
+              <Chip color={COLOR[t.incentivo.estado] || MUTED}>{t.incentivo.estado === "Califica" ? "" : ""}{t.incentivo.estado} · {t.incentivo.cumple}/{t.incentivo.total}</Chip>
+              {t.trampas > 0 && <Chip color={ROSE}>{t.trampas} alerta{t.trampas > 1 ? "s" : ""} de posible engaño</Chip>}
               <button onClick={() => setAbierto(abierto === t.choferId ? "" : t.choferId)} style={{ ...boton(A, false), marginLeft: "auto", padding: "5px 12px", minHeight: 32, fontSize: 13 }}>{abierto === t.choferId ? "Cerrar" : "Ver detalle"}</button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 12, marginTop: 12 }}>
@@ -124,14 +124,14 @@ export default function Desempeno({ db, app }){
               <Dato t="Alertas de ruta" v={t.alertasOperacion} color={t.alertasOperacion ? AMBER : TEXT}/>
               <Dato t="Kilómetros" v={t.costos.km ? t.costos.km.toLocaleString("es-MX") + " km" : "sin dato"} sub={t.costos.kmGps ? `GPS ${t.costos.kmGps.toLocaleString("es-MX")} km` : ""} color={t.costos.km ? TEXT : MUTED}/>
               <Dato t="Gasolina" v={t.costos.gasolina ? pesos(t.costos.gasolina) : "sin cargas"} sub={t.costos.litros ? `${t.costos.litros} L${t.costos.costoGasKm ? ` · ${pesos(t.costos.costoGasKm)}/km` : ""}` : ""} color={t.costos.gasolina ? TEXT : MUTED}/>
-              <Dato t="Otros gastos" v={t.costos.otros ? pesos(t.costos.otros) : "$0"} sub={t.costos.gastosDudosos ? `⚠️ ${t.costos.gastosDudosos} que no cuadran` : ""} color={t.costos.gastosDudosos ? ROSE : TEXT}/>
+              <Dato t="Otros gastos" v={t.costos.otros ? pesos(t.costos.otros) : "$0"} sub={t.costos.gastosDudosos ? `${t.costos.gastosDudosos} que no cuadran` : ""} color={t.costos.gastosDudosos ? ROSE : TEXT}/>
             </div>
             {abierto === t.choferId && <div style={{ marginTop: 12, borderTop: "1px solid " + BORDER, paddingTop: 10, display: "grid", gap: 10 }}>
-              <div style={{ display: "grid", gap: 4 }}>{t.incentivo.reglas.map(r => <div key={r.regla} style={{ fontSize: 14, color: r.ok ? GREEN : ROSE }}>{r.ok ? "✓" : "✗"} {r.regla} <span style={{ color: MUTED }}>· {r.valor}</span></div>)}</div>
+              <div style={{ display: "grid", gap: 4 }}>{t.incentivo.reglas.map(r => <div key={r.regla} style={{ fontSize: 14, color: r.ok ? GREEN : ROSE }}>{r.ok ? "✓" : ""} {r.regla} <span style={{ color: MUTED }}>· {r.valor}</span></div>)}</div>
               {t.medidas.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 560 }}>
                 <thead><tr style={{ color: MUTED, textAlign: "left", fontSize: 11 }}>{["Ruta", "Día", "Paradas", "Total", "En sitio", "Manejo", "Estimado", "Eficiencia"].map(h => <th key={h} style={{ padding: "4px 6px" }}>{h}</th>)}</tr></thead>
                 <tbody>{t.medidas.map(m => <tr key={m.id} style={{ borderTop: "1px solid " + BORDER, fontVariantNumeric: "tabular-nums" }}>
-                  <td style={{ padding: "5px 6px", fontFamily: MONO }}>{m.folio}{m.foraneo ? " 🛣️" : ""}</td><td style={{ padding: "5px 6px" }}>{m.fecha.slice(5)}</td><td style={{ padding: "5px 6px" }}>{m.paradas}</td>
+                  <td style={{ padding: "5px 6px", fontFamily: MONO }}>{m.folio}{m.foraneo ? " " : ""}</td><td style={{ padding: "5px 6px" }}>{m.fecha.slice(5)}</td><td style={{ padding: "5px 6px" }}>{m.paradas}</td>
                   <td style={{ padding: "5px 6px" }}>{horas(m.totalMin)}</td><td style={{ padding: "5px 6px" }}>{horas(m.enSitioMin)}</td><td style={{ padding: "5px 6px" }}>{horas(m.manejoMin)}</td>
                   <td style={{ padding: "5px 6px" }}>{horas(m.estimadoMin)}</td><td style={{ padding: "5px 6px", fontWeight: 800 }}>{m.eficiencia == null ? "—" : m.eficiencia + " %"}</td></tr>)}</tbody></table></div>}
             </div>}
@@ -143,7 +143,7 @@ export default function Desempeno({ db, app }){
             <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, minWidth: 560 }}>
               <thead><tr style={{ color: MUTED, textAlign: "left", fontSize: 11 }}>{["Placa", "Días", "Km", "Cargas", "Litros", "Gasolina", "Rendimiento", "$ por km", "$ por litro"].map(h => <th key={h} style={{ padding: "4px 6px" }}>{h}</th>)}</tr></thead>
               <tbody>{datos.camionetas.map(c => <tr key={c.placa} style={{ borderTop: "1px solid " + BORDER, fontVariantNumeric: "tabular-nums" }}>
-                <td style={{ padding: "5px 6px", fontFamily: MONO, fontWeight: 700 }}>{c.placa}{c.dudas ? " ⚠️" : ""}</td><td style={{ padding: "5px 6px" }}>{c.dias}</td>
+                <td style={{ padding: "5px 6px", fontFamily: MONO, fontWeight: 700 }}>{c.placa}{c.dudas ? " " : ""}</td><td style={{ padding: "5px 6px" }}>{c.dias}</td>
                 <td style={{ padding: "5px 6px" }}>{c.km.toLocaleString("es-MX")}</td><td style={{ padding: "5px 6px" }}>{c.cargas}</td><td style={{ padding: "5px 6px" }}>{c.litros || "—"}</td>
                 <td style={{ padding: "5px 6px" }}>{c.gasto ? pesos(c.gasto) : "—"}</td><td style={{ padding: "5px 6px", fontWeight: 800 }}>{c.rendimiento ? c.rendimiento + " km/L" : "sin dato"}</td>
                 <td style={{ padding: "5px 6px" }}>{c.costoKm ? pesos(c.costoKm) : "—"}</td><td style={{ padding: "5px 6px" }}>{c.precioLitro ? pesos(c.precioLitro) : "—"}</td></tr>)}</tbody></table></div>
