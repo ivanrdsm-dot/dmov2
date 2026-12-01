@@ -12,10 +12,16 @@ const db = () => getFirestore();
 const ahora = () => FieldValue.serverTimestamp();
 /* Token público de Mapbox (pk.…) en functions/.env.<proyecto>; sin token la página sale sin mapa. */
 const MAPBOX = () => String(process.env.MAPBOX_TOKEN || "");
+/* Llave de Google Maps para el navegador (restringida al dominio del sistema y solo a Maps JavaScript API). */
+const GOOGLE_MAPS = () => String(process.env.GOOGLE_MAPS_BROWSER_KEY || "");
 const VAPID_PUBLICA = () => String(process.env.VAPID_PUBLIC_KEY || "");
-const csp = nonce => ["default-src 'none'", `script-src 'nonce-${nonce}' https://unpkg.com`, "style-src 'unsafe-inline' https://unpkg.com",
-  "img-src 'self' data: blob: https://*.mapbox.com", "connect-src 'self' https://*.mapbox.com https://events.mapbox.com", "worker-src 'self' blob:", "child-src blob:", "manifest-src 'self'",
-  "font-src https://api.mapbox.com", "form-action 'self'", "frame-ancestors 'none'", "base-uri 'none'"].join("; ");
+/* Google Maps necesita sus dominios (scripts, mosaicos, fuentes); el resto queda cerrado. */
+const csp = nonce => ["default-src 'none'", `script-src 'nonce-${nonce}' https://unpkg.com https://maps.googleapis.com https://maps.gstatic.com`,
+  "style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https://*.mapbox.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com",
+  "connect-src 'self' https://*.mapbox.com https://events.mapbox.com https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:",
+  "worker-src 'self' blob:", "child-src blob:", "frame-src https://*.google.com", "manifest-src 'self'",
+  "font-src https://api.mapbox.com https://fonts.gstatic.com", "form-action 'self'", "frame-ancestors 'none'", "base-uri 'none'"].join("; ");
 const HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 const enviar = (res, status, html, nonce = randomBytes(16).toString("base64")) => {
   res.set({ ...HEADERS, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp(nonce) }); res.status(status).send(html); };
@@ -41,7 +47,7 @@ export const seguimiento = onRequest({ region: "us-central1", maxInstances: 5, m
       return vistaPublica(s, ps.docs.map(d => ({ id: d.id, ...d.data() })), { servicioId: ref.id, ahoraMs: Date.now(),
         ubicacion: u?.exists ? u.data() : null, eventos: evs.docs.map(d => ({ id: d.id, ...d.data() })) });
     };
-    const pagina = (v, opc = {}) => { const nonce = randomBytes(16).toString("base64"); return [paginaSeguimiento(v, { ...opc, nonce, mapboxToken: MAPBOX(), vapidPublica: VAPID_PUBLICA() }), nonce]; };
+    const pagina = (v, opc = {}) => { const nonce = randomBytes(16).toString("base64"); return [paginaSeguimiento(v, { ...opc, nonce, mapboxToken: MAPBOX(), googleKey: GOOGLE_MAPS(), vapidPublica: VAPID_PUBLICA() }), nonce]; };
     if(req.method === "GET" && req.query.formato === "manifest"){
       res.set({ ...HEADERS, "Content-Type": "application/manifest+json; charset=utf-8" });
       return res.status(200).send(JSON.stringify(manifestCliente(`/s/${t}`, doc.data().folio)));

@@ -42,7 +42,7 @@ describe("lo que ve el cliente", () => {
       { id: "e3", tipo: "parada_incidencia", paradaId: "p3", paradaNombre: "Tienda 2", incidencia: "Cliente ausente", ts: 5 }, { id: "e4", tipo: "costo_capturado", monto: 999, ts: 6 },
       { id: "e5", tipo: "parada_entregada", paradaId: "p1", paradaNombre: "CEDIS", ts: 2 }];
     const a = avisosCliente(ev, [{ id: "p1", tipo: "carga" }, { id: "p2", tipo: "entrega" }, { id: "p3", tipo: "entrega" }]);
-    expect(a.map(x => x.texto)).toEqual(["⚠️ Hubo un detalle en Tienda 2: Cliente ausente.", "✅ Entregado en Tienda 1 · recibió Ana.", "🚚 Tu envío salió a ruta.", "📦 Se recogió la mercancía."]);
+    expect(a.map(x => x.texto)).toEqual(["Hubo un detalle en Tienda 2: Cliente ausente.", "Entregado en Tienda 1 · recibió Ana.", "Tu envío salió a ruta.", "Se recogió la mercancía."]);
     expect(JSON.stringify(a)).not.toContain("999");
   });
   it("antes de asignar no se muestra chofer; entregado permite calificar una vez; cancelado lo dice", () => {
@@ -76,9 +76,9 @@ describe("encuesta y token", () => {
 
 describe("avisos al celular del cliente", () => {
   it("'está por llegar' y la notificación lleva solo el texto para el cliente y su link", () => {
-    expect(avisosCliente([{ id: "x", tipo: "llegando", paradaNombre: "Tienda 2", ts: 1 }])[0].texto).toBe("📍 Tu envío está por llegar a Tienda 2 (a menos de 1 km).");
+    expect(avisosCliente([{ id: "x", tipo: "llegando", paradaNombre: "Tienda 2", ts: 1 }])[0].texto).toBe("Tu envío está por llegar a Tienda 2: está a menos de 1 km.");
     const n = notificacionDeEvento({ id: "e1", tipo: "estado", a: "En ruta" }, [], { folio: "SRV-2026-0007", precio: 3500 }, "TOKEN123");
-    expect(n).toEqual({ title: "D Movimiento · SRV-2026-0007", body: "🚚 Tu envío salió a ruta.", url: "/s/TOKEN123", tag: "dmov-SRV-2026-0007-e1" });
+    expect(n).toEqual({ title: "D Movimiento · SRV-2026-0007", body: "Tu envío salió a ruta.", url: "/s/TOKEN123", tag: "dmov-SRV-2026-0007-e1" });
     expect(notificacionDeEvento({ id: "e2", tipo: "costo_capturado", monto: 999 }, [], { folio: "X" }, "T")).toBeNull();
   });
   it("solo acepta suscripciones https con llaves con formato", () => {
