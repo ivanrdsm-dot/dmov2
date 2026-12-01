@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { A, BLUE, GREEN, ROSE, AMBER, MUTED, TEXT, BORDER, DISP, MONO, etiqueta, caja, boton, Campo, Chip, Seccion, Dialogo } from "./uiBasico.jsx";
 import { estadoSenal, faltantesChoferApp, avanceRuta, semaforoViaje } from "./despacho.ts";
 import { correoDeChofer, telefono10 } from "./lugares.ts";
+import { cargarGoogleMaps, hayGoogleMaps, puntoEnMapa } from "./mapaGoogle.js";
 
 const COLOR = { verde: GREEN, ambar: AMBER, rojo: ROSE };
 const COLOR_SENAL = { "en vivo": GREEN, "con retraso": AMBER, "sin señal": ROSE, nunca: MUTED };
@@ -67,9 +68,50 @@ function Viaje({ s, ubicacion, choferes, store, ahora, avisar }){
     </div>);
 }
 
-/* Mapa de choferes en ruta: un punto por chofer con su última ubicación (verde = señal
-   reciente, ámbar = vieja, rojo = sin señal). Mapbox se carga solo al abrir esta pantalla. */
-function MapaChoferes({ cargarMapa, puntos }){
+/* Mapa de choferes con GOOGLE MAPS: un punto por chofer con su última ubicación (verde = señal reciente,
+   ámbar = vieja, rojo = sin señal). Al tocar un punto se ve quién es y desde cuándo. Si Google no carga, usa el mapa anterior. */
+function MapaChoferesGoogle({ puntos, alFallar }){
+  const cont = useRef(null), mapa = useRef(null), gmr = useRef(null), marcas = useRef([]), info = useRef(null), encuadrado = useRef(false);
+  const [listo, setListo] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    cargarGoogleMaps().then(gm => {
+      if(!vivo || !cont.current) return;
+      gmr.current = gm;
+      mapa.current = new gm.Map(cont.current, { center: { lat: 19.4326, lng: -99.1332 }, zoom: 10, gestureHandling: "cooperative", mapTypeControl: true,
+        mapTypeControlOptions: { mapTypeIds: ["roadmap", "hybrid"] }, streetViewControl: false, fullscreenControl: true, clickableIcons: false });
+      info.current = new gm.InfoWindow();
+      setListo(true);
+    }).catch(() => vivo && alFallar?.());
+    return () => { vivo = false; marcas.current.forEach(m => m.setMap(null)); };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const gm = gmr.current, m = mapa.current;
+    if(!listo || !gm || !m) return;
+    marcas.current.forEach(x => x.setMap(null)); marcas.current = [];
+    const conPos = puntos.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+    for(const p of conPos) marcas.current.push(puntoEnMapa(gm, m, { ...p, alTocar: () => {
+      const el = document.createElement("div"); el.style.cssText = "font:600 13px -apple-system,system-ui,sans-serif;color:#0B1A33;max-width:240px"; el.textContent = p.titulo;
+      info.current.setContent(el); info.current.setPosition({ lat: p.lat, lng: p.lng }); info.current.open({ map: m }); } }));
+    if(encuadrado.current || conPos.length === 0) return;   // encuadra una vez; después respeta el zoom del operador
+    encuadrado.current = true;
+    if(conPos.length === 1){ m.setCenter({ lat: conPos[0].lat, lng: conPos[0].lng }); m.setZoom(14); }
+    else { const b = new gm.LatLngBounds(); conPos.forEach(p => b.extend({ lat: p.lat, lng: p.lng })); m.fitBounds(b, 60); }
+  }, [listo, puntos]);
+  return (
+    <div style={{ position: "relative", height: 380, borderRadius: 14, overflow: "hidden", border: "1px solid " + BORDER, background: "#eef2f7" }}>
+      <div ref={cont} style={{ position: "absolute", inset: 0 }}/>
+      {listo && puntos.every(p => !Number.isFinite(p.lat)) && <div style={{ position: "absolute", left: 12, bottom: 12, right: 12, background: "#fff", borderRadius: 10, padding: "8px 12px", fontSize: 13, color: MUTED, boxShadow: "0 4px 12px rgba(0,0,0,.12)" }}>
+        Todavía ningún chofer está mandando ubicación. Aparecerán aquí cuando usen la app.</div>}
+    </div>);
+}
+function MapaChoferes(props){
+  const [sinGoogle, setSinGoogle] = useState(!hayGoogleMaps());
+  if(sinGoogle && !props.cargarMapa) return <div style={{ padding: 14, color: MUTED, fontSize: 14 }}>No se pudo cargar el mapa. Revisa tu conexión y recarga la página.</div>;
+  return sinGoogle ? <MapaChoferesMapbox {...props}/> : <MapaChoferesGoogle puntos={props.puntos} alFallar={() => setSinGoogle(true)}/>;
+}
+/* Respaldo: el mapa anterior (Mapbox), solo si Google Maps no está disponible. */
+function MapaChoferesMapbox({ cargarMapa, puntos }){
   const cont = useRef(null), mapa = useRef(null), marcas = useRef([]), encuadrado = useRef(false);
   const [listo, setListo] = useState(false), [error, setError] = useState("");
   useEffect(() => {
@@ -140,7 +182,7 @@ export default function Despacho({ store, usuario, cargarMapa = null }){
         {tarjeta("Sin señal", enRuta.filter(s => estadoSenal(ubicaciones[s.choferId], ahora).senal === "sin señal").length, ROSE)}
         {tarjeta("Alertas críticas sin atender", criticas.length, criticas.length ? ROSE : GREEN)}
       </div>
-      {cargarMapa && <Seccion titulo="Mapa"><MapaChoferes cargarMapa={cargarMapa} puntos={puntosMapa}/></Seccion>}
+      {(cargarMapa || hayGoogleMaps()) && <Seccion titulo="Mapa"><MapaChoferes cargarMapa={cargarMapa} puntos={puntosMapa}/></Seccion>}
       <Seccion titulo="Viajes">
         {servicios.length === 0 ? <div style={{ fontSize: 13, color: MUTED }}>Nadie está en ruta ahora. Un servicio aparece aquí cuando le asignas chofer.</div>
           : <div style={{ display: "grid", gap: 10 }}>{[...enRuta, ...porSalir].map(s => <Viaje key={s.id} s={s} ubicacion={ubicaciones[s.choferId]} choferes={activos} store={store} ahora={ahora} avisar={avisar}/>)}</div>}

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { A, BLUE, GREEN, ROSE, AMBER, MUTED, TEXT, BORDER, MONO, boton, caja } from "./uiBasico.jsx";
 import { coordenadaDeTexto, buscarEnCatalogo, lineasDeLista, lugarExacto } from "./lugares.ts";
+import { cargarGoogleMaps, hayGoogleMaps } from "./mapaGoogle.js";
 
 export const CDMX = [-99.1332, 19.4326];
 export const mapaFijo = (token, c, ancho = 560, alto = 220) =>
@@ -106,8 +107,42 @@ export function BuscadorLugar({ token, lugares, onElegir, llamar, cerca = null }
     </div>);
 }
 
-/* ── Mapa para ajustar la marca: se arrastra a la puerta exacta (o se toca el lugar en el mapa) ── */
-export function MapaAjustable({ token, lat, lng, onMover }){
+/* ── Mapa para ajustar la marca con GOOGLE MAPS: la marca queda fija al centro y se mueve el mapa debajo
+   (como en Google o Uber) hasta que la punta caiga en la puerta exacta. Satélite para ver el edificio. ── */
+function MapaAjustableGoogle({ lat, lng, onMover, alFallar }){
+  const cont = useRef(null), ref = useRef({});
+  const [satelite, setSatelite] = useState(false), [listo, setListo] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    cargarGoogleMaps().then(gm => {
+      if(!vivo || !cont.current) return;
+      const mapa = new gm.Map(cont.current, { center: { lat, lng }, zoom: 18, gestureHandling: "greedy", mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, tilt: 0 });
+      let movidoPorUsuario = false;
+      mapa.addListener("dragstart", () => { movidoPorUsuario = true; });
+      mapa.addListener("click", e => { movidoPorUsuario = true; mapa.panTo(e.latLng); });
+      mapa.addListener("idle", () => { if(!movidoPorUsuario) return; movidoPorUsuario = false;
+        const c = mapa.getCenter(); onMover?.({ lat: Math.round(c.lat() * 1e6) / 1e6, lng: Math.round(c.lng() * 1e6) / 1e6 }); });
+      ref.current = { mapa }; setListo(true);
+    }).catch(() => vivo && alFallar?.());
+    return () => { vivo = false; ref.current = {}; };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { ref.current.mapa?.setMapTypeId(satelite ? "hybrid" : "roadmap"); }, [satelite, listo]);
+  useEffect(() => { const m = ref.current.mapa; if(m && Number.isFinite(lat)){ const c = m.getCenter(); if(Math.abs(c.lat() - lat) > 1e-6 || Math.abs(c.lng() - lng) > 1e-6) m.setCenter({ lat, lng }); } }, [lat, lng]);
+  return <div style={{ position: "relative" }}>
+    <div ref={cont} style={{ width: "100%", height: 300, borderRadius: 12, overflow: "hidden", border: "1px solid " + BORDER, background: "#eef2f7" }}/>
+    {/* La marca fija al centro: la punta es el lugar exacto. */}
+    <svg width="34" height="46" viewBox="0 0 34 46" aria-hidden="true" style={{ position: "absolute", left: "50%", top: 150, transform: "translate(-50%,-100%)", pointerEvents: "none", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.35))" }}>
+      <path d="M17 45C17 45 33 27.5 33 17A16 16 0 0 0 1 17C1 27.5 17 45 17 45Z" fill="#F27B13" stroke="#fff" strokeWidth="2"/><circle cx="17" cy="17" r="6" fill="#fff"/></svg>
+    <button type="button" onClick={() => setSatelite(x => !x)} style={{ position: "absolute", left: 8, top: 8, zIndex: 2, border: "1px solid " + BORDER, background: "#fff", borderRadius: 8, padding: "6px 10px", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: "0 1px 3px rgba(0,0,0,.12)" }}>
+      {satelite ? "Ver calles" : "Ver satélite"}</button>
+  </div>;
+}
+export function MapaAjustable(props){
+  const [sinGoogle, setSinGoogle] = useState(!hayGoogleMaps());
+  return sinGoogle ? <MapaAjustableMapbox {...props}/> : <MapaAjustableGoogle {...props} alFallar={() => setSinGoogle(true)}/>;
+}
+/* Respaldo (Mapbox) si Google Maps no está disponible: la marca se arrastra a la puerta exacta. */
+function MapaAjustableMapbox({ token, lat, lng, onMover }){
   const contenedor = useRef(null), ref = useRef({});
   const [satelite, setSatelite] = useState(false);
   useEffect(() => { ref.current.mapa?.setStyle(satelite ? "mapbox://styles/mapbox/satellite-streets-v12" : "mapbox://styles/mapbox/streets-v12"); }, [satelite]);
@@ -215,9 +250,9 @@ export function TarjetaParada({ p, i, token, cambiar, quitar, llamar }){
               <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>{p.direccion}{p.fuente === "google" && <span style={{ color: GREEN, fontWeight: 600 }}> · ubicación de Google</span>}</div>
               {p.precision === "calle" && !p.confirmada && <div style={{ fontSize: 13, color: AMBER, marginTop: 4, fontWeight: 600 }}>Google solo encontró la calle, sin número: pon la marca en la puerta exacta.</div>}
               {Number(p.tamanoM) > 250 && !p.confirmada && <div style={{ fontSize: 13, color: AMBER, marginTop: 4, fontWeight: 600 }}>Es un lugar grande (unos {Math.round(Number(p.tamanoM) / 10) * 10} m): pon la marca en la puerta o andén donde se entrega.</div>}
-              {!p.confirmada && token && <div style={{ marginTop: 8 }}>
+              {!p.confirmada && (token || hayGoogleMaps()) && <div style={{ marginTop: 8 }}>
                 <MapaAjustable token={token} lat={Number(p.lat)} lng={Number(p.lng)} onMover={mover}/>
-                <div style={{ fontSize: 13, color: TEXT, marginTop: 6, fontWeight: 700 }}>Arrastra la marca naranja a la puerta exacta (o toca el lugar en el mapa){p.ajustadaAMano ? " · ajustada" : ""}.</div>
+                <div style={{ fontSize: 13, color: TEXT, marginTop: 6, fontWeight: 700 }}>{hayGoogleMaps() ? "Mueve el mapa hasta que la punta de la marca naranja quede en la puerta exacta (o toca el lugar)" : "Arrastra la marca naranja a la puerta exacta (o toca el lugar en el mapa)"}{p.ajustadaAMano ? " · ajustada" : ""}.</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                   <button onClick={() => cambiar(p.clave, { confirmada: true })} style={{ ...boton(GREEN), flex: 1 }}>Sí, es aquí</button>
                   <button onClick={() => quitar(p.clave)} style={{ ...boton(MUTED, false), flex: 1 }}>No, buscar otro</button>
