@@ -129,7 +129,7 @@ export default function PlanDelDia({ db, app, usuario, mapboxToken, forzar = fal
         <p style={{ color: GRIS, fontSize: 14, margin: "0 0 14px" }}>Toca <b>Asignar ruta</b> en cada chofer, o <b>No sale hoy</b> si no trabaja. Así el director sabe qué hace cada quien.</p>
         {hecho && <div style={{ ...tarjeta, borderLeft: "4px solid " + VERDE }}>
           <div style={{ fontWeight: 700, color: VERDE, display: "flex", gap: 6, alignItems: "center" }}><Check size={18} strokeWidth={2.4}/> Ruta {hecho.folio} mandada a {hecho.chofer}</div>
-          <div style={{ fontSize: 14, color: GRIS, marginTop: 2 }}>Ya la ve en su celular.{hecho.cotizacion ? ` Cotización ${hecho.cotizacion} creada; el director aprueba el precio.` : ""}</div>
+          <div style={{ fontSize: 14, color: GRIS, marginTop: 2 }}>Ya la ve en su celular.{hecho.cotizacion ? (hecho.cotizacionLigada ? ` Ligada a la cotización aceptada ${hecho.cotizacion}.` : ` Cotización ${hecho.cotizacion} creada; el director aprueba el precio.`) : ""}</div>
           <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <Suspense fallback={null}><Seguimiento servicio={{ id: hecho.id, folio: hecho.folio }} telefono={hecho.tel} llamar={llamar}/></Suspense>
             <button onClick={() => setHecho(null)} style={{ border: 0, background: "none", color: GRIS, fontWeight: 600, cursor: "pointer", fontSize: 14 }}>Cerrar</button>

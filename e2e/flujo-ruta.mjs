@@ -332,3 +332,21 @@ test("8 · una ruta de días anteriores que se quedó abierta: solo el director 
   assert.ok(ev.some(e => e.cierreManual && e.a === "Cancelada" && e.motivo.includes("cliente")), "rastro en la bitácora");
   await assert.rejects(oficina.llamar("oficinaCerrarRutaVieja", { servicioId: "vieja1", accion: "terminar", motivo: "Sí se hizo" }), /ya está/);   // no se cierra dos veces
 });
+
+test("9 · una cotización ya ACEPTADA por el cliente (mismo cliente y día) se liga sola al asignar la ruta; no se crea otra", async () => {
+  const usuario = { uid: "ilse1", rol: "operaciones", nombre: "Ilse Prueba" }, manana = new Date(Date.now() - 6 * 3600000 + 86400000).toISOString().slice(0, 10);
+  await admin.firestore().doc("cotizaciones_logistica/acept1").set({ folio: "COT-2099-0050", referenciaCliente: "COT-SCJ-PRUEBA", estado: "Aceptada", empresa: "SCJ Prueba", razonSocialCliente: "S.C. Johnson Prueba",
+    entrada: { fechaServicio: manana }, precioPropuesto: 11400, precioAprobado: 11400, aprobadoPor: "Admin Prueba" });
+  const conId = await guardarLugares(ilse.db, usuario, [{ tipo: "entrega", nombre: "Tienda A", direccion: "Calle A 1", ...TIENDA_A, confirmada: true }], []);
+  const datos = datosServicio({ usuario, cliente: "scj prueba", fecha: manana, paradas: conId, placa: "ABC1234", chofer: { nombre: "Chofer ch2" }, indicaciones: "Recolección" });
+  const { id, folio } = await crearServicioRuta(ilse.db, usuario, datos);
+  const r = await terminarAsignacion(ilse.db, usuario, ilse.llamar, { id, folio, datos, choferId: "ch2", ordenar: false });
+  assert.equal(r.cotizacionFolio, "COT-2099-0050");
+  assert.equal(r.cotizacionLigada, true);
+  const s = (await admin.firestore().doc("servicios/" + id).get()).data();
+  assert.equal(s.cotizacionId, "acept1"); assert.equal(s.cotizacionEstado, "Aceptada");
+  assert.equal((await admin.firestore().doc("servicios_precios/" + id).get()).data().precio, 11400);   // el precio aprobado queda para facturar
+  assert.equal((await admin.firestore().doc("cotizaciones_logistica/acept1").get()).data().servicioFolio, folio);
+  const otras = await admin.firestore().collection("cotizaciones_logistica").where("servicioId", "==", id).get();
+  assert.equal(otras.size, 1, "no se creó otra cotización");
+});

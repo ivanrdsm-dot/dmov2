@@ -27,6 +27,31 @@ export async function generarCotizacionRuta(servicioId, actor, { sustituye = nul
   if(!s.exists) return null;
   const servicio = s.data();
   if(servicio.cotizacionId && !sustituye) return { yaExistia: true, folio: servicio.cotizacionFolio || "" };
+  /* ¿Ya hay una cotización ACEPTADA por el cliente para este servicio (mismo cliente y mismo día, sin servicio todavía)?
+     Entonces se liga esa (con su precio aprobado) y no se calcula otra. Si hay más de una posible, no se adivina. */
+  if(!sustituye){
+    const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+    const emp = norm(servicio.empresa);
+    const acept = emp ? await db().collection(COL).where("estado", "==", "Aceptada").limit(200).get() : { docs: [] };
+    const cand = acept.docs.filter(d => { const x = d.data(); return !x.servicioId && [x.empresa, x.razonSocialCliente].some(e => norm(e) && norm(e) === emp)
+      && String(x.entrada?.fechaServicio || "") === String(servicio.fechaServicio || ""); });
+    if(cand.length === 1){
+      const refC = cand[0].ref, refP = db().doc("servicios_precios/" + servicioId), quien = { actorUid: actor.uid, actorNombre: actor.nombre, actorRol: actor.rol };
+      const r = await db().runTransaction(async tx => {
+        const [c, sAhora] = await Promise.all([tx.get(refC), tx.get(refS)]);
+        if(sAhora.data().cotizacionId || c.data().servicioId) return null;   // otra llamada ya la ligó
+        const x = c.data();
+        tx.update(refC, { servicioId, servicioFolio: servicio.folio || "", actualizadoEn: ahora() });
+        tx.set(refC.collection("eventos").doc(), { tipo: "servicio_vinculado", servicioId, servicioFolio: servicio.folio || "", ...quien, ts: ahora(), nota: "Ligada sola al asignar la ruta (mismo cliente y día)" });
+        tx.update(refS, { cotizacionId: refC.id, cotizacionFolio: x.folio || "", cotizacionEstado: "Aceptada", cotizacionReferencia: x.referenciaCliente || "", cotizacionEn: ahora(), cotizacionPendientes: 0, actualizadoEn: ahora() });
+        tx.set(refS.collection("eventos").doc(), { tipo: "cotizacion_vinculada", cotizacionFolio: x.folio || "", referencia: x.referenciaCliente || "", ...quien, ts: ahora() });
+        tx.set(refP, { precio: Number(x.precioAprobado) || null, precioAprobadoPor: x.aprobadoPor || "", precioAprobadoEn: x.aprobadoEn || ahora(),
+          cotizacionId: refC.id, cotizacionFolio: x.folio || "", servicioId, servicioFolio: servicio.folio || "", actualizadoEn: ahora() }, { merge: true });
+        return { folio: x.folio || "", referencia: x.referenciaCliente || "" };
+      });
+      if(r) return { yaExistia: true, ligada: true, folio: r.folio };
+    }
+  }
   const placa = String(servicio.unidadPlaca || "").trim().toUpperCase();
   const [unidadSnap, paradasSnap, tarifasSnap] = await Promise.all([
     placa ? db().doc("unidades/" + placa).get() : null,

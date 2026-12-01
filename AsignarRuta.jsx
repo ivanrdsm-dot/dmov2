@@ -236,7 +236,7 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
     setOcupado("Mandando la ruta al chofer…");
     const fin = await terminarAsignacion(db, usuario, llamar, p);
     setPendiente(null); quitarBorrador(almacen(), uid, p.choferId); saltarGuardado.current = true; setRecuperado(false); setNota("");
-    const hecho = { folio: p.folio, chofer: p.choferNombre, id: p.id, tel: p.datos?.solicitanteContacto || "", cotizacion: fin?.cotizacionFolio || "" };
+    const hecho = { folio: p.folio, chofer: p.choferNombre, id: p.id, tel: p.datos?.solicitanteContacto || "", cotizacion: fin?.cotizacionFolio || "", cotizacionLigada: fin?.cotizacionLigada === true };
     setListo(hecho);
     setParadas([]); setIndicaciones(""); setHora("");
     onEnviado?.(hecho);
@@ -261,7 +261,7 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
         {nota && !listo && <div style={{ background: AMBER + "12", border: "1.5px solid " + AMBER, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>{nota}</div>}
         {listo && <div style={{ background: GREEN + "12", border: "1.5px solid " + GREEN, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>
           Ruta <b style={{ fontFamily: MONO }}>{listo.folio}</b> mandada a <b>{listo.chofer}</b>. Ya la ve en su celular. Síguelo en <button onClick={() => onVer?.("despacho")} style={{ background: "none", border: "none", color: BLUE, fontWeight: 800, cursor: "pointer", fontSize: 15, padding: 0 }}>En vivo</button>.
-          {listo.cotizacion && <div style={{ marginTop: 8, fontSize: 14 }}>Cotización <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> creada y ligada al servicio. El director aprueba el precio.</div>}
+          {listo.cotizacion && <div style={{ marginTop: 8, fontSize: 14 }}>{listo.cotizacionLigada ? <>Ligada a la cotización aceptada <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> (ya tiene precio aprobado).</> : <>Cotización <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> creada y ligada al servicio. El director aprueba el precio.</>}</div>}
           <div style={{ marginTop: 10 }}><BotonSeguimiento servicio={{ id: listo.id, folio: listo.folio }} telefono={listo.tel} llamar={llamar}/></div></div>}
 
         <Paso n={1} titulo="¿Quién maneja y en qué camioneta?">
