@@ -297,7 +297,7 @@ test("7 · la oficina lo ve en vivo y el chofer termina su día", async () => {
   const D = "equipo-prueba-0001", salida = `jornadas/ch1/${fechaCDMX()}_${Date.now()}_odometro_salida.jpg`;
   await uploadBytes(ref(chofer.st, salida), FOTO, { contentType: "image/jpeg", customMetadata: { sello: "CHECK-OUT", tomadaMs: String(Date.now()) } });
   await assert.rejects(chofer.llamar("choferTerminarJornada", { dispositivoId: D, lat: TIENDA_B.lat, lng: TIENDA_B.lng, odometroKm: 85012 }), /fotos|foto/i);   // sin foto no
-  await assert.rejects(chofer.llamar("choferTerminarJornada", { dispositivoId: D, lat: TIENDA_B.lat, lng: TIENDA_B.lng, odometroKm: 84000, fotoOdometroRuta: salida }), /menos/);
+  /* Km que no cuadran con los de la mañana ya no bloquean la salida (se registra con "km por revisar"): ver jornadaReglas.test.js. */
   /* Sin señal de GPS la salida se registra igual, marcada "pendiente de validar"; luego se reintenta la ubicación. */
   const rs = await chofer.llamar("choferTerminarJornada", { dispositivoId: D, odometroKm: 85012, fotoOdometroRuta: salida });
   assert.equal(rs.ubicacionPendiente, true);

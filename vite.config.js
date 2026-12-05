@@ -1,8 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+/* Versión de esta publicación: va dentro de la página y en /version.json. Si no coinciden, hay versión nueva (versionNueva.js). */
+const VERSION = new Date().toISOString();
+const versionJson = () => ({ name: "version-json", generateBundle(){ this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: VERSION }) }); } });
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), versionJson()],
+  define: { __VERSION__: JSON.stringify(VERSION) },
   build: {
     // Divide el bundle en chunks más pequeños → carga paralela + mejor caché del navegador
     rollupOptions: {

@@ -99,3 +99,30 @@ describe("kilómetros de salida (casos reales del 26-nov)", () => {
     expect(errorKmSalida(0, 1234567)).toMatch(/Escribe los kilómetros/);   // más de 1,000,000 km no es un odómetro real                                    // sin km de la mañana no se puede comparar (la entrada ya no acepta 0)
   });
 });
+
+import { rutaVigente } from "./functions/lib/jornadaReglas.js";
+describe("rutas que ve el chofer (casos reales del 5-dic)", () => {
+  const hoy = "2026-12-05";
+  it("una ruta asignada de un día que ya pasó no aparece", () => {
+    expect(rutaVigente({ estado: "Asignada", fechaServicio: "2026-11-30" }, hoy)).toBe(false);   // Canon del 30-nov
+    expect(rutaVigente({ estado: "Asignada", fechaServicio: "2026-12-04" }, hoy)).toBe(false);
+  });
+  it("las de hoy, las próximas y las que no tienen fecha sí aparecen", () => {
+    expect(rutaVigente({ estado: "Asignada", fechaServicio: hoy }, hoy)).toBe(true);
+    expect(rutaVigente({ estado: "Asignada", fechaServicio: "2026-12-07" }, hoy)).toBe(true);
+    expect(rutaVigente({ estado: "Asignada", fechaServicio: "" }, hoy)).toBe(true);
+  });
+  it("en ruta: sigue el día siguiente (pasa la medianoche) y después ya no", () => {
+    expect(rutaVigente({ estado: "En ruta", fechaServicio: "2026-12-04" }, hoy)).toBe(true);
+    expect(rutaVigente({ estado: "En ruta", fechaServicio: "2026-11-27" }, hoy)).toBe(false);  // SRV-0004, abierta desde el 27-nov
+  });
+  it("foránea en ruta: vale hasta un día después de su regreso", () => {
+    expect(rutaVigente({ estado: "En ruta", foraneo: true, fechaServicio: "2026-12-02", regresoEstimado: "2026-12-04" }, hoy)).toBe(true);
+    expect(rutaVigente({ estado: "En ruta", foraneo: true, fechaServicio: "2026-12-02", regresoEstimado: "2026-12-04" }, "2026-12-06")).toBe(false);
+    expect(rutaVigente({ estado: "En ruta", foraneo: true, fechaServicio: "2026-12-01" }, hoy)).toBe(true);   // sin regreso: 7 días
+  });
+  it("entregadas o canceladas nunca", () => {
+    expect(rutaVigente({ estado: "Entregada", fechaServicio: hoy }, hoy)).toBe(false);
+    expect(rutaVigente({ estado: "Cancelada", fechaServicio: "" }, hoy)).toBe(false);
+  });
+});
