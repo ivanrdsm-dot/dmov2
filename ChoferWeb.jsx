@@ -5,7 +5,7 @@
    (equipo, check-in, geocerca, evidencia). Límite honesto: el navegador solo manda la
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorKmSalida } from "./functions/lib/jornadaReglas.js";
+import { errorKmSalida, rutaVigente } from "./functions/lib/jornadaReglas.js";
 import { createPortal } from "react-dom";
 import { Camera, MapPin, Check, Truck, Gauge, Fuel, Flag, TriangleAlert, WifiOff, User, Users, Phone, Navigation, Map as Mapa, Package, Moon, Sun, Receipt, Plus,
   FileText, Bell, RefreshCw, Eye, EyeOff, Building2, CircleCheck, ScanFace, Siren, ThumbsUp, Route, UtensilsCrossed, Hotel, Wrench, File as Archivo, Ban } from "lucide-react";
@@ -428,7 +428,8 @@ function useGpsListo(llamar){
     return () => navigator.geolocation.clearWatch(w);
   }, [llamar]);
   /** La lectura si es de hace menos de 2 min; si no, una nueva. */
-  const ahora = async () => fix.current && Date.now() - (fix.current.timestamp || 0) < 120000 ? fix.current : (fix.current = await posicionAhora());
+  /* Máximo 8 s esperando al GPS: sin señal, el registro sigue y queda "ubicación pendiente de validar". */
+  const ahora = async () => fix.current && Date.now() - (fix.current.timestamp || 0) < 120000 ? fix.current : (fix.current = await posicionAhora(8000, 60000));
   return { fix, lugar, estado, ahora };
 }
 const ChipGps = ({ estado }) => estado === "listo" ? <span className="dm-gps" style={{ background: "#ecfdf5", color: VERDE }}><MapPin size={13}/> Ubicación lista</span>
@@ -523,6 +524,7 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
   return (
     <div className="dm-card">
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}><Sun size={22} color={NARANJA}/> Empieza tu día</h2><ChipGps estado={gps.estado}/></div>
+      <p className="dm-sub" style={{ margin: "6px 0 0" }}>Lo puedes hacer donde estés.</p>
       <ol className="dm-guia"><li><span>Toca <b>Tomar las 3 fotos</b>: tu cara, las placas y el tablero.</span></li><li><span>Escribe los kilómetros y marca la gasolina.</span></li><li><span>Toca <b>Empezar mi día</b>.</span></li></ol>
       {listas + subiendo < 3 && <button type="button" onClick={() => setGuiada(true)} className="dm-btn dm-naranja" style={{ marginTop: 14 }}><Camera size={20}/> {Object.keys(fotos).length ? "Tomar las que faltan" : "Tomar las 3 fotos"}</button>}
       <div className="dm-fotos" style={{ marginTop: 12 }}>
@@ -852,15 +854,16 @@ function RegistrarGasto({ chofer, llamar, subir, onCerrar, onListo }){
 /* ── Terminar el día (check-out): foto del tablero en este momento, kilómetros y ubicación ── */
 function TerminarDia({ chofer, jornada, llamar, subir, onCerrar, onListo }){
   const kmIni = Number(jornada?.odometroKm) || 0;
-  const [km, setKm] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState("");
+  const [km, setKm] = useState(""), [error, setError] = useState(""), [paso, setPaso] = useState(""), [revisado, setRevisado] = useState(false);
   const gps = useGpsListo(llamar);
   const foto = useFotoSubida({ gps, subir, titulo: () => `D MOVIMIENTO · CHECK-OUT · ${chofer.nombre || ""}`, rutaDe: t => `jornadas/${chofer.id}/${fechaCDMX()}_${t}_odometro_salida.jpg` });
   const tablero = foto.f?.archivo || null;
   const enviar = async () => {
     if(!tablero){ setError("Toma la foto del tablero."); return; }
     if(!km){ setError("Escribe los kilómetros que marca el tablero."); return; }
+    /* Si no cuadran con los de la mañana, se pide revisar UNA vez; si el número está bien, se cierra igual y la oficina lo revisa. */
     const errKm = errorKmSalida(kmIni, Number(km));
-    if(errKm){ setError(errKm); return; }
+    if(errKm && !revisado){ setRevisado(true); setError(errKm + " Si el número está bien, toca otra vez Cerrar mi día."); return; }
     if(Date.now() - (foto.f?.t || 0) > FOTO_VIGENTE_MIN * 60000){ setError("Vuelve a tomar la foto: debe ser de este momento."); return; }
     setError("");
     try {
@@ -879,12 +882,12 @@ function TerminarDia({ chofer, jornada, llamar, subir, onCerrar, onListo }){
     <div className="dm-hoja" role="dialog" aria-label="Terminar mi día">
       <div className="dm-asa"/>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 className="dm-titulo" style={{ flex: 1 }}><Flag size={22} color={NARANJA}/> Terminar mi día</h2><ChipGps estado={gps.estado}/></div>
-      <p className="dm-sub">Toma la foto del tablero con la cámara y escribe los kilómetros. Se guarda con tu ubicación y la hora.</p>
+      <p className="dm-sub">Lo puedes hacer donde estés. Toma la foto del tablero y escribe los kilómetros. Se guarda con tu ubicación y la hora.</p>
       <div className="dm-fotos" style={{ gridTemplateColumns: "1fr" }}>
         <Foto titulo="Tablero (kilómetros)" icono={<Gauge size={28} strokeWidth={1.7}/>} archivo={tablero} estado={foto.f?.estado} sello={foto.sello} clave="tablero" camara="environment" onError={setError} onCambio={f => { setError(""); foto.tomar(f); }}/>
       </div>
       <div className="dm-et">Kilómetros</div>
-      <input className="dm-in" inputMode="numeric" value={km} onChange={e => setKm(e.target.value.replace(/[^\d]/g, ""))} placeholder={kmIni ? String(kmIni) : "85412"}/>
+      <input className="dm-in" inputMode="numeric" value={km} onChange={e => { setKm(e.target.value.replace(/[^\d]/g, "")); setRevisado(false); }} placeholder={kmIni ? String(kmIni) : "85412"}/>
       {kmIni > 0 && <div className="dm-sub" style={{ fontSize: 14, marginTop: 8 }}>En la mañana marcaste <b>{kmIni.toLocaleString("es-MX")} km</b>
         {Number(km) > 0 && <> · hoy recorriste <b style={{ color: errorKmSalida(kmIni, Number(km)) ? ROJO : VERDE }}>{(Number(km) - kmIni).toLocaleString("es-MX")} km</b></>}</div>}
       <Falla>{error}</Falla>
@@ -936,8 +939,9 @@ export default function ChoferWeb({ db, auth, app }){
     if(!chofer) return;
     /* Sus rutas como chofer principal y como segundo chofer (hasta 2 por ruta): se juntan las dos listas. */
     const partes = { a: null, b: null };
-    const juntar = () => { if(partes.a === null || partes.b === null) return; setErrorRutas("");
-      setServicios([...new Map([...partes.a, ...partes.b].map(x => [x.id, x])).values()].sort((a, b) => (b.estado === "En ruta") - (a.estado === "En ruta") || String(a.fechaServicio || "").localeCompare(String(b.fechaServicio || "")))); };
+    /* Solo las rutas de hoy, las próximas y la que va manejando: una ruta de un día que ya pasó no aparece (la oficina la cierra). */
+    const juntar = () => { if(partes.a === null || partes.b === null) return; setErrorRutas(""); const hoy = fechaCDMX();
+      setServicios([...new Map([...partes.a, ...partes.b].map(x => [x.id, x])).values()].filter(x => rutaVigente(x, hoy)).sort((a, b) => (b.estado === "En ruta") - (a.estado === "En ruta") || String(a.fechaServicio || "").localeCompare(String(b.fechaServicio || "")))); };
     const fallo = e => { setServicios([]); setErrorRutas("No se pudieron cargar tus rutas (" + mensaje(e) + "). Revisa tu señal y vuelve a abrir la app."); };
     const u1 = onSnapshot(query(collection(db, "servicios"), where("choferId", "==", chofer.id), where("estado", "in", ["Asignada", "En ruta"])),
       s => { partes.a = s.docs.map(d => ({ id: d.id, ...d.data() })); juntar(); }, fallo);

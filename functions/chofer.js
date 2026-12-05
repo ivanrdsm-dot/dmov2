@@ -12,7 +12,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { ordenarParadas, clasificarRuta, fechaMasDias } from "./lib/rutas.js";
 import { fusionarClaims } from "./permisos.js";
 import { actualizarQuieto, actualizarFueraDeRuta, lineaDeParadas, alertasChoferes, UMBRALES_CHOFER, TIPOS_ALERTA_CHOFER, TITULO_ALERTA, MOTIVOS_SIN_RUTA } from "./lib/vigilancia.js";
-import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida, KM_ODOMETRO_MAX } from "./lib/jornadaReglas.js";
+import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida, KM_ODOMETRO_MAX, rutaVigente } from "./lib/jornadaReglas.js";
 import { defineSecret } from "firebase-functions/params";
 import { TIPOS_GASTO, revisarCarga, rendimientoHistorico } from "./lib/gasolina.js";
 import { coleccionDeAlerta } from "./lib/avisosOficina.js";
@@ -194,6 +194,11 @@ async function serviciosDe(choferId, filtro = q => q, lim = 20){
   return [...new Map([...a.docs, ...b.docs].map(d => [d.id, d])).values()];
 }
 const esDeLaRuta = (s, choferId) => s.choferId === choferId || s.segundoChoferId === choferId;
+/** Su ruta "En ruta" de hoy (las de días que ya pasaron y quedaron abiertas no cuentan: la oficina las cierra). */
+async function enRutaVigente(choferId){
+  const hoy = fechaCDMX();
+  return (await serviciosDe(choferId, q => q.where("estado", "==", "En ruta"), 5)).filter(d => rutaVigente(d.data(), hoy));
+}
 
 async function servicioDelChofer(servicioId, chofer){
   const id = txt(servicioId, 80);
@@ -271,7 +276,7 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
   const dudas = [...problemas, ...(d.simulada === true ? ["ubicación simulada"] : [])];
   /* Hora de llegada: 7:00 (tolerancia 10 min); en ruta foránea, 9:00. Queda registrada si llegó tarde. */
   const [enRutaHoy, rutasHoy, lugar] = await Promise.all([
-    serviciosDe(chofer.id, q => q.where("estado", "==", "En ruta"), 1),
+    enRutaVigente(chofer.id),
     serviciosDe(chofer.id, q => q.where("fechaServicio", "==", fecha), 5),
     U.hay ? dondeEsta(pos) : ""]);
   const foraneo = enRutaHoy.length > 0 && enRutaHoy[0].data().foraneo === true;
@@ -329,6 +334,8 @@ export const choferIniciarRuta = onCall(OPC, async req => {
   if(servicio.estado === "En ruta") return { ok: true, estado: "En ruta" };
   if(servicio.estado !== "Asignada") throw falla("failed-precondition", `El servicio está en "${servicio.estado}" y no se puede iniciar`);
   /* Una ruta de otro día no se inicia antes: si se adelantó, la oficina le cambia la fecha (queda el rastro). */
+  if(!rutaVigente(servicio, fechaCDMX()))
+    throw falla("failed-precondition", `Esta ruta era del ${servicio.fechaServicio}. Pide a la oficina que la cierre o que le cambie la fecha.`);
   if(servicio.fechaServicio && servicio.fechaServicio > fechaCDMX())
     throw falla("failed-precondition", `Esta ruta es para el ${servicio.fechaServicio}. Si se adelantó, pide a la oficina que le cambie la fecha.`);
   await db().runTransaction(async tx => {
@@ -558,7 +565,7 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
   const abiertas = await db().collection("jornadas").where("choferId", "==", chofer.id).where("estado", "==", "Abierta").limit(10).get();
   if(abiertas.empty) throw falla("failed-precondition", "No tienes una jornada abierta");
   const ref = abiertas.docs.map(d => d.ref).sort((a, b) => b.id.localeCompare(a.id))[0];
-  const enRuta = { docs: await serviciosDe(chofer.id, q => q.where("estado", "==", "En ruta"), 1) }; enRuta.empty = enRuta.docs.length === 0;
+  const enRuta = { docs: await enRutaVigente(chofer.id) }; enRuta.empty = enRuta.docs.length === 0;
   /* Ruta local: primero se termina la ruta. Foránea: cierra su día para descansar y mañana hace check-in otra vez. */
   const foranea = !enRuta.empty && enRuta.docs[0].data().foraneo === true;
   /* Siempre puede registrar su salida. Si deja una ruta local sin terminar, queda anotado y se avisa a la oficina. */
@@ -574,11 +581,13 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
     if(!j.exists) throw falla("failed-precondition", "No tienes una jornada abierta");
     if(j.data().estado === "Cerrada") return { yaEstaba: true };
     const kmIni = Number(j.data().odometroKm);
+    /* Si los km no cuadran con los de la mañana (casi siempre un error al escribir en la mañana), la salida se registra igual:
+       queda la duda y le llega al director. Nunca se queda un chofer sin poder cerrar su día. */
     const errKm = errorKmSalida(kmIni, km);
-    if(errKm) throw falla("invalid-argument", errKm);
+    const dudasDia = errKm ? [...dudas, "kilómetros por revisar: " + errKm] : dudas;   // la transacción puede repetirse: no se modifica "dudas"
     tx.update(ref, { estado: "Cerrada", checkOutEn: ahora(), ubicacionSalida: U.hay ? pos : null, precisionSalidaM: Number.isFinite(precisionM) ? Math.round(precisionM) : null,
       ubicacionSalidaPendiente: U.pendiente, ubicacionSalidaPendienteMotivo: U.motivos.join(", ") || null,
-      odometroFinalKm: km, kmRecorridos: Number.isFinite(kmIni) ? km - kmIni : null, fotosSalida: fotos, dudasSalida: dudas,
+      odometroFinalKm: km, kmRecorridos: Number.isFinite(kmIni) && !errKm ? km - kmIni : null, kmPorRevisar: !!errKm, fotosSalida: fotos, dudasSalida: dudasDia,
       ...(foranea ? { descansoEnRuta: true, servicioForaneoId: enRuta.docs[0].id } : {}),
       ...(rutaPendiente ? { salioConRutaPendiente: rutaPendiente.id } : {}),
       /* Retardo y tiempo extra contra su horario (se mide; no se bloquea nada). */
@@ -586,9 +595,10 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
         salida: UMBRALES_CHOFER.horaSalida, toleranciaMin: UMBRALES_CHOFER.toleranciaEntradaMin });
         return { horaSalidaEsperada: UMBRALES_CHOFER.horaSalida, horasTrabajadas: t.horasTrabajadas, extraMin: t.extraMin, antesDeEntradaMin: t.antesDeEntradaMin,
           despuesDeSalidaMin: t.despuesDeSalidaMin, salioAntesMin: t.salioAntesMin }; })() });
-    return { yaEstaba: false, kmIni, kmRec: Number.isFinite(kmIni) ? km - kmIni : null, desdeMs: j.data().checkInEn?.toMillis?.() || 0, fecha: j.data().fecha };
+    return { yaEstaba: false, errKm, kmIni, kmRec: Number.isFinite(kmIni) && !errKm ? km - kmIni : null, desdeMs: j.data().checkInEn?.toMillis?.() || 0, fecha: j.data().fecha };
   });
   if(!r.yaEstaba){
+    if(r.errKm) dudas.push("kilómetros por revisar: " + r.errKm);
     if(rutaPendiente) await alerta({ type: "salida_con_ruta_pendiente", choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: rutaPendiente.id, folio: rutaPendiente.data().folio || "",
       msg: `${chofer.nombre || "Chofer"} cerró su día con la ruta ${rutaPendiente.data().folio || ""} (${rutaPendiente.data().empresa || ""}) sin terminar. Revisa qué pasó con las entregas pendientes.`, ...U.ll });
     /* Kilómetros del tablero contra los que registró el GPS durante el día: si no cuadran, alguien miente. */

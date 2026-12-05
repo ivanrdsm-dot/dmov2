@@ -33,6 +33,23 @@ export function llegada(checkInMs, horaEntrada = "07:00", toleranciaMin = 10){
 }
 
 /** Kilómetros de un día: ninguna camioneta recorre más que esto en una jornada (CDMX–Monterrey son ~900 km). */
+/** ¿La ruta le toca al chofer hoy? Solo se le muestran las de hoy, las próximas y la que va manejando.
+ *  Una ruta de un día que ya pasó y quedó abierta no aparece en su app: la oficina la cierra o le cambia la fecha.
+ *  "En ruta" sigue vigente hasta el día siguiente (pasa la medianoche); una foránea, hasta un día después de su regreso. */
+const masDias = (fecha, n) => { const t = Date.parse(fecha + "T12:00:00Z"); return Number.isFinite(t) ? new Date(t + n * 86400000).toISOString().slice(0, 10) : ""; };
+export const DIAS_FORANEA_SIN_REGRESO = 7;
+export function rutaVigente(s, hoy){
+  const fecha = String(s?.fechaServicio || "");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return s?.estado === "Asignada" || s?.estado === "En ruta";   // sin fecha: la oficina no la ha fechado, se muestra
+  if(fecha >= hoy) return s?.estado === "Asignada" || s?.estado === "En ruta";
+  if(s?.estado !== "En ruta") return false;
+  if(s?.foraneo === true){
+    const regreso = /^\d{4}-\d{2}-\d{2}$/.test(String(s?.regresoEstimado || "")) ? s.regresoEstimado : masDias(fecha, DIAS_FORANEA_SIN_REGRESO);
+    return masDias(regreso, 1) >= hoy;
+  }
+  return masDias(fecha, 1) >= hoy;
+}
+
 export const KM_MAX_DIA = 1500;
 /** Un odómetro real de camioneta no llega a 1,000,000 km: lecturas mayores son errores de captura o pruebas. */
 export const KM_ODOMETRO_MAX = 1000000;
