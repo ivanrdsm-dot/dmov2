@@ -1,5 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { vigilarVersion } from "./versionNueva.js";
+
+/* Sistema siempre actualizado: si se publica una versión nueva, la página la toma (ver versionNueva.js). Solo en producción. */
+if(import.meta.env.PROD) vigilarVersion(typeof __VERSION__ !== "undefined" ? __VERSION__ : "");   // eslint-disable-line no-undef
 
 /* La app del chofer (/chofer) carga solo lo suyo; el resto carga el sistema de oficina. */
 const raiz = ReactDOM.createRoot(document.getElementById("root"));
