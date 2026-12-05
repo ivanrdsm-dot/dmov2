@@ -13,7 +13,7 @@ export function agregarPendiente(a, choferId, x, ahoraMs = Date.now()){
   escribir(a, choferId, [...leerPendientes(a, choferId, ahoraMs).filter(y => id(y) !== id(x)), { ...x, ts: ahoraMs }].slice(-20));
   try { window.dispatchEvent(new Event("dm-ubic-pend")); } catch {}
 }
-export function quitarPendiente(a, choferId, x){
-  escribir(a, choferId, leerPendientes(a, choferId).filter(y => id(y) !== id(x)));
+export function quitarPendiente(a, choferId, x, ahoraMs = Date.now()){
+  escribir(a, choferId, leerPendientes(a, choferId, ahoraMs).filter(y => id(y) !== id(x)));
   try { window.dispatchEvent(new Event("dm-ubic-pend")); } catch {}
 }

@@ -31,7 +31,7 @@ describe("lista de registros con ubicación pendiente en el celular", () => {
     agregarPendiente(a, "ch1", { tipo: "entrada", fecha: "2026-11-30", etiqueta: "Entrada de hoy" }, ahora);
     agregarPendiente(a, "ch1", { tipo: "parada", servicioId: "s1", paradaId: "p1", etiqueta: "Bodega" }, ahora);
     expect(leerPendientes(a, "ch1", ahora)).toHaveLength(2);
-    quitarPendiente(a, "ch1", { tipo: "entrada", fecha: "2026-11-30" });
+    quitarPendiente(a, "ch1", { tipo: "entrada", fecha: "2026-11-30" }, ahora);
     expect(leerPendientes(a, "ch1", ahora).map(x => x.tipo)).toEqual(["parada"]);
     expect(leerPendientes(a, "ch1", ahora + 3 * 86400000)).toHaveLength(0);
     expect(leerPendientes(a, "otro", ahora)).toHaveLength(0);
