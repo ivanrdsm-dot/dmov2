@@ -84,6 +84,12 @@ describe("horaValida y telefonoValido", () => {
     expect(horaValida("9")).toBe("09:00"); expect(horaValida("9.30")).toBe("09:30"); expect(horaValida("15:05")).toBe("15:05");
     expect(horaValida("25:00")).toBe(""); expect(horaValida("mañana")).toBe(""); expect(horaValida(null)).toBe("");
   });
+  it("no repite una duda que la IA ya hizo sobre el mismo nombre", () => {
+    const r = limpiarInterpretacion({ choferMencionado: "Juan", dudas: ["No hay ningún chofer llamado Juan en la lista. ¿Quién es?"] }, cat, HOY);
+    expect(r.dudas).toEqual(["No hay ningún chofer llamado Juan en la lista. ¿Quién es?"]);
+    const r2 = limpiarInterpretacion({ choferMencionado: "Pedro", dudas: ["Falta la hora."] }, cat, HOY);
+    expect(r2.dudas).toHaveLength(2);
+  });
   it("teléfonos", () => {
     expect(telefonoValido("+52 1 55 1234 5678")).toBe("5512345678"); expect(telefonoValido("12345")).toBe(""); expect(telefonoValido(undefined)).toBe("");
   });

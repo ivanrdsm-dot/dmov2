@@ -41,17 +41,19 @@ export function limpiarInterpretacion(salida, cat, hoy){
   const s = salida && typeof salida === "object" ? salida : {};
   const dudas = (Array.isArray(s.dudas) ? s.dudas : []).map(d => txt(d, 200)).filter(Boolean).slice(0, 6);
   const duda = d => { if(dudas.length < 8 && !dudas.includes(d)) dudas.push(d); };
+  /* Si la IA ya preguntó por ese nombre (p. ej. «No hay chofer Juan»), no se repite la misma duda con otras palabras. */
+  const dudaSobre = (dato, d) => { const k = sinAcentos(txt(dato, 60)); if(k && dudas.some(x => sinAcentos(x).includes(k))) return; duda(d); };
   const idsChofer = new Set((cat.choferes || []).map(c => c.id));
   const nombreChofer = id => (cat.choferes || []).find(c => c.id === id)?.nombre || "";
 
   let choferId = idsChofer.has(s.choferId) ? s.choferId : "";
-  if(!choferId && txt(s.choferMencionado)) duda(`No encontré a «${txt(s.choferMencionado, 60)}» en la lista de choferes: elígelo tú.`);
+  if(!choferId && txt(s.choferMencionado)) dudaSobre(s.choferMencionado, `No encontré a «${txt(s.choferMencionado, 60)}» en la lista de choferes: elígelo tú.`);
   let segundoChoferId = idsChofer.has(s.segundoChoferId) && s.segundoChoferId !== choferId ? s.segundoChoferId : "";
-  if(!segundoChoferId && txt(s.segundoChoferMencionado)) duda(`No encontré a «${txt(s.segundoChoferMencionado, 60)}» como segundo chofer: elígelo tú.`);
+  if(!segundoChoferId && txt(s.segundoChoferMencionado)) dudaSobre(s.segundoChoferMencionado, `No encontré a «${txt(s.segundoChoferMencionado, 60)}» como segundo chofer: elígelo tú.`);
 
   const placaPedida = String(s.placa ?? "").toUpperCase().replace(/[\s-]/g, "");
   const placa = (cat.placas || []).find(p => p.replace(/[\s-]/g, "") === placaPedida) || "";
-  if(placaPedida && !placa) duda(`La placa «${txt(s.placa, 20)}» no está en la lista autorizada: elige la camioneta tú.`);
+  if(placaPedida && !placa) dudaSobre(s.placa, `La placa «${txt(s.placa, 20)}» no está en la lista autorizada: elige la camioneta tú.`);
 
   let fecha = FECHA.test(String(s.fecha || "")) ? s.fecha : "";
   if(fecha && fecha < hoy){ duda(`La fecha ${fecha} ya pasó: revisa el día.`); fecha = ""; }
