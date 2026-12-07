@@ -9,7 +9,8 @@ import { collection, onSnapshot, query, where, limit, getDocs, orderBy } from "f
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { A, BLUE, GREEN, ROSE, AMBER, MUTED, TEXT, BORDER, DISP, MONO, boton, caja, Chip } from "./uiBasico.jsx";
 import { correoDeChofer, telefono10 } from "./lugares.ts";
-import { BuscadorLugar, PegarLista, TarjetaParada } from "./BuscadorLugar.jsx";
+import { BuscadorLugar, PegarLista, TarjetaParada, buscarRenglon } from "./BuscadorLugar.jsx";
+import LlenarConIA from "./LlenarConIA.jsx";
 import EditarRuta from "./EditarRuta.jsx";
 import { errorParaPantalla } from "./errores.js";
 import { guardarBorrador, leerBorrador, quitarBorrador, guardarPendiente, leerPendiente } from "./borradorRuta.js";
@@ -247,11 +248,49 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
     setOcupado("");
   };
 
+  /* "Descríbelo y yo lo lleno": pone en la hoja lo que entendió la IA (ya revisado por el servidor contra las listas).
+     Solo cambia lo que la IA sí encontró. Los lugares que llenó la vez anterior se reemplazan (no se duplican);
+     los que Ilse agregó a mano se quedan. Los lugares nuevos quedan por confirmar en su mapa. */
+  const deIA = useRef(new Set());
+  const aplicarIA = async (r, avisar) => {
+    const llene = [];
+    setListo(null); setError(""); setCopiada("");
+    if(r.choferId && activos.some(c => c.id === r.choferId)){ await elegirChofer(r.choferId); llene.push("chofer"); }
+    if(r.segundoChoferId && r.segundoChoferId !== (r.choferId || choferId) && activos.some(c => c.id === r.segundoChoferId)){ setSegundoId(r.segundoChoferId); llene.push("segundo chofer"); }
+    if(r.placa && camionetas.includes(r.placa)){ setPlaca(r.placa); llene.push("camioneta"); }
+    if(r.fecha && r.fecha >= hoyCDMX()){ setFecha(r.fecha); setOtroDia(![hoyCDMX(), fechaMas(hoyCDMX(), 1)].includes(r.fecha)); llene.push("día"); }
+    if(r.hora){ setHora(r.hora); llene.push("hora"); }
+    if(r.cliente){ setCliente(r.cliente); llene.push("cliente"); }
+    if(r.telCliente){ setTelCliente(r.telCliente); llene.push("WhatsApp del cliente"); }
+    if(r.indicaciones){ setIndicaciones(r.indicaciones); llene.push("indicaciones"); }
+    const nuevas = [], noHallados = [];
+    for(const [i, x] of (r.paradas || []).entries()){
+      avisar?.(`Buscando lugar ${i + 1} de ${r.paradas.length}…`);
+      const extra = { tipo: x.tipo === "carga" ? "carga" : "entrega", ...(x.contacto ? { contacto: x.contacto } : {}), ...(x.telefono ? { telefono: x.telefono } : {}), ...(x.horaPactada ? { horaPactada: x.horaPactada } : {}) };
+      const l = x.lugarId ? lugares.find(y => y.id === x.lugarId) : null;
+      let p = null;
+      if(l && Number.isFinite(Number(l.lat)) && Number.isFinite(Number(l.lng)) && !(Number(l.lat) === 0 && Number(l.lng) === 0))
+        p = { nombre: l.nombre || "", direccion: l.direccion || "", lat: Number(l.lat), lng: Number(l.lng), puntoId: l.id, confirmada: l.pinConfirmado === true, contacto: l.contacto || "", telefono: l.telefono || "" };
+      else if(x.busqueda) p = await buscarRenglon(mapboxToken, lugares, x.busqueda, llamar).catch(() => null);
+      if(!p){ noHallados.push(x.nombre || x.busqueda); continue; }
+      nuevas.push({ contacto: "", telefono: "", horaPactada: "", ...p, nombre: p.nombre || x.nombre || x.busqueda, ...extra, clave: Date.now() + Math.random() + i });
+    }
+    if(nuevas.length){
+      const viejas = deIA.current;
+      setParadas(ps => [...ps.filter(p => !viejas.has(p.clave)), ...nuevas]);
+      deIA.current = new Set(nuevas.map(p => p.clave));
+      if(nuevas.length > 1) setOrdenar(true);
+      llene.push(nuevas.length === 1 ? "1 lugar" : nuevas.length + " lugares");
+    }
+    return { llene, noHallados, porConfirmar: nuevas.filter(p => !p.confirmada).length };
+  };
+
   return (
     <div data-asignar-ruta style={{ flex: 1, overflowY: "auto", padding: "24px 20px", background: "#f1f4fb" }}>
       <div style={{ maxWidth: 760, margin: "0 auto" }}>
         <h1 style={{ fontFamily: DISP, fontWeight: 800, fontSize: 28, color: TEXT, margin: 0 }}>Asignar ruta</h1>
         <p style={{ color: MUTED, fontSize: 14, margin: "4px 0 16px" }}>Llena los 4 pasos y toca <b>Mandar al chofer</b>. Le aparece solo en su celular.</p>
+        <LlenarConIA llamar={llamar} aplicar={aplicarIA} mensajeError={mensajeError}/>
         {copiada && !listo && <div style={{ background: BLUE + "10", border: "1.5px solid " + BLUE, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>
           Copié <b style={{ fontFamily: MONO }}>{copiada}</b> para hoy, en el mismo orden. Revisa chofer, camioneta y lugares, y toca <b>Mandar al chofer</b>.
           <button onClick={() => setCopiada("")} aria-label="Cerrar" style={{ marginLeft: 8, background: "none", border: "none", color: MUTED, cursor: "pointer" }}>Cerrar</button></div>}

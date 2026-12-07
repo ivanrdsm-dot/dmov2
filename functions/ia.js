@@ -18,6 +18,7 @@ import { logger } from "firebase-functions";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { compararTicket } from "./lib/gasolina.js";
+import { catalogosParaIA, limpiarInterpretacion, MAX_TEXTO } from "./lib/interpretarRuta.js";
 
 const CLAUDE = defineSecret("ANTHROPIC_API_KEY");
 const MODELO = "claude-opus-5-5";
@@ -150,4 +151,82 @@ export const oficinaResumenIA = onCall(BASE, async req => {
   if(!p.exists || p.data().activo !== true || p.data().rol !== "admin") throw new HttpsError("permission-denied", "Solo el director");
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(req.data?.fecha || "")) ? req.data.fecha : fechaCDMX();
   return generarResumen(fecha);
+});
+
+/* ── 3) "Descríbelo y lo lleno" (Asignar ruta) ──────────────────────────────
+   Ilse escribe o dicta el servicio ("mañana a las 8, Enrique en la KV1043A, recoger en Spakio y entregar en…").
+   Claude solo propone cómo llenar la hoja, eligiendo de las listas reales; el servidor revisa cada dato
+   (limpiarInterpretacion) y Ilse confirma en el mapa y toca "Mandar". Nada se crea ni se manda aquí. */
+const Interpretacion = z.object({
+  choferId: z.string().nullable().describe("id del chofer principal, tomado de la lista; null si no se menciona o no está"),
+  choferMencionado: z.string().nullable().describe("nombre del chofer tal como lo escribió la oficina; null si no se menciona"),
+  segundoChoferId: z.string().nullable().describe("id del segundo chofer (si van dos), de la lista; null si no hay"),
+  segundoChoferMencionado: z.string().nullable().describe("nombre del segundo chofer tal como se escribió; null si no hay"),
+  placa: z.string().nullable().describe("placa de la camioneta tal como está en la lista; null si no se menciona"),
+  cliente: z.string().nullable().describe("cliente: si coincide con uno de la lista, escríbelo igual que en la lista; null si no se menciona"),
+  telCliente: z.string().nullable().describe("WhatsApp o teléfono del contacto del cliente; null si no se menciona"),
+  fecha: z.string().nullable().describe("día del servicio AAAA-MM-DD (resuelve hoy, mañana, el lunes, etc.); null si no se menciona"),
+  hora: z.string().nullable().describe("hora de salida HH:MM en 24 h; null si no se menciona"),
+  paradas: z.array(z.object({
+    tipo: z.enum(["carga", "entrega"]).describe("carga = recoger mercancía; entrega = dejarla"),
+    lugarId: z.string().nullable().describe("id del lugar guardado si es claramente ese lugar; null si es otro o hay duda"),
+    busqueda: z.string().describe("texto para buscar el lugar en el mapa: nombre y dirección tal como se dijeron (calle, número, colonia, alcaldía o municipio)"),
+    nombre: z.string().nullable().describe("nombre corto del lugar (tienda, bodega, empresa); null si no se dice"),
+    contacto: z.string().nullable().describe("quién recibe o entrega en ese lugar; null si no se dice"),
+    telefono: z.string().nullable().describe("teléfono de ese contacto; null si no se dice"),
+    horaPactada: z.string().nullable().describe("hora pactada con el cliente en ese lugar HH:MM; null si no se dice"),
+  })).describe("lugares en el orden en que se mencionan"),
+  indicaciones: z.string().nullable().describe("instrucciones para el chofer que no caben en otro campo (qué carga, cuántas cajas, firma, sello, andén); null si no hay"),
+  dudas: z.array(z.string()).describe("cosas que no quedaron claras o que faltan, en frases cortas para la oficina; vacío si todo está claro"),
+});
+
+const SISTEMA_RUTA = `Eres el asistente de la oficina de D Movimiento, una empresa de logística en la Ciudad de México. La oficina te describe un servicio (a veces dictado por voz, con errores de dedo o de dictado) y tú propones cómo llenar la hoja para asignarlo a un chofer.
+Reglas:
+- Usa SOLO lo que dice la descripción. Si un dato no se menciona, pon null. Nunca inventes direcciones, teléfonos, horas, nombres ni clientes.
+- Chofer, segundo chofer y placa: elígelos SOLO de las listas que te doy, por su id o placa exacta. Acepta apodos o nombres incompletos si no hay confusión (por ejemplo "Quique" o "Enrique" para ENRIQUE VITE VALLE). Si hay dos posibles o ninguno, deja el id en null, escribe lo que se dijo en el campo "Mencionado" y explica la duda.
+- Lugares: si es claramente un lugar guardado de la lista, pon su id en lugarId. Si no, deja lugarId en null y escribe en "busqueda" todo lo que se dijo para encontrarlo en el mapa.
+- "Recoger", "pasar por", "cargar en" = carga. "Entregar", "dejar", "llevar a" = entrega.
+- Fechas: resuelve "hoy", "mañana", "pasado mañana" y días de la semana con la fecha de hoy que te doy. Horas en 24 h ("8 de la mañana" = 08:00, "3 de la tarde" = 15:00).
+- Dudas: escribe en español sencillo lo que falta o no quedó claro, para que la oficina lo corrija.`;
+
+/** La lectura en sí (también se usa en pruebas locales). null si la IA no pudo leerla. */
+export async function interpretarTexto({ texto, cat, hoy, apiKey }){
+  const diaSemana = new Date(hoy + "T12:00:00Z").toLocaleDateString("es-MX", { weekday: "long", timeZone: "UTC" });
+  const r = await new Anthropic({ apiKey }).beta.messages.parse({
+    model: MODELO, max_tokens: 4000, ...RESPALDO,
+    output_config: { effort: "low", format: betaZodOutputFormat(Interpretacion) },
+    system: SISTEMA_RUTA,
+    messages: [{ role: "user", content: `Hoy es ${diaSemana} ${hoy} (Ciudad de México).\n\nListas del sistema:\n${JSON.stringify(cat)}\n\nDescripción de la oficina:\n"""${texto}"""` }],
+  });
+  if(r.stop_reason === "refusal" || !r.parsed_output) return null;
+  return { propuesta: r.parsed_output, resultado: limpiarInterpretacion(r.parsed_output, cat, hoy), modelo: r.model };
+}
+
+export const oficinaInterpretarRuta = onCall({ ...BASE, timeoutSeconds: 90, maxInstances: 5 }, async req => {
+  const a = req.auth;
+  if(!a || a.token?.firebase?.sign_in_provider === "anonymous") throw new HttpsError("unauthenticated", "Inicia sesión");
+  const perfil = await db().doc("dmov_usuarios/" + a.uid).get();
+  if(!perfil.exists || perfil.data().activo !== true || !["admin", "operaciones"].includes(perfil.data().rol))
+    throw new HttpsError("permission-denied", "Solo la oficina puede usar esta función");
+  const texto = String(req.data?.texto ?? "").trim().slice(0, MAX_TEXTO);
+  if(texto.length < 8) throw new HttpsError("invalid-argument", "Escribe un poco más: quién maneja, a dónde va y qué hay que hacer.");
+  const k = llave();
+  if(!k) throw new HttpsError("failed-precondition", "La IA no está disponible ahora. Llena la hoja a mano.");
+
+  const [ch, un, cu, lu] = await Promise.all(["choferes", "unidades", "cuentas", "puntos_entrega"].map(c => db().collection(c).limit(1000).get()));
+  const lista = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+  const cat = catalogosParaIA({ choferes: lista(ch), unidades: lista(un), cuentas: lista(cu), lugares: lista(lu) }, { esAdmin: perfil.data().rol === "admin" });
+  const hoy = fechaCDMX();
+  let x;
+  try { x = await interpretarTexto({ texto, cat, hoy, apiKey: k }); }
+  catch(e){
+    logger.warn("interpretar ruta", { uid: a.uid, error: e?.message });
+    throw new HttpsError("failed-precondition", "La IA no respondió. Intenta otra vez o llena la hoja a mano.");
+  }
+  if(!x) throw new HttpsError("failed-precondition", "La IA no pudo leer la descripción. Escríbela de otra forma o llena la hoja a mano.");
+  const { propuesta, resultado, modelo } = x;
+  /* Rastro: qué se escribió y qué propuso la IA (solo lo lee el director). */
+  await db().collection("ia_interpretaciones").add({ uid: a.uid, nombre: perfil.data().nombre || "", texto, propuesta, resultado, modelo, ts: FieldValue.serverTimestamp() })
+    .catch(e => logger.warn("rastro interpretar ruta", { error: e?.message }));
+  return resultado;
 });

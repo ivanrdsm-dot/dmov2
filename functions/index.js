@@ -136,5 +136,5 @@ export { avisarClientePush } from "./avisosPush.js";
 export { oficinaAvisos, avisarOficinaPush, avisarDirectorPush } from "./avisosOficina.js";
 export { oficinaBuscarLugar, oficinaDetalleLugar, oficinaDireccionDe, oficinaResolverEnlace } from "./lugares.js";
 
-/* IA (Claude): lee tickets de gastos y escribe el resumen del día. */
-export { leerTicketGasto, resumenDiarioIA, oficinaResumenIA } from "./ia.js";
+/* IA (Claude): lee tickets de gastos, escribe el resumen del día y llena "Asignar ruta" con lo que describe la oficina. */
+export { leerTicketGasto, resumenDiarioIA, oficinaResumenIA, oficinaInterpretarRuta } from "./ia.js";

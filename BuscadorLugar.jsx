@@ -172,7 +172,7 @@ function MapaAjustableMapbox({ token, lat, lng, onMover }){
 }
 
 /* ── Pegar lista: un lugar por renglón. Cada uno queda por confirmar en su mapa. ── */
-async function buscarRenglon(token, lugares, linea, llamar){
+export async function buscarRenglon(token, lugares, linea, llamar){
   const guardado = lugarExacto(lugares, linea);
   if(guardado && Number.isFinite(Number(guardado.lat)) && Number.isFinite(Number(guardado.lng)))
     return { nombre: guardado.nombre || "", direccion: guardado.direccion || "", lat: Number(guardado.lat), lng: Number(guardado.lng), puntoId: guardado.id, confirmada: true, contacto: guardado.contacto || "", telefono: guardado.telefono || "" };
