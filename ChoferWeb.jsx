@@ -657,9 +657,33 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
   </>);
 }
 
+/* "hoy", "ayer" o "el 4 dic": para que un aviso de otro día no parezca de hoy. */
+const cuandoFue = fecha => { const hoy = fechaCDMX(); if(!fecha || fecha === hoy) return "hoy"; if(fecha === fechaCDMX(Date.now() - 86400000)) return "ayer";
+  return "el " + new Date(fecha + "T12:00:00Z").toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }); };
+
+/* Una entrega guardada sin señal que el sistema no aceptó (por ejemplo, la ruta ya la cerró la oficina).
+   Ya no se reintenta sola: el chofer ve qué pasó y puede quitar el aviso de su celular. */
+function EntregaConError({ x, onQuitar }){
+  const [seguro, setSeguro] = useState(false);
+  const dia = cuandoFue(fechaCDMX(x.cerradaMs || Date.now()));
+  return <div style={{ background: "#fef2f2", borderRadius: 12, padding: "10px 12px", marginTop: 10 }}>
+    <div style={{ color: ROJO, fontWeight: 700, fontSize: 15 }}>{x.paradaNombre || "Una entrega"} ({dia}): {x.error}</div>
+    {!seguro ? <button onClick={() => setSeguro(true)} className="dm-btn dm-linea" style={{ marginTop: 8, minHeight: 44, fontSize: 15 }}>Quitar este aviso</button>
+      : <div style={{ marginTop: 8 }}>
+        <p className="dm-sub" style={{ fontSize: 14, margin: "0 0 8px", color: AZUL }}>Esta entrega no quedó registrada. Quítala solo si la oficina ya lo sabe o ya la arregló.</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={onQuitar} className="dm-btn" style={{ background: ROJO, color: "#fff", minHeight: 44, fontSize: 15 }}>Sí, quitar</button>
+          <button onClick={() => setSeguro(false)} className="dm-btn dm-linea" style={{ minHeight: 44, fontSize: 15 }}>No</button></div></div>}
+  </div>;
+}
+
 /* ── Registros con ubicación pendiente de validar: se reintenta cuando haya señal ── */
+/* "Tu entrada de hoy", "Tu salida de ayer", "Walmart Toreo (el 4 dic)". */
+const etiquetaPendiente = x => { const dia = cuandoFue(x.fecha || fechaCDMX(Number(x.ts) || Date.now()));
+  const de = dia.startsWith("el ") ? "del " + dia.slice(3) : "de " + dia;   // "de hoy", "de ayer", "del 4 dic"
+  return x.tipo === "entrada" ? `Tu entrada ${de}` : x.tipo === "salida" ? `Tu salida ${de}` : `${x.etiqueta || "Una entrega"}${dia === "hoy" ? "" : ` (${dia})`}`; };
 function UbicacionesPendientes({ chofer, llamar }){
-  const [lista, setLista] = useState(() => leerPendientes(almacenLocal(), chofer.id)), [paso, setPaso] = useState(""), [nota, setNota] = useState("");
+  const [lista, setLista] = useState(() => leerPendientes(almacenLocal(), chofer.id)), [paso, setPaso] = useState(""), [nota, setNota] = useState(""), [seguro, setSeguro] = useState(false);
   useEffect(() => { const f = () => setLista(leerPendientes(almacenLocal(), chofer.id)); window.addEventListener("dm-ubic-pend", f); return () => window.removeEventListener("dm-ubic-pend", f); }, [chofer.id]);
   if(!lista.length) return null;
   const reintentar = async () => {
@@ -676,9 +700,15 @@ function UbicacionesPendientes({ chofer, llamar }){
   };
   return <div className="dm-card" style={{ borderLeft: "4px solid " + NARANJA }}>
     <div style={{ fontWeight: 700, fontSize: 16, display: "flex", gap: 8, alignItems: "center" }}><MapPin size={18} color={NARANJA}/> Ubicación pendiente de validar</div>
-    <p className="dm-sub" style={{ fontSize: 14, margin: "4px 0 10px" }}>{lista.map(x => x.etiqueta).join(", ")} se guardó sin buena señal de GPS. Cuando tengas señal, toca el botón.</p>
+    <p className="dm-sub" style={{ fontSize: 14, margin: "4px 0 10px" }}>{lista.map(etiquetaPendiente).join(", ")} se {lista.length === 1 ? "guardó" : "guardaron"} sin buena señal de GPS. Tu registro ya está hecho; cuando tengas señal, toca el botón.</p>
     <button onClick={reintentar} disabled={!!paso} className="dm-btn dm-naranja">{paso || "Reintentar ubicación"}</button>
-    {nota && <p className="dm-sub" style={{ fontSize: 14, marginTop: 8 }}>{nota}</p>}
+    {!seguro ? <button onClick={() => setSeguro(true)} disabled={!!paso} className="dm-btn dm-linea" style={{ marginTop: 8, minHeight: 44, fontSize: 15 }}>Quitar este aviso</button>
+      : <div style={{ marginTop: 8 }}>
+        <p className="dm-sub" style={{ fontSize: 14, margin: "0 0 8px", color: AZUL }}>Tu registro ya está guardado; la oficina revisa la ubicación. ¿Quitar el aviso?</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => { lista.forEach(x => quitarPendiente(almacenLocal(), chofer.id, x)); setSeguro(false); setLista(leerPendientes(almacenLocal(), chofer.id)); }} className="dm-btn dm-azul" style={{ minHeight: 44, fontSize: 15 }}>Sí, quitar</button>
+          <button onClick={() => setSeguro(false)} className="dm-btn dm-linea" style={{ minHeight: 44, fontSize: 15 }}>No</button></div></div>}
+    {nota && <p className="dm-sub" style={{ fontSize: 14, marginTop: 8 }} aria-live="polite">{nota}</p>}
   </div>;
 }
 
@@ -998,7 +1028,7 @@ export default function ChoferWeb({ db, auth, app }){
     const intervalo = idRastreo ? ENVIO_MS : 60000;
     let ultima = null;
     AVISOS_NATIVOS?.requestPermissions?.().catch(() => {});   // Android 13+: para mostrar el aviso fijo "ruta en curso"
-    GPS_FONDO.addWatcher({ backgroundTitle: "D Movimiento · ruta en curso", backgroundMessage: "Tu ubicación se registra solo durante tu jornada.", requestPermissions: true, stale: false, distanceFilter: 0 },
+    GPS_FONDO.addWatcher({ backgroundTitle: idRastreo ? "D Movimiento · ruta en curso" : "D Movimiento · jornada en curso", backgroundMessage: "Tu ubicación se registra solo durante tu jornada. Se quita sola al terminar tu día.", requestPermissions: true, stale: false, distanceFilter: 0 },
       (l, e) => {
         if(e){ setErrorGps(e.code === "NOT_AUTHORIZED" ? "Permite la ubicación «Todo el tiempo» en los ajustes del celular para esta app." : "Buscando señal de GPS…"); return; }
         if(!l) return;
@@ -1046,7 +1076,9 @@ export default function ChoferWeb({ db, auth, app }){
   /* Entregas guardadas sin señal: se mandan solas al volver la señal (y cada 30 s). */
   const [cola, setCola] = useState(() => leerCola(almacenLocal()));
   const sincronizando = useRef(false);
-  const sincronizar = useCallback(async () => {
+  /* Automático (al abrir, cada 30 s, al volver la señal): solo las que no han fallado. Las que el sistema rechazó
+     se reintentan únicamente si el chofer toca "Intentar mandar ahora" (así no se suben sus fotos una y otra vez). */
+  const sincronizar = useCallback(async (manual = false) => {
     const a = almacenLocal();
     if(sincronizando.current || !chofer || !a) return;
     const items = leerCola(a);
@@ -1054,6 +1086,7 @@ export default function ChoferWeb({ db, auth, app }){
     if(!items.length || !navigator.onLine) return;
     sincronizando.current = true;
     for(const it of items){
+      if(it.error && manual !== true) continue;
       try {
         await enviar(it.servicioId).catch(() => {});   // primero las ubicaciones guardadas: con ellas se valida la entrega
         const base = `evidencias/${chofer.id}/${it.servicioId}/${it.paradaId}_${it.cerradaMs}_${Date.now()}_`, meta = { sinSenal: "1", cerradaMs: String(it.cerradaMs) };
@@ -1074,10 +1107,11 @@ export default function ChoferWeb({ db, auth, app }){
   }, [chofer, llamar, subir, enviar]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if(!chofer) return;
-    sincronizar();
-    const t = setInterval(sincronizar, 30000);
-    window.addEventListener("online", sincronizar);
-    return () => { clearInterval(t); window.removeEventListener("online", sincronizar); };
+    const auto = () => sincronizar(false);
+    auto();
+    const t = setInterval(auto, 30000);
+    window.addEventListener("online", auto);
+    return () => { clearInterval(t); window.removeEventListener("online", auto); };
   }, [chofer, sincronizar]);
   const terminar = () => setTerminando(true);
   const [gastando, setGastando] = useState(false);
@@ -1152,11 +1186,15 @@ export default function ChoferWeb({ db, auth, app }){
           {cerrado && <div className="dm-card dm-vacio"><div><Moon size={40} strokeWidth={1.6}/></div><h2 className="dm-titulo">Tu día está cerrado</h2><p className="dm-sub">¡Buen descanso! Nos vemos mañana.</p></div>}
           {errorRutas && <div className="dm-card"><Falla>{errorRutas}</Falla></div>}
           {servicios.length === 0 && !errorRutas && !cerrado && <div className="dm-card dm-vacio"><div><Mapa size={40} strokeWidth={1.6}/></div><h2 className="dm-titulo">Sin rutas por ahora</h2><p className="dm-sub">Cuando la oficina te asigne una, aparece aquí sola.</p></div>}
-          {cola.length > 0 && <div className="dm-card" style={{ borderLeft: "5px solid #f59e0b" }}>
-            <b><WifiOff size={16} style={{ verticalAlign: -3 }}/> {cola.length} {cola.length === 1 ? "entrega guardada" : "entregas guardadas"} sin señal</b>
+          {cola.some(x => !x.error) && <div className="dm-card" style={{ borderLeft: "5px solid #f59e0b" }}>
+            <b><WifiOff size={16} style={{ verticalAlign: -3 }}/> {cola.filter(x => !x.error).length} {cola.filter(x => !x.error).length === 1 ? "entrega guardada" : "entregas guardadas"} sin señal</b>
             <p className="dm-sub" style={{ margin: "4px 0 0" }}>Se mandan solas cuando vuelva la señal. No cierres sesión.</p>
-            {cola.filter(x => x.error).map(x => <Falla key={x.id}>{x.paradaNombre || "Una entrega"}: {x.error}. Avisa a la oficina.</Falla>)}
-            <button onClick={sincronizar} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Intentar mandar ahora</button></div>}
+            <button onClick={() => sincronizar(true)} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Intentar mandar ahora</button></div>}
+          {cola.some(x => x.error) && <div className="dm-card" style={{ borderLeft: "5px solid " + ROJO }}>
+            <b><TriangleAlert size={16} style={{ verticalAlign: -3 }}/> {cola.filter(x => x.error).length === 1 ? "Una entrega no se pudo registrar" : cola.filter(x => x.error).length + " entregas no se pudieron registrar"}</b>
+            <p className="dm-sub" style={{ margin: "4px 0 0" }}>Avisa a la oficina. Si ya lo arreglaron, quita el aviso.</p>
+            {cola.filter(x => x.error).map(x => <EntregaConError key={x.id} x={x} onQuitar={() => { quitarDeCola(almacenLocal(), x.id); setCola(leerCola(almacenLocal())); }}/>)}
+            <button onClick={() => sincronizar(true)} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Intentar mandar otra vez</button></div>}
           <UbicacionesPendientes chofer={chofer} llamar={llamar}/>
           {servicios.map(s => <Servicio key={s.id} db={db} chofer={chofer} servicio={s} jornadaAbierta={jornadaAbierta} llamar={llamar} subir={subir} mandarAhora={mandarAhora} avisar={avisar}
             enCola={cola.map(x => x.id)} onEnCola={() => setCola(leerCola(almacenLocal()))}
