@@ -31,6 +31,7 @@ export const CSS = `
 .so td,.so th{padding:9px 6px;border-bottom:1px solid ${C.linea};text-align:right}
 .so td:first-child,.so th:first-child{text-align:left}
 .so th{font-size:12px;color:${C.gris};font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.so .solo-impresion{display:none}
 @media (max-width:700px){.so h1{font-size:38px}.so h2{font-size:28px}.so .lead{font-size:17px}.so .grande{font-size:34px}}
 /* Animación: las barras crecen desde su base, la línea se dibuja, los puntos aparecen. Al tocar, explicación. */
 @keyframes ga-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -45,7 +46,7 @@ export const CSS = `
 .ga-clic{cursor:pointer}.ga-clic:hover rect{filter:brightness(1.06)}.ga-sel rect{stroke:#1d1d1f;stroke-width:1.5}
 .ga-exp{animation:ga-in .25s ease both;background:#f5f7fb;border-radius:14px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.5;color:#1d1d1f}
 @media (prefers-reduced-motion:reduce){.ga-y,.ga-x,.ga-p,.ga-exp{animation:none}.ga-d{animation:none;stroke-dashoffset:0}}
-@media print{.so .nav{display:none!important}.so .hoja{display:block!important;break-after:page;min-height:auto!important}.so{background:#fff}}
+@media print{.so .nav,.so .solo-pantalla{display:none!important}.so .solo-impresion{display:block!important}.so details{display:none}.so .hoja{display:block!important;break-after:page;min-height:auto!important}.so{background:#fff}}
 `;
 
 /* ── Gráficas (SVG propio, sin librerías): pocas tintas, etiquetas directas, detalle al pasar el cursor ── */
@@ -60,13 +61,15 @@ function Explicacion({ d, formato, total, descripcion, onCerrar }){
     {descripcion && <div style={{ marginTop: 4 }}>{descripcion}</div>}
   </div>;
 }
-export function Barras({ datos, alto = 260, formato = dinero, color = C.barra, descripcion = "" }){
+export function Barras({ datos, alto = 260, formato = dinero, color = C.barra, descripcion = "", referencia = null }){
   const [sel, setSel] = useState(null);
   const W = 640, H = alto, pad = { t: 28, b: 34, l: 8, r: 8 };
-  const max = Math.max(...datos.map(d => d.v), 0), min = Math.min(...datos.map(d => d.v), 0), rango = max - min || 1;
+  const max = Math.max(...datos.map(d => d.v), num(referencia?.v), 0), min = Math.min(...datos.map(d => d.v), 0), rango = max - min || 1;
   const y = v => pad.t + (max - v) / rango * (H - pad.t - pad.b), ancho = (W - pad.l - pad.r) / datos.length;
   return <div><svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gráfica de barras">
     <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke={C.linea}/>
+    {referencia?.v > 0 && <g><line x1={pad.l} x2={W - pad.r} y1={y(referencia.v)} y2={y(referencia.v)} stroke={C.naranja} strokeWidth="2" strokeDasharray="6 5"/>
+      <text x={W - pad.r} y={y(referencia.v) - 7} textAnchor="end" fontSize="12" fontWeight="600" fill={C.naranja}>{referencia.nombre}: {formato(referencia.v)}</text></g>}
     {datos.map((d, i) => { const x = pad.l + i * ancho + ancho * .18, w = ancho * .64, y0 = y(Math.max(d.v, 0)), h = Math.abs(y(d.v) - y(0));
       return <g key={d.k} className={"ga-clic" + (sel === d ? " ga-sel" : "")} onClick={() => setSel(sel === d ? null : d)}><title>{`${d.k}: ${formato(d.v, false)}${d.nota ? " · " + d.nota : ""}`}</title>
         <rect className="ga-y" style={{ animationDelay: i * 50 + "ms" }} x={x} y={y0} width={w} height={Math.max(h, 1)} rx="5" fill={d.color || (d.v < 0 ? C.rojo : color)} opacity={d.suave ? .45 : 1}/>
