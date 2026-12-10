@@ -49,6 +49,13 @@ describe("informe mensual a socios", () => {
   it("sin gastos cargados el resultado es null", () => {
     expect(informeDelMes({ facturas: F, gastos: [], servicios: [], cierres: [], anio: 2026, mes: 9, hoyISO: "2026-12-10" }).resultado).toBeNull();
   });
+  it("no usa meses estimados y calcula el escenario sin fletes", () => {
+    const g = gastosPorMes([...G, { mes: "Ago", anio: "2026", tipo: "nomina", monto: 999999, estimado: true }], 2026);
+    expect(g[7].real).toBe(false);
+    const pe = puntoEquilibrio(ventasPorMes(F, 2026), g, 9, { admin: 10000, financiero: 2000 });
+    expect(pe.mesesPromedio).toEqual(["Sep", "Oct"]);
+    expect(pe.equilibrioSinFletes).toBe(162000);
+  });
   it("sin ventas no inventa equilibrio", () => {
     expect(puntoEquilibrio(Array(12).fill(0), gastosPorMes(G, 2026), 9, { admin: 0, financiero: 0 }).equilibrio).toBeNull();
   });

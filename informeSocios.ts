@@ -51,14 +51,14 @@ export function clientesDelMes(facturas: Factura[], anio: number, mes: number) {
 
 /** Gastos de cada mes del año: total, fijo, variable y por tipo. */
 export function gastosPorMes(gastos: Gasto[], anio: number) {
-  const meses = MESES_CORTOS.map(() => ({ total: 0, fijo: 0, variable: 0, n: 0, porTipo: {} as Record<string, number> }));
+  const meses = MESES_CORTOS.map(() => ({ total: 0, fijo: 0, variable: 0, n: 0, estimados: 0, porTipo: {} as Record<string, number> }));
   for(const g of gastos || []){
     if(Math.round(n(g.anio)) !== anio) continue; const i = mesIdx(g.mes); if(i < 0) continue;
     const tipo = t(g.tipo) || "otro", monto = n(g.monto), m = meses[i];
-    m.total += monto; m.n++; m.porTipo[tipo] = (m.porTipo[tipo] || 0) + monto;
+    m.total += monto; m.n++; if(g.estimado === true) m.estimados++; m.porTipo[tipo] = (m.porTipo[tipo] || 0) + monto;
     if(TIPOS_FIJOS.includes(tipo)) m.fijo += monto; else m.variable += monto;
   }
-  return meses.map(m => ({ total: r2(m.total), fijo: r2(m.fijo), variable: r2(m.variable), n: m.n,
+  return meses.map(m => ({ total: r2(m.total), fijo: r2(m.fijo), variable: r2(m.variable), n: m.n, real: m.n > 0 && m.estimados < m.n / 2,
     porTipo: Object.fromEntries(Object.entries(m.porTipo).map(([k, v]) => [k, r2(v)])) }));
 }
 
@@ -80,21 +80,27 @@ export function oficinaYFinanciero(balanza: any, cierre: any) {
 }
 
 /**
- * Punto de equilibrio del mes.
- * fijos = promedio de gasto fijo de los últimos 3 meses con gastos (hasta el mes) + oficina + intereses.
- * variable = gasto variable ÷ venta, sumando de enero al mes. Equilibrio = fijos ÷ (1 − variable).
+ * Punto de equilibrio del mes. Solo usa meses con balanza real (no los repartidos como estimación).
+ * fijos = promedio de gasto fijo de los últimos 3 meses reales (hasta el mes) + oficina + intereses.
+ * variable = gasto por servicio ÷ venta, de enero al mes, en meses reales. Equilibrio = fijos ÷ (1 − variable).
+ * sinFletes = el mismo cálculo si los fletes de terceros se hicieran con unidades propias.
  */
 export function puntoEquilibrio(ventas: number[], gastos: ReturnType<typeof gastosPorMes>, mes: number, oficina: { admin: number; financiero: number }) {
   const conDato = [] as number[];
-  for(let i = mes; i >= 0 && conDato.length < 3; i--) if(gastos[i]?.n) conDato.push(i);
+  for(let i = mes; i >= 0 && conDato.length < 3; i--) if(gastos[i]?.real) conDato.push(i);
   const fijos5200 = conDato.length ? conDato.reduce((s, i) => s + gastos[i].fijo, 0) / conDato.length : 0;
   const fijos = r2(fijos5200 + n(oficina.admin) + n(oficina.financiero));
-  const ventaAnio = ventas.slice(0, mes + 1).reduce((s, v) => s + v, 0), varAnio = gastos.slice(0, mes + 1).reduce((s, g) => s + g.variable, 0);
+  const reales = gastos.slice(0, mes + 1).map((g, i) => g.real ? i : -1).filter(i => i >= 0);
+  const ventaAnio = reales.reduce((s, i) => s + ventas[i], 0), varAnio = reales.reduce((s, i) => s + gastos[i].variable, 0);
+  const fletes = reales.reduce((s, i) => s + n(gastos[i].porTipo.flete), 0);
   const pctVariable = ventaAnio > 0 ? varAnio / ventaAnio : null;
-  const margen = pctVariable == null ? null : 1 - pctVariable;
-  const pe = margen && margen > 0 ? Math.round(fijos / margen) : null;
-  return { fijos, fijos5200: r2(fijos5200), mesesPromedio: conDato.map(i => MESES_CORTOS[i]).reverse(), pctVariable: pctVariable == null ? null : Math.round(pctVariable * 1000) / 1000,
-    equilibrio: pe, meta50: margen && margen > 0 ? Math.round((fijos + 50000) / margen) : null, meta100: margen && margen > 0 ? Math.round((fijos + 100000) / margen) : null };
+  const pctSinFletes = ventaAnio > 0 ? (varAnio - fletes) / ventaAnio : null;
+  const pe = (pct: number | null, extra = 0) => pct != null && pct < 1 ? Math.round((fijos + extra) / (1 - pct)) : null;
+  const red = (x: number | null) => x == null ? null : Math.round(x * 1000) / 1000;
+  return { fijos, fijos5200: r2(fijos5200), mesesPromedio: conDato.map(i => MESES_CORTOS[i]).reverse(), mesesVariable: reales.map(i => MESES_CORTOS[i]),
+    pctVariable: red(pctVariable), pctSinFletes: red(pctSinFletes), fletesAnio: r2(fletes),
+    equilibrio: pe(pctVariable), meta50: pe(pctVariable, 50000), meta100: pe(pctVariable, 100000),
+    equilibrioSinFletes: pe(pctSinFletes), meta100SinFletes: pe(pctSinFletes, 100000) };
 }
 
 /** Todo el informe de un mes. hoyISO = fecha de hoy (AAAA-MM-DD) para la antigüedad de la cobranza. */
@@ -129,7 +135,7 @@ export function recomendaciones(inf: Informe) {
   const out: { titulo: string; detalle: string }[] = [];
   const { pe, venta, promedioAnio } = inf;
   if(pe.equilibrio && venta < pe.equilibrio) out.push({ titulo: `Vender ${$(pe.equilibrio - venta)} más al mes`,
-    detalle: `Este mes se vendieron ${$(venta)} y para no perder hacen falta ${$(pe.equilibrio)}. El promedio del año es ${$(promedioAnio)}. Cada $100,000 de venta extra deja ${$(100000 * (1 - (pe.pctVariable || 0)))} para cubrir gastos fijos.` });
+    detalle: `Este mes se vendieron ${$(venta)} y para no perder hacen falta ${$(pe.equilibrio)}. El promedio del año es ${$(promedioAnio)}. Cada $100,000 de venta extra deja ${$(100000 * (1 - (pe.pctVariable || 0)))} para cubrir gastos fijos.${pe.equilibrioSinFletes ? ` Sin subcontratar fletes, el punto de equilibrio baja a ${$(pe.equilibrioSinFletes)}.` : ""}` });
   else if(pe.equilibrio) out.push({ titulo: "El mes pasó el punto de equilibrio", detalle: `Se vendieron ${$(venta)} contra ${$(pe.equilibrio)} necesarios. Mantener ese nivel y cuidar los gastos variables.` });
   const total = inf.clientes.reduce((s, c) => s + c.v, 0);
   if(total > 0 && inf.clientes[0] && inf.clientes[0].v / total >= 0.5) out.push({ titulo: `Depender menos de ${inf.clientes[0].k}`,
