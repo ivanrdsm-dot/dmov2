@@ -11,13 +11,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { compararTicket } from "./lib/gasolina.js";
+import { compararFotosJornada } from "./lib/jornadaReglas.js";
 import { catalogosParaIA, limpiarInterpretacion, MAX_TEXTO } from "./lib/interpretarRuta.js";
 
 const CLAUDE = defineSecret("ANTHROPIC_API_KEY");
@@ -28,6 +29,63 @@ const fechaCDMX = (ms = Date.now()) => new Date(ms - 6 * 3600000).toISOString().
 const llave = () => { try { return String(CLAUDE.value() || "").trim(); } catch { return ""; } };
 /* Si Claude declina, el servidor de Anthropic reintenta solo con el modelo adecuado (fallbacks "default"). */
 const RESPALDO = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
+
+/* ── 0) Fotos de entrada y salida del chofer ─────────────────────────────
+   Claude lee las placas y el kilómetraje en las fotos y se comparan contra lo que escribió el chofer.
+   (Desde nov-2026 muchas entradas traían otra placa o un dígito de más o de menos.) Si no cuadra → alerta al director. */
+const FotosJornada = z.object({
+  placasLegibles: z.boolean().describe("true si en la foto de placas se alcanza a leer la placa"),
+  placa: z.string().nullable().describe("la placa tal como se lee (letras y números); null si no se ve"),
+  tableroLegible: z.boolean().describe("true si en la foto del tablero se alcanza a leer el odómetro TOTAL"),
+  km: z.number().nullable().describe("kilómetros del odómetro TOTAL (no el parcial o 'trip'); null si no se ve"),
+  nota: z.string().describe("una frase corta: algo raro (foto de pantalla, borrosa, no es una camioneta) o 'sin observaciones'"),
+});
+async function imagen(ruta){
+  const archivo = getStorage().bucket().file(ruta);
+  const [[meta], [buf]] = await Promise.all([archivo.getMetadata(), archivo.download()]);
+  return { type: "image", source: { type: "base64", media_type: /^image\/(jpeg|png|webp|gif)$/.test(meta.contentType || "") ? meta.contentType : "image/jpeg", data: buf.toString("base64") } };
+}
+async function leerFotos(k, { placasRuta, tableroRuta }){
+  const contenido = [];
+  if(placasRuta){ contenido.push({ type: "text", text: "Foto 1: placas de la camioneta." }, await imagen(placasRuta)); }
+  if(tableroRuta){ contenido.push({ type: "text", text: `Foto ${placasRuta ? 2 : 1}: tablero (odómetro).` }, await imagen(tableroRuta)); }
+  contenido.push({ type: "text", text: placasRuta ? "Lee la placa y los kilómetros del odómetro total." : "No hay foto de placas (placasLegibles=false, placa=null). Lee los kilómetros del odómetro total." });
+  const r = await new Anthropic({ apiKey: k }).beta.messages.parse({
+    model: MODELO, max_tokens: 1500, ...RESPALDO,
+    output_config: { effort: "low", format: betaZodOutputFormat(FotosJornada) },
+    system: "Lees fotos que toman choferes de una empresa de logística en México: placas de camionetas y tableros. Copia exactamente lo que se ve. Si un dato no se ve con claridad, ponlo en null: nunca lo adivines.",
+    messages: [{ role: "user", content: contenido }],
+  });
+  return r.stop_reason === "refusal" || !r.parsed_output ? null : { ...r.parsed_output, modelo: r.model };
+}
+export const leerFotosJornada = onDocumentWritten({ ...BASE, document: "jornadas/{id}", retry: false }, async ev => {
+  const j = ev.data?.after?.exists ? ev.data.after.data() : null;
+  if(!j) return;
+  const k = llave(); if(!k) return;
+  const ref = ev.data.after.ref;
+  const alertar = (dudas, que) => db().collection("alertas_director").add({ type: "checkin_dudoso", titulo: "Fotos que no cuadran con lo que escribió", atendida: false, ts: FieldValue.serverTimestamp(),
+    choferId: j.choferId || "", choferNombre: j.choferNombre || "", ref: { coleccion: "jornadas", id: ev.params.id },
+    msg: `${j.choferNombre || "Chofer"} · ${que} ${j.fecha || ""}: ${dudas.join("; ")}` });
+  try {
+    if(!j.lecturaIA && (j.fotoPlacasRuta || j.fotoOdometroRuta)){
+      const l = await leerFotos(k, { placasRuta: j.fotoPlacasRuta, tableroRuta: j.fotoOdometroRuta });
+      const dudasIA = l ? compararFotosJornada({ placa: j.unidadPlaca, km: j.odometroKm }, l) : [];
+      await ref.update({ lecturaIA: l ? { ok: true, ...l, leidoEn: FieldValue.serverTimestamp() } : { ok: false, motivo: "no se pudo leer", leidoEn: FieldValue.serverTimestamp() }, dudasIA });
+      if(dudasIA.length) await alertar(dudasIA, "entrada");
+      return;
+    }
+    const salida = j.fotosSalida?.odometroSalida?.ruta;
+    if(j.estado === "Cerrada" && salida && !j.lecturaSalidaIA){
+      const l = await leerFotos(k, { tableroRuta: salida });
+      const dudasSalidaIA = l ? compararFotosJornada({ km: j.odometroFinalKm }, l) : [];
+      await ref.update({ lecturaSalidaIA: l ? { ok: true, ...l, leidoEn: FieldValue.serverTimestamp() } : { ok: false, motivo: "no se pudo leer", leidoEn: FieldValue.serverTimestamp() }, dudasSalidaIA });
+      if(dudasSalidaIA.length) await alertar(dudasSalidaIA, "salida");
+    }
+  } catch(e){
+    logger.warn("leer fotos jornada", { jornada: ev.params.id, error: e?.message });
+    await ref.update(j.lecturaIA ? { lecturaSalidaIA: { ok: false, motivo: "error al leer" } } : { lecturaIA: { ok: false, motivo: "error al leer" } }).catch(() => {});
+  }
+});
 
 /* ── 1) Lectura del ticket ──────────────────────────────────────────────── */
 const Ticket = z.object({

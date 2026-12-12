@@ -12,7 +12,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { ordenarParadas, clasificarRuta, fechaMasDias } from "./lib/rutas.js";
 import { fusionarClaims } from "./permisos.js";
 import { actualizarQuieto, actualizarFueraDeRuta, lineaDeParadas, alertasChoferes, UMBRALES_CHOFER, TIPOS_ALERTA_CHOFER, TITULO_ALERTA, MOTIVOS_SIN_RUTA } from "./lib/vigilancia.js";
-import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida, KM_ODOMETRO_MAX, rutaVigente } from "./lib/jornadaReglas.js";
+import { fueraDeCdmx, rutaCoherente, llegada, dudaKilometros, kmDePuntos, horaCDMX, kmDesdeZocalo, llegadaPorGps, tiempoJornada, errorKmSalida, errorKmEntrada, ultimaLecturaUnidad, KM_ODOMETRO_MAX, rutaVigente } from "./lib/jornadaReglas.js";
 import { defineSecret } from "firebase-functions/params";
 import { TIPOS_GASTO, revisarCarga, rendimientoHistorico } from "./lib/gasolina.js";
 import { coleccionDeAlerta } from "./lib/avisosOficina.js";
@@ -64,8 +64,14 @@ const eventoServicio = (tx, servicioId, datos) => tx.set(db().collection(`servic
 /* Placas autorizadas por el director (Flota → "Autorizada"): son las únicas que el chofer puede elegir. */
 const normPlaca = p => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 async function placasAutorizadas(){
-  const s = await db().collection("unidades").where("autorizada", "==", true).limit(100).get();
-  return s.docs.map(d => ({ placa: normPlaca(d.data().placa || d.id), modelo: String(d.data().modelo || d.data().tipo || "") })).filter(x => x.placa).sort((a, b) => a.placa.localeCompare(b.placa));
+  /* Con la última lectura confiable del tablero de cada camioneta: la app avisa al chofer ANTES de enviar si su número no cuadra. */
+  const [s, j] = await Promise.all([db().collection("unidades").where("autorizada", "==", true).limit(100).get(),
+    db().collection("jornadas").orderBy("fecha", "desc").limit(250).get().catch(() => ({ docs: [] }))]);
+  const porPlaca = {};
+  for(const d of j.docs){ const x = d.data(), p = normPlaca(x.unidadPlaca); if(p) (porPlaca[p] ||= []).push(x); }
+  return s.docs.map(d => { const placa = normPlaca(d.data().placa || d.id), u = ultimaLecturaUnidad(porPlaca[placa] || []);
+    return { placa, modelo: String(d.data().modelo || d.data().tipo || ""), ultimoKm: u?.km || null }; })
+    .filter(x => x.placa).sort((a, b) => a.placa.localeCompare(b.placa));
 }
 const hhmmCDMX = (ms = Date.now()) => new Date(ms).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false });
 /* Ubicación pendiente de validar: el registro se guarda igual y el director lo revisa (con fecha, hora, chofer y placas). */
@@ -289,10 +295,8 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
   if(placa){
     const [u, previas] = await Promise.all([db().doc("unidades/" + placa).get(), db().collection("jornadas").where("unidadPlaca", "==", txt(d.unidadPlaca, 20).toUpperCase()).limit(60).get()]);
     if(!u.exists) dudas.push(`la placa ${placa} no está en Flota`);
-    const ult = previas.docs.map(x => x.data()).filter(x => x.choferId !== chofer.id || x.fecha !== fecha)
-      .map(x => ({ km: Math.max(...[x.odometroFinalKm, x.odometroKm].map(Number).filter(k => k > 0 && k < KM_ODOMETRO_MAX), 0), quien: x.choferNombre || "", fecha: x.fecha })).sort((a, b) => b.km - a.km)[0];
-    const km = Number(d.odometroKm);
-    if(ult && ult.km > 0 && Number.isFinite(km) && km < ult.km - 5) dudas.push(`odómetro ${km.toLocaleString("es-MX")} km, menor al último de ${placa} (${ult.km.toLocaleString("es-MX")} km, ${ult.quien} ${ult.fecha})`);
+    const ult = ultimaLecturaUnidad(previas.docs.map(x => x.data()).filter(x => x.choferId !== chofer.id || x.fecha !== fecha));
+    if(errorKmEntrada(d.odometroKm, ult, placa)) dudas.push(`odómetro ${Number(d.odometroKm).toLocaleString("es-MX")} km; la última lectura de ${placa} fue ${ult.km.toLocaleString("es-MX")} km (${ult.quien} ${ult.fecha})${d.kmConfirmado === true ? "; el chofer confirmó su número" : ""}`);
   }
   const creada = await db().runTransaction(async tx => {
     if((await tx.get(ref)).exists) return false;
