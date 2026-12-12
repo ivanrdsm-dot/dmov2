@@ -79,6 +79,8 @@ const TITULOS_ALERTA = { sos: "El chofer pidió ayuda", plan_pendiente: "Chofere
   fuera_de_cdmx: "Chofer fuera de CDMX sin ruta", km_no_coinciden: "Kilómetros no coinciden con el GPS", unidad_no_coincide: "El chofer usa otra camioneta", gasto_dudoso: "Gasto o gasolina que no cuadra",
   solicitud_sin_respuesta: "Solicitud sin responder", cotizacion_por_aprobar: "Cotización por aprobar" };
 const tituloAlerta = a => String(a?.titulo || "").trim() || TITULOS_ALERTA[a?.type] || "Alerta";
+/* Verificación de cara (solo la ve el director): resultado del servidor → [texto, color]. */
+const CARA = { coincide: ["Cara verificada", GREEN], dudosa: ["La cara no coincide", ROSE], sin_cara: ["Selfie sin cara", ROSE], sin_referencia: ["Cara: juntando fotos de referencia", MUTED], sin_autorizacion: ["Cara: falta su autorización", MUTED], pendiente: ["Cara: revisando…", MUTED], error: ["Cara: no se pudo revisar", MUTED] };
 const COLOR_ASIS = { "Trabajando": GREEN, "Terminó": BLUE, "Faltó": ROSE, "Sin ruta hoy": MUTED, "Por llegar": AMBER, "Descansando (foránea)": BLUE };
 
 /* Avisos al celular: la persona activa en SU celular las alertas de choferes (llegan aunque el sistema esté cerrado). */
@@ -276,6 +278,8 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
                 {j?.fueraDeCdmxEntrada && <Chip color={ROSE}>Entrada fuera de CDMX ({j.kmDesdeZocaloEntrada} km)</Chip>}
                 {(j?.dudas || []).length > 0 && <Chip color={AMBER}>{j.dudas.join(", ")}</Chip>}
                 {(j?.dudasSalida || []).length > 0 && <Chip color={AMBER}>salida: {j.dudasSalida.join(", ")}</Chip>}
+                {esAdmin && CARA[j?.verificacionFacial] && <Chip color={CARA[j.verificacionFacial][1]}>{CARA[j.verificacionFacial][0]}{j.parecidoCara != null ? ` · ${Math.round(j.parecidoCara * 100)}%` : ""}{j.caraMasParecidaA ? ` (se parece más a ${j.caraMasParecidaA})` : ""}</Chip>}
+                {(j?.dudasIA || []).length > 0 && <Chip color={AMBER}>fotos: {j.dudasIA.join(", ")}</Chip>}
               </div>
               {j ? <div style={{ fontSize: 13, color: MUTED, marginTop: 4, lineHeight: 1.6 }}>
                 Entrada: <b style={{ color: TEXT }}>{hora(j.checkInEn)}</b>{j.horaEntradaEsperada ? ` (entrada ${j.horaEntradaEsperada})` : ""}{j.ubicacion && <> · <a href={mapa(j.ubicacion.lat, j.ubicacion.lng)} target="_blank" rel="noreferrer" style={{ color: BLUE }}>{j.lugarEntrada || "dónde"}</a>{j.precisionM ? ` (±${j.precisionM} m)` : ""}</>}

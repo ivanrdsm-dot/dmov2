@@ -131,6 +131,9 @@ export { reflejarFacturaEnServicio } from "./facturas.js";
 /* Bitácora de cambios: quién creó, editó o borró qué (solo el director la lee). */
 export { bitacoraCambios, bitacoraEventosServicio } from "./bitacora.js";
 
+/* Verificación de cara en la entrada del chofer (modelo abierto en el servidor; nunca bloquea). */
+export { verificarCaraJornada } from "./caras.js";
+
 /* Permisos dentro de la cuenta (custom claims) para Storage y la app */
 export { permisosOficina, permisosChofer } from "./permisos.js";
 
