@@ -5,7 +5,7 @@
    (equipo, check-in, geocerca, evidencia). Límite honesto: el navegador solo manda la
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorKmSalida, rutaVigente } from "./functions/lib/jornadaReglas.js";
+import { errorKmSalida, errorKmEntrada, rutaVigente } from "./functions/lib/jornadaReglas.js";
 import { createPortal } from "react-dom";
 import { Camera, MapPin, Check, Truck, Gauge, Fuel, Flag, TriangleAlert, WifiOff, User, Users, Phone, Navigation, Map as Mapa, Package, Moon, Sun, Receipt, Plus,
   FileText, Bell, RefreshCw, Eye, EyeOff, Building2, CircleCheck, ScanFace, Siren, ThumbsUp, Route, UtensilsCrossed, Hotel, Wrench, File as Archivo, Ban } from "lucide-react";
@@ -462,7 +462,7 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
   const [fotos, setFotos] = useState({});   // clave → { archivo, t, estado: subiendo|lista|error, ruta, mini }
   const subidas = useRef({});               // clave → promesa de la subida (ruta)
   const [placa, setPlaca] = useState(placaSugerida || ""), [km, setKm] = useState(""), [gas, setGas] = useState("");
-  const [error, setError] = useState(""), [paso, setPaso] = useState(""), [guiada, setGuiada] = useState(false);
+  const [error, setError] = useState(""), [paso, setPaso] = useState(""), [guiada, setGuiada] = useState(false), [kmRevisado, setKmRevisado] = useState("");
   useEffect(() => { if(placaSugerida && !placa) setPlaca(placaSugerida); }, [placaSugerida]);   // eslint-disable-line react-hooks/exhaustive-deps
   const titulo = `D MOVIMIENTO · CHECK-IN · ${chofer.nombre || ""}`;
   const sello = (k, t) => gps.fix.current ? lineasSello(titulo, t, gps.lugar.current, gps.fix.current) : null;
@@ -503,6 +503,11 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
     if(faltan.length){ setError("Falta: " + faltan.join(", ") + "."); return; }
     const viejas = FOTOS_DIA.filter(d => !(Date.now() - (fotos[d.clave]?.t || 0) < FOTO_VIGENTE_MIN * 60000));
     if(viejas.length){ setError("Vuelve a tomar: " + viejas.map(d => d.corto).join(", ") + " (deben ser de este momento)."); return; }
+    /* Si los km no cuadran con la última lectura de esa camioneta, se pide revisar UNA vez (casi siempre es otra placa o un dígito de más o de menos). */
+    const pl = placa.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), ultimoKm = lista.find(x => x.placa === pl)?.ultimoKm;
+    const errKm = errorKmEntrada(km, ultimoKm ? { km: ultimoKm } : null, pl);
+    const clave = pl + "|" + km;
+    if(errKm && kmRevisado !== clave){ setKmRevisado(clave); setError(errKm + " Si todo está bien, toca otra vez Empezar mi día."); return; }
     setError("");
     try {
       /* Sin señal de GPS la entrada se registra igual, marcada "ubicación pendiente de validar". */
@@ -512,7 +517,7 @@ export function EmpezarDia({ chofer, placaSugerida, llamar, subir, onListo }){
         .catch(() => { throw new Error("Una foto no se pudo guardar (marcada en rojo). Tócala para tomarla otra vez."); });
       setPaso("registrando");
       await llamar("choferCheckIn", { appVersion: VERSION_APP, selfieRuta: rutas[0], fotoPlacasRuta: rutas[1], fotoOdometroRuta: rutas[2], unidadPlaca: placa.trim().toUpperCase(),
-        odometroKm: Number(km), combustiblePct: Number(gas), ...(p ? { lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()) } : {}), simulada: false })
+        odometroKm: Number(km), kmConfirmado: !!errKm, combustiblePct: Number(gas), ...(p ? { lat: p.coords.latitude, lng: p.coords.longitude, precisionM: p.coords.accuracy, posTMs: Math.round(p.timestamp || Date.now()) } : {}), simulada: false })
         .then(r => { if(r?.ubicacionPendiente) agregarPendiente(almacenLocal(), chofer.id, { tipo: "entrada", fecha: r.fecha, etiqueta: "Tu entrada de hoy" }); });
       setPaso("listo"); guardarBorrador(BORR_DIA, null);
       setTimeout(onListo, 700);
@@ -989,6 +994,15 @@ export default function ChoferWeb({ db, auth, app }){
 
   const enRuta = (servicios || []).find(s => s.estado === "En ruta");
   const jornadaAbierta = jornada?.estado === "Abierta";
+  /* App nativa: recordatorio en el celular a las 17:15 para cerrar el día (1 de cada 3 jornadas se quedaba sin salida).
+     Se programa al abrir el día y se quita al cerrarlo. En la página web no hay recordatorio: ahí avisa la oficina. */
+  useEffect(() => {
+    if(!AVISOS_NATIVOS) return;
+    const ID = 7015, hoy = fechaCDMX(), cuando = Date.parse(hoy + "T23:15:00Z");   // 17:15 CDMX
+    if(jornadaAbierta && cuando > Date.now() + 60000)
+      AVISOS_NATIVOS.requestPermissions?.().then(() => AVISOS_NATIVOS.schedule({ notifications: [{ id: ID, title: "Cierra tu día", body: "Cuando termines, toca Cerrar mi día y toma la foto del tablero. Si no, no se cuentan tus horas.", schedule: { at: new Date(cuando), allowWhileIdle: true } }] })).catch(() => {});
+    else AVISOS_NATIVOS.cancel?.({ notifications: [{ id: ID }] }).catch(() => {});
+  }, [jornadaAbierta]);
 
   /* Ubicación: TODA la jornada (del check-in al check-out), con la pantalla abierta.
      En ruta cada 15 s (el cliente la ve); sin ruta, cada minuto (la oficina la ve). */

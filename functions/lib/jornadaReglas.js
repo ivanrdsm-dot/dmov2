@@ -64,6 +64,31 @@ export function errorKmSalida(kmIni, kmFin){
   return "";
 }
 
+/** Última lectura confiable del tablero de una camioneta, a partir de sus jornadas anteriores.
+ *  Antes se tomaba la MAYOR de todas: un solo error de captura (p. ej. 190,942 en vez de 19,942) envenenaba todo.
+ *  Ahora se toma la más reciente que coincide (±KM_MAX_DIA) con al menos otra de las últimas 6; si ninguna coincide, la más reciente. */
+export function ultimaLecturaUnidad(jornadas = []){
+  const ok = k => Number.isFinite(k) && k > 0 && k < KM_ODOMETRO_MAX;
+  const ls = jornadas.map(j => { const f = Number(j.odometroFinalKm), i = Number(j.odometroKm);
+    const km = ok(f) && (!ok(i) || (f >= i && f - i <= KM_MAX_DIA)) ? f : ok(i) ? i : null;
+    return km ? { km, fecha: String(j.fecha || ""), quien: j.choferNombre || "" } : null; })
+    .filter(Boolean).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
+  if(!ls.length) return null;
+  return ls.find((l, i) => ls.some((o, k) => k !== i && Math.abs(o.km - l.km) <= KM_MAX_DIA)) || ls[0];
+}
+
+/** Revisa los km de la mañana contra la última lectura de esa camioneta. Regresa el texto para el chofer o "". */
+export function errorKmEntrada(km, ultima, placa = ""){
+  const k = Number(km), u = Number(ultima?.km);
+  if(!(k > 0 && k < KM_ODOMETRO_MAX)) return "Escribe los kilómetros que marca el tablero.";
+  if(!(u > 0)) return "";
+  const fmt = n => Math.round(n).toLocaleString("es-MX");
+  const cam = placa ? `la ${placa}` : "esta camioneta";
+  if(k < u - 5) return `La última vez ${cam} marcaba ${fmt(u)} km y escribiste ${fmt(k)}. Revisa el tablero y que sea la camioneta correcta.`;
+  if(k - u > KM_MAX_DIA * 3) return `La última vez ${cam} marcaba ${fmt(u)} km y escribiste ${fmt(k)} (${fmt(k - u)} km más). Revisa el tablero y que sea la camioneta correcta.`;
+  return "";
+}
+
 /** Tiempo de una jornada contra su horario: retardo, llegada antes, salida antes y tiempo extra (todo en minutos).
  *  Siempre se puede registrar entrada y salida; esto solo MIDE. `extraMin` = llegó antes + se quedó después. */
 export function tiempoJornada({ checkInMs, checkOutMs, entrada = "07:00", salida = "17:00", toleranciaMin = 10 }){
@@ -115,4 +140,18 @@ export function llegadaPorGps(puntos = [], parada, { desdeMs = 0, hastaMs = Infi
   if(i < 0) return null;
   while(i > 0 && dentro(ps[i - 1])) i--;
   return ps[i].tMs;
+}
+
+/** Lo que leyó la IA en las fotos (placas y tablero) contra lo que escribió el chofer. Regresa la lista de dudas (vacía si cuadra). */
+export function compararFotosJornada({ placa = "", km = null }, leido = {}){
+  const n = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const dudas = [], p = n(placa), lp = n(leido.placa);
+  if(p && leido.placasLegibles && lp && !lp.includes(p) && !p.includes(lp)){
+    let dif = Math.abs(p.length - lp.length); for(let i = 0; i < Math.min(p.length, lp.length); i++) if(p[i] !== lp[i]) dif++;
+    if(dif > 1) dudas.push(`en la foto las placas dicen ${lp}, pero eligió ${p}`);
+  }
+  const k = Number(km), lk = Number(leido.km);
+  if(k > 0 && leido.tableroLegible && lk > 0 && Math.abs(lk - k) > 20)
+    dudas.push(`en la foto el tablero marca ${Math.round(lk).toLocaleString("es-MX")} km, pero escribió ${Math.round(k).toLocaleString("es-MX")}`);
+  return dudas;
 }

@@ -140,4 +140,4 @@ export { oficinaAvisos, avisarOficinaPush, avisarDirectorPush } from "./avisosOf
 export { oficinaBuscarLugar, oficinaDetalleLugar, oficinaDireccionDe, oficinaResolverEnlace } from "./lugares.js";
 
 /* IA (Claude): lee tickets de gastos, escribe el resumen del día y llena "Asignar ruta" con lo que describe la oficina. */
-export { leerTicketGasto, resumenDiarioIA, oficinaResumenIA, oficinaInterpretarRuta } from "./ia.js";
+export { leerTicketGasto, leerFotosJornada, resumenDiarioIA, oficinaResumenIA, oficinaInterpretarRuta } from "./ia.js";
