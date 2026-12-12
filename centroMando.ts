@@ -58,9 +58,18 @@ export function choferesEnVivo({ choferes, ubicaciones, servicios, jornadas, hoy
 export interface Evento { ms: number; persona: string; que: string; detalle: string }
 export interface PersonaOficina { nombre: string; entradaMs: number | null; salidaMs: number | null; tarde: number; ultimaMs: number | null; eventos: Evento[] }
 const esSistema = (s: string) => !s || /sistema|conector|vigilante/i.test(s);
-export function oficinaEnVivo({ oficina, servicios, puntos, cotizaciones, hoy }:
-  { oficina: Doc[]; servicios: Doc[]; puntos: Doc[]; cotizaciones: Doc[]; hoy: string }): PersonaOficina[] {
+export function oficinaEnVivo({ oficina, servicios, puntos, cotizaciones, bitacora = [], hoy }:
+  { oficina: Doc[]; servicios: Doc[]; puntos: Doc[]; cotizaciones: Doc[]; bitacora?: Doc[]; hoy: string }): PersonaOficina[] {
   const ev: Evento[] = [], hoyDe = (v: any) => { const m = ms(v); return m && diaCDMX(m) === hoy ? m : null; };
+  /* La bitácora (lo que el servidor registró: quién creó, editó o borró qué) es la fuente principal.
+     Lo que ya está en la bitácora no se vuelve a contar desde los documentos. */
+  const yaEnBitacora = new Set<string>();
+  for(const b of bitacora || []){
+    const m = hoyDe(b.ts), quien = t(b.quien); if(!m || esSistema(quien)) continue;
+    if(b.accion === "crear") yaEnBitacora.add(`${t(b.coleccion)}:${t(b.docId)}`);
+    ev.push({ ms: m, persona: quien, que: t(b.resumen) || `${t(b.accion)} ${t(b.tipo)} ${t(b.folio)}`, detalle: "" });
+  }
+  const contado = (col: string, id: unknown) => yaEnBitacora.has(`${col}:${t(id)}`);
   for(const a of oficina || []){
     if(t(a.fecha) !== hoy) continue;
     const e = ms(a.checkInEn); if(e) ev.push({ ms: e, persona: t(a.nombre), que: "Registró su entrada", detalle: a.llegoTarde ? `${n(a.tardeMin)} min tarde` : "a tiempo" });
@@ -68,16 +77,16 @@ export function oficinaEnVivo({ oficina, servicios, puntos, cotizaciones, hoy }:
   }
   for(const s of servicios || []){
     const quien = t(s.creadoPorNombre); if(esSistema(quien)) continue;
-    const c = hoyDe(s.creadoEn); if(c) ev.push({ ms: c, persona: quien, que: `Dio de alta ${t(s.folio)}`, detalle: [t(s.empresa), t(s.fechaServicio) !== hoy ? "para el " + t(s.fechaServicio) : ""].filter(Boolean).join(" · ") });
+    const c = hoyDe(s.creadoEn); if(c && !contado("servicios", s.id)) ev.push({ ms: c, persona: quien, que: `Dio de alta ${t(s.folio)}`, detalle: [t(s.empresa), t(s.fechaServicio) !== hoy ? "para el " + t(s.fechaServicio) : ""].filter(Boolean).join(" · ") });
     const r = hoyDe(s.rutaArmadaEn); if(r) ev.push({ ms: r, persona: quien, que: `Armó la ruta de ${t(s.folio)}`, detalle: [t(s.choferNombre), t(s.unidadPlaca)].filter(Boolean).join(" · ") });
   }
   for(const p of puntos || []){
     const quien = t(p.actualizadoPor) || t(p.creadoPorNombre); if(esSistema(quien)) continue;
-    const c = hoyDe(p.creadoEn); if(c) ev.push({ ms: c, persona: quien, que: "Agregó un lugar", detalle: t(p.nombre) });
+    const c = hoyDe(p.creadoEn); if(c && !contado("puntos_entrega", p.id)) ev.push({ ms: c, persona: quien, que: "Agregó un lugar", detalle: t(p.nombre) });
   }
   for(const q of cotizaciones || []){
     const quien = t(q.solicitante); const c = hoyDe(q.creadoEn);
-    if(c && t(q.origen) === "ruta_asignada" && !esSistema(quien)) ev.push({ ms: c, persona: quien, que: `Generó la cotización ${t(q.folio)}`, detalle: t(q.empresa) });
+    if(c && t(q.origen) === "ruta_asignada" && !esSistema(quien) && !contado("cotizaciones_logistica", q.id)) ev.push({ ms: c, persona: quien, que: `Generó la cotización ${t(q.folio)}`, detalle: t(q.empresa) });
   }
   const personas: Record<string, PersonaOficina> = {};
   for(const e of ev){

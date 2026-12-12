@@ -59,6 +59,7 @@ const OperacionVista = lazy(()=>import("./OperacionHoy.jsx"));
 const FinanzasVista = lazy(()=>import("./Finanzas.jsx"));
 const SociosVista = lazy(()=>import("./Socios.jsx"));
 const CentroMandoVista = lazy(()=>import("./CentroMando.jsx"));
+const BitacoraVista = lazy(()=>import("./Bitacora.jsx"));
 const ChoferWebVista = lazy(()=>import("./ChoferWeb.jsx"));
 const PapeleraVista = lazy(()=>import("./Papelera.jsx"));
 /* Bandera de módulo: VITE_FF_SERVICIOS=off lo apaga sin tocar código. */
@@ -3191,7 +3192,7 @@ const MENU=[
   {section:"Hoy",items:[
     {label:"Inicio",icon:LayoutDashboard,tabs:[{id:"dashboard",label:"Inicio"}]},
     /* Centro de mando tipo C5: choferes en vivo, oficina en vivo, dinero, gastos y cosas raras en una sola pantalla. */
-    {label:"Centro de mando",icon:Activity,tabs:[{id:"c5",label:"Centro de mando",adminOnly:true}]},
+    {label:"Centro de mando",icon:Activity,tabs:[{id:"c5",label:"Centro de mando",adminOnly:true},{id:"bitacora",label:"Bitácora de cambios",adminOnly:true}]},
     /* UNA sola sección para choferes y rutas: asignar, mapa en vivo, asistencia, alertas, choferes, gastos e historial. */
     {label:"Operación",icon:Truck,alias:["asignarRuta","despacho","historialRutas","choferes","unidades","alertas","tracking","rutas","entregas","jornadas","chat"],tabs:[{id:"operacion",label:"Operación",ff:true}]},
   ]},
@@ -15220,6 +15221,7 @@ export default function App(){
       finanzasClientes:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando…</div>}><FinanzasVista key="fc" db={db} usuario={usuarioDe(authUser,userProfile)} vista="clientes"/></Suspense>:null,
       cobranza:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando…</div>}><FinanzasVista key="fb" db={db} usuario={usuarioDe(authUser,userProfile)} vista="cobranza"/></Suspense>:null,
       socios:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando…</div>}><SociosVista db={db}/></Suspense>:null,
+      bitacora:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando bitácora…</div>}><BitacoraVista db={db}/></Suspense>:null,
       c5:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando centro de mando…</div>}><CentroMandoVista db={db} irA={setView}/></Suspense>:null,
       puntos:<CatalogoModulo tipo="puntos" authUser={authUser} userProfile={userProfile}/>,
       proveedores:<CatalogoModulo tipo="proveedores" authUser={authUser} userProfile={userProfile}/>,

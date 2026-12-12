@@ -476,13 +476,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    /* Bitácora de cambios: la escribe solo el servidor; solo el director la lee; nadie la edita ni la borra. */
+    match /bitacora/{id}             { allow read: if esAdmin(); allow write: if false; }
+
     /* ── Default seguro: lo no listado, solo admin ── */
     match /{top}/{document=**} {
       allow read, write: if esAdmin() && !(top in ['cfdi_archivo','cfdi_hashes','dmov_usuarios','facturas','servicios','contadores','solicitudes','sistema','puntos_entrega','proveedores','choferes_auth','ubicaciones','avisos_oficina','activaciones','resumenes_ia','ia_interpretaciones','servicios_precios','alertas_director','consentimientos','asistencia_oficina','dia_sin_ruta','tarifario','cotizaciones_logistica',
         // Con papelera: el borrado lo controla su propia regla (copia obligatoria); la papelera no se edita.
         'papelera','rutas','choferes','pagosProveedores','presupuestos','cuentas','viaticos','prospeccion','proyectos','plantillasCotizador','unidades','entregas','pagosAdjuntos',
         // Estas no se borran nunca (ni admin): son historia de la operación.
-        'pagos','cotizaciones','gastosChofer','jornadas','mensajes','alertas','planes','cierresContables']);
+        'pagos','cotizaciones','gastosChofer','jornadas','mensajes','alertas','planes','cierresContables','bitacora']);
     }
   }
 }

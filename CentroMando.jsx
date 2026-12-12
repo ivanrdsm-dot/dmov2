@@ -129,7 +129,7 @@ export default function CentroMando({ db, irA }){
   const [ahoraMs, setAhoraMs] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setAhoraMs(Date.now()), 20000); return () => clearInterval(t); }, []);
   const hoy = diaCDMX(ahoraMs);
-  const [vivo, setVivo] = useState({ choferes: [], ubic: {}, servicios: [], jornadas: [], oficina: [], puntos: [], cotizaciones: [], solicitudes: [], ad: [], al: [] });
+  const [vivo, setVivo] = useState({ choferes: [], ubic: {}, servicios: [], jornadas: [], oficina: [], puntos: [], cotizaciones: [], solicitudes: [], ad: [], al: [], bitacora: [] });
   const [lento, setLento] = useState(null), [error, setError] = useState("");
   const [ultima, setUltima] = useState(Date.now());
   const caja = useRef(null);
@@ -149,6 +149,7 @@ export default function CentroMando({ db, irA }){
       sub(query(collection(db, "solicitudes"), orderBy("recibidaEn", "desc"), limit(300)), "solicitudes"),
       sub(query(collection(db, "alertas_director"), orderBy("ts", "desc"), limit(400)), "ad"),
       sub(query(collection(db, "alertas"), orderBy("ts", "desc"), limit(400)), "al"),
+      sub(query(collection(db, "bitacora"), where("ts", ">=", inicioHoy), orderBy("ts", "desc"), limit(600)), "bitacora"),
     ];
     return () => us.forEach(u => u());
   }, [db, hoy]);
@@ -164,7 +165,7 @@ export default function CentroMando({ db, irA }){
   }, [db]);
 
   const vivos = useMemo(() => choferesEnVivo({ choferes: vivo.choferes, ubicaciones: vivo.ubic, servicios: vivo.servicios, jornadas: vivo.jornadas, hoy, ahoraMs }), [vivo, hoy, ahoraMs]);
-  const oficina = useMemo(() => oficinaEnVivo({ oficina: vivo.oficina, servicios: vivo.servicios, puntos: vivo.puntos, cotizaciones: vivo.cotizaciones, hoy }), [vivo, hoy]);
+  const oficina = useMemo(() => oficinaEnVivo({ oficina: vivo.oficina, servicios: vivo.servicios, puntos: vivo.puntos, cotizaciones: vivo.cotizaciones, bitacora: vivo.bitacora, hoy }), [vivo, hoy]);
   const dinero = useMemo(() => lento ? dineroDelMes({ ...lento, cotizaciones: vivo.cotizaciones, servicios: vivo.servicios, hoy }) : null, [lento, vivo.cotizaciones, vivo.servicios, hoy]);
   const raras = useMemo(() => cosasRaras({ vivos, oficina, dinero, servicios: vivo.servicios, cotizaciones: vivo.cotizaciones, solicitudes: vivo.solicitudes,
     alertasDirector: vivo.ad, alertas: vivo.al, oficinaHoy: vivo.oficina, hoy, ahoraMs }), [vivos, oficina, dinero, vivo, hoy, ahoraMs]);
@@ -270,7 +271,9 @@ export default function CentroMando({ db, irA }){
                 <span><span style={{ fontWeight: 600 }}>{e.que}</span>{e.detalle ? <span style={{ color: TENUE }}> · {e.detalle}</span> : null}</span></li>)}
             </ol>
           </div>); })}
-        <div style={{ fontSize: 11, color: TENUE, marginTop: "auto" }}>Se cuenta lo que queda registrado en el sistema: entrada y salida, servicios, rutas, lugares y cotizaciones.</div>
+        <div style={{ fontSize: 11, color: TENUE, marginTop: "auto", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ flex: 1 }}>Sale de la bitácora de cambios (todo lo que alguien crea, edita o borra) y de la entrada y salida de oficina.</span>
+          {irA && <button className="c5-ir" onClick={() => irA("bitacora")}>Ver bitácora completa</button>}</div>
       </section>
 
       <section style={panel} aria-label="Dinero y gastos">

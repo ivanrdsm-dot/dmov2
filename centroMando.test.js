@@ -38,6 +38,15 @@ describe("centro de mando", () => {
     expect(of[0].eventos.map(e => e.que)).toEqual(["Dio de alta SRV-9", "Registró su entrada"]);
   });
 
+  it("oficina en vivo usa la bitácora y no repite lo que ya está ahí", () => {
+    const of = oficinaEnVivo({ hoy: HOY, oficina: [], puntos: [], cotizaciones: [],
+      servicios: [{ id: "s9", folio: "SRV-9", creadoPorNombre: "Ilse", creadoEn: AHORA - 60000, fechaServicio: HOY }],
+      bitacora: [{ ts: AHORA - 60000, quien: "Ilse", accion: "crear", coleccion: "servicios", docId: "s9", resumen: "Creó servicio SRV-9" },
+        { ts: AHORA - 30000, quien: "Ilse", accion: "editar", coleccion: "servicios", docId: "s9", resumen: "Editó servicio SRV-9: Asignada → Entregada" },
+        { ts: AHORA, quien: "Sistema", accion: "editar", resumen: "no cuenta" }] });
+    expect(of[0].eventos.map(e => e.que)).toEqual(["Editó servicio SRV-9: Asignada → Entregada", "Creó servicio SRV-9"]);
+  });
+
   it("dinero del mes: vendido en servicios, cobrado y por cobrar", () => {
     const d = dineroDelMes({ hoy: HOY, cierres: [], balanzas: [], gastos: [],
       facturas: [{ id: "f1", status: "Pagada", total: 1160, subtotal: 1000, mesOp: "Dic", anio: 2026, fechaPago: "2026-12-11" },

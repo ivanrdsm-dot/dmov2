@@ -128,6 +128,9 @@ export { seguimiento, oficinaLinkSeguimiento } from "./seguimiento.js";
 /* Fase 6 · el estado de la factura se refleja en su servicio */
 export { reflejarFacturaEnServicio } from "./facturas.js";
 
+/* Bitácora de cambios: quién creó, editó o borró qué (solo el director la lee). */
+export { bitacoraCambios, bitacoraEventosServicio } from "./bitacora.js";
+
 /* Permisos dentro de la cuenta (custom claims) para Storage y la app */
 export { permisosOficina, permisosChofer } from "./permisos.js";
 
