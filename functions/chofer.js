@@ -305,7 +305,7 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
       unidadPlaca: txt(d.unidadPlaca, 20).toUpperCase(), odometroKm: Number(d.odometroKm), combustiblePct: Number(d.combustiblePct),
       ubicacion: U.hay ? pos : null, precisionM: Number.isFinite(precisionM) ? Math.round(precisionM) : null, ubicacionTMs: Number.isFinite(posTMs) ? posTMs : null,
       ubicacionPendiente: U.pendiente, ubicacionPendienteMotivo: U.motivos.join(", ") || null,
-      ubicacionSimulada: d.simulada === true, fotos, dudas, verificacionFacial: "no_aplicada", appVersion: txt(d.appVersion, 20) || null,
+      ubicacionSimulada: d.simulada === true, fotos, dudas, verificacionFacial: "pendiente", appVersion: txt(d.appVersion, 20) || null,
       horaEntradaEsperada: foraneo ? UMBRALES_CHOFER.horaCheckInForaneo : UMBRALES_CHOFER.horaCheckIn, minutosDespuesEntrada: ll.minutosDespues, llegoTarde: ll.tarde, tardeMin: ll.tardeMin,
       lugarEntrada: lugar, kmDesdeZocaloEntrada: U.hay ? kmDesdeZocalo(pos) : null, fueraDeCdmxEntrada: U.hay ? fueraDeCdmx(pos) : null, placaRuta: placaRuta || null });
     return true;

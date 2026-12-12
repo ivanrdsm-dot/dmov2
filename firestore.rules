@@ -476,6 +476,9 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    /* Plantillas de cara (dato biométrico): solo el servidor las usa; nadie las lee ni escribe desde la app. */
+    match /caras/{id}                { allow read, write: if false; }
+
     /* Bitácora de cambios: la escribe solo el servidor; solo el director la lee; nadie la edita ni la borra. */
     match /bitacora/{id}             { allow read: if esAdmin(); allow write: if false; }
 
@@ -485,7 +488,7 @@ service cloud.firestore {
         // Con papelera: el borrado lo controla su propia regla (copia obligatoria); la papelera no se edita.
         'papelera','rutas','choferes','pagosProveedores','presupuestos','cuentas','viaticos','prospeccion','proyectos','plantillasCotizador','unidades','entregas','pagosAdjuntos',
         // Estas no se borran nunca (ni admin): son historia de la operación.
-        'pagos','cotizaciones','gastosChofer','jornadas','mensajes','alertas','planes','cierresContables','bitacora']);
+        'pagos','cotizaciones','gastosChofer','jornadas','mensajes','alertas','planes','cierresContables','bitacora','caras']);
     }
   }
 }

@@ -148,6 +148,7 @@ const ALERTAS_CHOFER: Record<string, { titulo: string; nivel: "rojo" | "ambar" }
   cierre_fuera_de_punto: { titulo: "Cerró una entrega lejos del punto", nivel: "ambar" },
   detenido: { titulo: "Chofer detenido mucho tiempo", nivel: "ambar" },
   sin_checkout: { titulo: "Choferes sin registrar salida", nivel: "ambar" },
+  cara_no_coincide: { titulo: "La selfie no coincide con el chofer", nivel: "rojo" },
 };
 const conNombre = (a: Doc) => { const m = t(a.msg || a.message), q = t(a.choferNombre); return q && !m.toLowerCase().includes(q.toLowerCase().split(" ")[0]) ? (m ? `${q}: ${m}` : q) : m; };
 const RUTA_ABIERTA = new Set(["Asignada", "En ruta", "En curso", "Programada", "Solicitud"]);

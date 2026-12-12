@@ -67,7 +67,9 @@ export const leerFotosJornada = onDocumentWritten({ ...BASE, document: "jornadas
     choferId: j.choferId || "", choferNombre: j.choferNombre || "", ref: { coleccion: "jornadas", id: ev.params.id },
     msg: `${j.choferNombre || "Chofer"} · ${que} ${j.fecha || ""}: ${dudas.join("; ")}` });
   try {
-    if(!j.lecturaIA && (j.fotoPlacasRuta || j.fotoOdometroRuta)){
+    const antes = ev.data?.before?.exists ? ev.data.before.data() : null;
+    /* Solo al crearse la entrada y al cerrarse el día: otras escrituras (p. ej. la verificación de cara) no repiten la lectura. */
+    if(!antes && !j.lecturaIA && (j.fotoPlacasRuta || j.fotoOdometroRuta)){
       const l = await leerFotos(k, { placasRuta: j.fotoPlacasRuta, tableroRuta: j.fotoOdometroRuta });
       const dudasIA = l ? compararFotosJornada({ placa: j.unidadPlaca, km: j.odometroKm }, l) : [];
       await ref.update({ lecturaIA: l ? { ok: true, ...l, leidoEn: FieldValue.serverTimestamp() } : { ok: false, motivo: "no se pudo leer", leidoEn: FieldValue.serverTimestamp() }, dudasIA });
@@ -75,7 +77,7 @@ export const leerFotosJornada = onDocumentWritten({ ...BASE, document: "jornadas
       return;
     }
     const salida = j.fotosSalida?.odometroSalida?.ruta;
-    if(j.estado === "Cerrada" && salida && !j.lecturaSalidaIA){
+    if(j.estado === "Cerrada" && antes?.estado !== "Cerrada" && salida && !j.lecturaSalidaIA){
       const l = await leerFotos(k, { tableroRuta: salida });
       const dudasSalidaIA = l ? compararFotosJornada({ km: j.odometroFinalKm }, l) : [];
       await ref.update({ lecturaSalidaIA: l ? { ok: true, ...l, leidoEn: FieldValue.serverTimestamp() } : { ok: false, motivo: "no se pudo leer", leidoEn: FieldValue.serverTimestamp() }, dudasSalidaIA });
