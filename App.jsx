@@ -58,6 +58,7 @@ const ServiciosVista = lazy(()=>import("./Servicios.jsx"));
 const OperacionVista = lazy(()=>import("./OperacionHoy.jsx"));
 const FinanzasVista = lazy(()=>import("./Finanzas.jsx"));
 const SociosVista = lazy(()=>import("./Socios.jsx"));
+const CentroMandoVista = lazy(()=>import("./CentroMando.jsx"));
 const ChoferWebVista = lazy(()=>import("./ChoferWeb.jsx"));
 const PapeleraVista = lazy(()=>import("./Papelera.jsx"));
 /* Bandera de módulo: VITE_FF_SERVICIOS=off lo apaga sin tocar código. */
@@ -3189,6 +3190,8 @@ function MiniBar({pct,color=A,h=4}){
 const MENU=[
   {section:"Hoy",items:[
     {label:"Inicio",icon:LayoutDashboard,tabs:[{id:"dashboard",label:"Inicio"}]},
+    /* Centro de mando tipo C5: choferes en vivo, oficina en vivo, dinero, gastos y cosas raras en una sola pantalla. */
+    {label:"Centro de mando",icon:Activity,tabs:[{id:"c5",label:"Centro de mando",adminOnly:true}]},
     /* UNA sola sección para choferes y rutas: asignar, mapa en vivo, asistencia, alertas, choferes, gastos e historial. */
     {label:"Operación",icon:Truck,alias:["asignarRuta","despacho","historialRutas","choferes","unidades","alertas","tracking","rutas","entregas","jornadas","chat"],tabs:[{id:"operacion",label:"Operación",ff:true}]},
   ]},
@@ -14987,7 +14990,7 @@ export default function App(){
   },[]);
 
   // 2. Estado de la app
-  const [view,setView]=useState(()=>{try{if(window.location.pathname.startsWith("/operacion"))return "operacion";const v=new URLSearchParams(window.location.search).get("v");if(v)return v;}catch(e){}return "dashboard";});
+  const [view,setView]=useState(()=>{try{if(window.location.pathname.startsWith("/operacion"))return "operacion";if(window.location.pathname.startsWith("/c5"))return "c5";const v=new URLSearchParams(window.location.search).get("v");if(v)return v;}catch(e){}return "dashboard";});
   const [cots,setCots]=useState([]);
   const [facts,setFacts]=useState([]);
   const [rutas,setRutas]=useState([]);
@@ -15217,6 +15220,7 @@ export default function App(){
       finanzasClientes:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando…</div>}><FinanzasVista key="fc" db={db} usuario={usuarioDe(authUser,userProfile)} vista="clientes"/></Suspense>:null,
       cobranza:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando…</div>}><FinanzasVista key="fb" db={db} usuario={usuarioDe(authUser,userProfile)} vista="cobranza"/></Suspense>:null,
       socios:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando…</div>}><SociosVista db={db}/></Suspense>:null,
+      c5:isAdmin?<Suspense fallback={<div style={{padding:40,color:MUTED}}>Cargando centro de mando…</div>}><CentroMandoVista db={db} irA={setView}/></Suspense>:null,
       puntos:<CatalogoModulo tipo="puntos" authUser={authUser} userProfile={userProfile}/>,
       proveedores:<CatalogoModulo tipo="proveedores" authUser={authUser} userProfile={userProfile}/>,
       servicios:<ServiciosModulo authUser={authUser} userProfile={userProfile} choferes={choferes} solicitud={solicitudAServicio} onSolicitudUsada={()=>setSolicitudAServicio(null)} cotizacion={cotizacionAServicio} onCotizacionUsada={()=>setCotizacionAServicio(null)}/>}:{}),
