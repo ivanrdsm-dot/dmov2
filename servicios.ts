@@ -74,6 +74,7 @@ export function validarServicio(s: Servicio): { ok: boolean; errores: string[]; 
 
   if(!/^\d{4}-\d{2}-\d{2}$/.test(_txt(s.fechaServicio))) pendientes.push("Fecha del servicio");
   else if(s.foraneo === true && errorRangoFechas(_txt(s.fechaServicio), _txt(s.fechaFin))) errores.push(errorRangoFechas(_txt(s.fechaServicio), _txt(s.fechaFin)));
+  else if(s.foraneo === true && !_txt(s.fechaFin)) pendientes.push("Día que regresa (viaje foráneo)");
   if(!_txt(s.mercancia)) pendientes.push("Tipo de mercancía");
   if(!(_num(s.cajas) > 0 || _num(s.tarimas) > 0 || _num(s.pesoKg) > 0 || _num(s.volumenM3) > 0)) pendientes.push("Cantidad: cajas, tarimas, peso o volumen");
   if(!_txt(s.solicitanteContacto)) pendientes.push("Correo o teléfono de quien solicita");

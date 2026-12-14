@@ -35,6 +35,8 @@ export function BotonSeguimiento({ servicio, telefono = "", llamar, compacto = f
     {estado && <span style={{ fontSize: 12, color: estado.startsWith("No") ? ROSE : MUTED }}>{estado}</span>}</span>;
 }
 import { guardarLugares, datosServicio, crearServicioRuta, terminarAsignacion, sinUbicacion } from "./asignarRutaFlujo.js";
+import ConfirmarRegreso from "./ConfirmarRegreso.jsx";
+import { faltaRegreso } from "./functions/lib/fechasServicio.js";
 
 /* La dirección del sistema es la misma desde la que se abre (Firebase o Vercel). */
 const URL_CHOFER = (typeof window !== "undefined" ? window.location.origin : "https://salesflow-crm-13c4a.web.app") + "/chofer";
@@ -57,6 +59,7 @@ const Paso = ({ n, titulo, children }) => (
 function DiasFuera({ s, llamar, editable }){
   const [estado, setEstado] = useState("");
   if(!s.foraneo) return <Chip color={MUTED}>Local</Chip>;
+  if(faltaRegreso(s) && ["Asignada", "En ruta", "Entregada"].includes(s.estado)) return <ConfirmarRegreso s={s} llamar={llamar} compacto/>;
   const cambiar = async v => { setEstado("…"); try { await llamar("oficinaEditarRuta", { servicioId: s.id, diasFuera: Number(v) }); setEstado(""); } catch(e){ setEstado(mensajeError(e)); } };
   return <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
     <Chip color={A}>Foránea{s.kmMaxDesdeBase ? ` · ${s.kmMaxDesdeBase} km` : ""}</Chip>
@@ -236,7 +239,8 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
     setOcupado("Mandando la ruta al chofer…");
     const fin = await terminarAsignacion(db, usuario, llamar, p);
     setPendiente(null); quitarBorrador(almacen(), uid, p.choferId); saltarGuardado.current = true; setRecuperado(false); setNota("");
-    const hecho = { folio: p.folio, chofer: p.choferNombre, id: p.id, tel: p.datos?.solicitanteContacto || "", cotizacion: fin?.cotizacionFolio || "", cotizacionLigada: fin?.cotizacionLigada === true };
+    const hecho = { folio: p.folio, chofer: p.choferNombre, id: p.id, tel: p.datos?.solicitanteContacto || "", cotizacion: fin?.cotizacionFolio || "", cotizacionLigada: fin?.cotizacionLigada === true,
+      faltaRegreso: fin?.faltaRegreso === true, regresoEstimado: fin?.regresoEstimado || "", fechaServicio: p.datos?.fechaServicio || "" };
     setListo(hecho);
     setParadas([]); setIndicaciones(""); setHora("");
     onEnviado?.(hecho);
@@ -300,6 +304,8 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
         {listo && <div style={{ background: GREEN + "12", border: "1.5px solid " + GREEN, borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 15 }}>
           Ruta <b style={{ fontFamily: MONO }}>{listo.folio}</b> mandada a <b>{listo.chofer}</b>. Ya la ve en su celular. Síguelo en <button onClick={() => onVer?.("despacho")} style={{ background: "none", border: "none", color: BLUE, fontWeight: 800, cursor: "pointer", fontSize: 15, padding: 0 }}>En vivo</button>.
           {listo.cotizacion && <div style={{ marginTop: 8, fontSize: 14 }}>{listo.cotizacionLigada ? <>Ligada a la cotización aceptada <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> (ya tiene precio aprobado).</> : <>Cotización <b style={{ fontFamily: MONO }}>{listo.cotizacion}</b> creada y ligada al servicio. El director aprueba el precio.</>}</div>}
+          {listo.faltaRegreso && <div style={{ marginTop: 10 }}><div style={{ fontSize: 14, marginBottom: 6 }}>Salió foránea: confirma ahora el día que regresa (el sistema estima el {listo.regresoEstimado || "—"}).</div>
+            <ConfirmarRegreso s={{ id: listo.id, fechaServicio: listo.fechaServicio, regresoEstimado: listo.regresoEstimado }} llamar={llamar} onListo={() => setListo(x => x && { ...x, faltaRegreso: false })}/></div>}
           <div style={{ marginTop: 10 }}><BotonSeguimiento servicio={{ id: listo.id, folio: listo.folio }} telefono={listo.tel} llamar={llamar}/></div></div>}
 
         <Paso n={1} titulo="¿Quién maneja y en qué camioneta?">

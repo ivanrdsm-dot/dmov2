@@ -1,6 +1,6 @@
 /* Qué alertas llegan al celular de la oficina y con qué texto. Lógica pura (avisosOficina.test en vigilancia.test.js). */
 export const ALERTAS_AL_CELULAR = {
-  sos: "El chofer pidió ayuda", detenido: "Chofer detenido", fuera_de_ruta: "Fuera de ruta", sin_ubicacion: "Sin ubicación",
+  regreso_reprogramado: "Cambió su día de regreso", sos: "El chofer pidió ayuda", detenido: "Chofer detenido", fuera_de_ruta: "Fuera de ruta", sin_ubicacion: "Sin ubicación",
   sin_checkin: "Falta check-in", sin_checkout: "Jornada sin cerrar", checkin_dudoso: "Check-in con dudas",
   ubicacion_simulada: "Ubicación falsa", velocidad_imposible: "Salto imposible de ubicación", reloj_adelantado: "Reloj manipulado",
   dispositivo_no_autorizado: "Celular no autorizado", incidencia: "Incidencia en entrega", cierre_fuera_de_punto: "Cierre fuera del punto", ruta_excedida: "Ruta foránea pasada de días", cambio_sin_enterado: "Chofer sin confirmar cambio de ruta",
@@ -8,11 +8,11 @@ export const ALERTAS_AL_CELULAR = {
 };
 /* Avisos que solo informan (no hay que atenderlos): llegan al celular aunque la alerta nazca cerrada. */
 export const AVISOS_INFORMATIVOS = {
-  checkin_registrado: "Check-in", checkin_tarde: "Check-in TARDE", checkout_registrado: "Check-out", checkin_oficina: "Entrada (oficina)", checkin_oficina_tarde: "Entrada TARDE (oficina)", checkout_oficina: "Salida (oficina)", resumen_diario: "Resumen del día", cambio_a_app: "Ya usa la app", ruta_asignada: "Ruta asignada", cotizacion_por_aprobar: "Cotización por aprobar", ruta_iniciada: "Ruta iniciada", ruta_terminada: "Ruta terminada", siguen_en_ruta: "Siguen en ruta", ubicacion_pendiente: "Ubicación pendiente de validar",
+  regreso_confirmado: "Regresó de viaje foráneo", checkin_registrado: "Check-in", checkin_tarde: "Check-in TARDE", checkout_registrado: "Check-out", checkin_oficina: "Entrada (oficina)", checkin_oficina_tarde: "Entrada TARDE (oficina)", checkout_oficina: "Salida (oficina)", resumen_diario: "Resumen del día", cambio_a_app: "Ya usa la app", ruta_asignada: "Ruta asignada", cotizacion_por_aprobar: "Cotización por aprobar", ruta_iniciada: "Ruta iniciada", ruta_terminada: "Ruta terminada", siguen_en_ruta: "Siguen en ruta", ubicacion_pendiente: "Ubicación pendiente de validar",
 };
 /* Avisos que puede recibir operaciones (Ilse): solo lo necesario para atender la operación, sin direcciones.
    TODO lo demás (check-in/out con dirección y mapa, posibles trampas, gastos, resumen) llega SOLO al director. */
-export const AVISOS_PARA_OPERACIONES = ["sos", "detenido", "fuera_de_ruta", "sin_ubicacion", "sin_checkin", "sin_checkout", "incidencia", "cierre_fuera_de_punto", "ruta_excedida", "cambio_sin_enterado", "chofer_sin_ruta", "salida_con_ruta_pendiente", "oficina_sin_salida", "plan_pendiente", "ruta_sin_iniciar"];
+export const AVISOS_PARA_OPERACIONES = ["regreso_reprogramado", "sos", "detenido", "fuera_de_ruta", "sin_ubicacion", "sin_checkin", "sin_checkout", "incidencia", "cierre_fuera_de_punto", "ruta_excedida", "cambio_sin_enterado", "chofer_sin_ruta", "salida_con_ruta_pendiente", "oficina_sin_salida", "plan_pendiente", "ruta_sin_iniciar"];
 /* Alertas de auditoría (check-ins con dirección, posibles engaños, dinero): se guardan en alertas_director,
    que solo el director puede leer (ni operaciones ni nadie más, ni desde fuera de la app). */
 export const ALERTAS_DEL_DIRECTOR = ["ruta_iniciada", "ruta_terminada", "siguen_en_ruta", "ubicacion_pendiente", "checkin_registrado", "checkin_tarde", "checkout_registrado", "checkin_oficina", "checkin_oficina_tarde", "checkout_oficina", "resumen_diario", "ruta_asignada", "cambio_a_app", "oficina_lejos", "cotizacion_por_aprobar", "gasto_dudoso",

@@ -17,3 +17,6 @@ export function rangoServicio(s: ConFechas | null | undefined): string;
 export function etiquetaViaje(s: ConFechas | null | undefined, dia: string): string;
 export function errorRangoFechas(ini: string, fin: string): string;
 export function camposFechas(s: ConFechas | null | undefined): { fechaFin?: string; diasServicio: string[]; regresoEstimado?: string; diasFuera?: number; diasFueraManual?: boolean };
+export function faltaRegreso(s: any): boolean;
+export const DIAS_PREGUNTA_REGRESO: number;
+export function preguntarRegreso(s: any, hoy: string): boolean;

@@ -51,6 +51,7 @@ export const justificacionVigente = (j, ahoraMs) => !!j && (j.motivo !== "espera
 /* Título legible de CUALQUIER alerta (nunca se muestra el código interno ni sale en blanco). */
 export const TITULO_ALERTA = {
   ...TIPOS_ALERTA_CHOFER,
+  regreso_confirmado: "Regresó de viaje foráneo", regreso_reprogramado: "Cambió su día de regreso",
   sos: "El chofer pidió ayuda", checkin_dudoso: "Check-in con dudas", ubicacion_simulada: "Ubicación falsa (simulada)",
   velocidad_imposible: "Salto imposible de ubicación", reloj_adelantado: "Reloj del celular manipulado",
   dispositivo_no_autorizado: "Celular no autorizado", incidencia: "Incidencia en una entrega", cierre_fuera_de_punto: "Entrega cerrada fuera del punto",
