@@ -6,6 +6,7 @@
    Umbrales: la meta de 15 min de primera respuesta viene del plan; los demás
    son SUPUESTOS a confirmar con el dueño y están juntos aquí para cambiarlos. */
 import { minutosDeRespuesta, minutosHabiles, enHorarioLaboral, solicitudAbierta, META_PRIMERA_RESPUESTA_MIN, HORARIO_LABORAL } from "./solicitudes.js";
+import { vigenteEn } from "./fechasServicio.js";
 
 export const UMBRALES = {
   primeraRespuestaMin: META_PRIMERA_RESPUESTA_MIN,   // del plan
@@ -53,7 +54,7 @@ export function alertasEsperadas({ solicitudes = [], cotizaciones = [], servicio
   if(enHorarioLaboral(ahoraMs)){
     const hoy = diaLocal(ahoraMs);
     for(const s of servicios){
-      if(s.fechaServicio === hoy && ANTES_DE_ASIGNADA.includes(s.estado))
+      if(vigenteEn(s, hoy) && ANTES_DE_ASIGNADA.includes(s.estado))
         add(`vig-srv-${s.id}-${hoy}`, "servicio_sin_asignar", s.folio, `${s.folio} de ${s.empresa || "sin cliente"} es para hoy${s.horaServicio ? " a las " + s.horaServicio : ""} y sigue en "${s.estado}": falta unidad y chofer.`, { coleccion: "servicios", id: s.id });
     }
   }

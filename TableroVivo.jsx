@@ -118,7 +118,7 @@ export default function TableroVivo({ db, dia, setDia, hoy, servicios = [], jorn
                 <div style={{ fontWeight: 800, fontSize: 13, color: TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.chofer}</div>
                 <div style={{ fontSize: 11, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ fontFamily: MONO }}>{f.folio}</span> · {f.empresa}{f.placa ? " · " + f.placa : ""}</div>
                 <div style={{ fontSize: 11, marginTop: 2, color: f.atrasadas ? ROSE : f.activa ? BLUE : MUTED, fontWeight: 700 }}>
-                  {f.atrasadas ? `${f.atrasadas} va${f.atrasadas > 1 ? "n" : ""} tarde · ` : ""}{f.activa ? "En ruta" : f.total > 0 && f.hechas === f.total ? "Terminó" : f.estado === "Asignada" ? "Por salir" : f.estado} · {f.hechas}/{f.total}{f.foraneo ? " · foránea" : ""}</div>
+                  {f.atrasadas ? `${f.atrasadas} va${f.atrasadas > 1 ? "n" : ""} tarde · ` : ""}{f.activa ? "En ruta" : f.total > 0 && f.hechas === f.total ? "Terminó" : f.estado === "Asignada" ? "Por salir" : f.estado} · {f.hechas}/{f.total}{f.viaje ? " · " + f.viaje : f.foraneo ? " · foránea" : ""}</div>
               </div>
               <div style={{ flex: 1, position: "relative" }}>
                 {horas.map(h => <span key={h} style={{ position: "absolute", left: x(h), top: 0, bottom: 0, width: 1, background: "#eef2f8" }}/>)}

@@ -20,6 +20,7 @@ import { getStorage } from "firebase-admin/storage";
 import { compararTicket } from "./lib/gasolina.js";
 import { compararFotosJornada } from "./lib/jornadaReglas.js";
 import { catalogosParaIA, limpiarInterpretacion, MAX_TEXTO } from "./lib/interpretarRuta.js";
+import { vigenteEn, rangoServicio, etiquetaViaje } from "./lib/fechasServicio.js";
 
 const CLAUDE = defineSecret("ANTHROPIC_API_KEY");
 const MODELO = "claude-opus-5-5";
@@ -145,10 +146,11 @@ const hora = v => ms(v) ? new Date(ms(v)).toLocaleTimeString("es-MX", { timeZone
 /** Junta los números del día (calculados aquí, no por la IA). */
 export async function datosDelDia(fecha){
   const ini = Date.parse(fecha + "T00:00:00-06:00"), fin = ini + 86400000;
-  const [jor, srvDia, srvEnRuta, gas, ale1, ale2] = await Promise.all([
+  const [jor, srvDia, srvEnRuta, srvRango, gas, ale1, ale2] = await Promise.all([
     db().collection("jornadas").where("fecha", "==", fecha).get(),
     db().collection("servicios").where("fechaServicio", "==", fecha).limit(200).get(),
     db().collection("servicios").where("estado", "==", "En ruta").limit(200).get(),
+    db().collection("servicios").where("diasServicio", "array-contains", fecha).limit(200).get(),
     db().collection("gastosChofer").where("fechaTs", ">=", Timestamp.fromMillis(ini)).where("fechaTs", "<", Timestamp.fromMillis(fin)).limit(500).get(),
     db().collection("alertas").where("ts", ">=", Timestamp.fromMillis(ini)).where("ts", "<", Timestamp.fromMillis(fin)).limit(500).get(),
     db().collection("alertas_director").where("ts", ">=", Timestamp.fromMillis(ini)).where("ts", "<", Timestamp.fromMillis(fin)).limit(500).get()]);
@@ -157,9 +159,9 @@ export async function datosDelDia(fecha){
     dudasCheckIn: j.dudas || [], fueraDeCdmx: j.fueraDeCdmxEntrada === true }; });
   /* Rutas del día y las que se iniciaron ese día aunque su fecha sea otra (una ruta adelantada también cuenta). */
   const salioHoy = s => { const t = s.estadoTs?.["En ruta"]?.toMillis?.(); return t >= ini && t < fin; };
-  const srv = [...new Map([...srvDia.docs, ...srvEnRuta.docs.filter(d => salioHoy(d.data()))].map(d => [d.id, d])).values()];
+  const srv = [...new Map([...srvDia.docs, ...srvRango.docs, ...srvEnRuta.docs.filter(d => salioHoy(d.data()))].map(d => [d.id, d])).values()];
   const rutas = srv.map(d => d.data()).filter(s => s.choferId && !s.historico).map(s => ({ folio: s.folio, chofer: s.choferNombre, cliente: s.empresa, estado: s.estado,
-    ...(s.fechaServicio !== fecha ? { programadaPara: s.fechaServicio, iniciadaFueraDeFecha: true } : {}),
+    ...(!vigenteEn(s, fecha) ? { programadaPara: rangoServicio(s), iniciadaFueraDeFecha: true } : {}), ...(etiquetaViaje(s, fecha) ? { viajeVariosDias: etiquetaViaje(s, fecha) } : {}),
     paradasEntregadas: s.paradasEntregadas ?? null, paradasConProblema: s.paradasConProblema ?? null, foranea: s.foraneo === true,
     ...(s.estado === "Cancelada" ? { motivoCancelacion: s.motivoCancelacion || "sin motivo registrado" } : {}) }));
   const gastos = gas.docs.map(d => d.data()).map(g => ({ chofer: g.choferNombre, tipo: g.tipo, monto: g.monto, litros: g.litros ?? null, precioLitro: g.precioLitro ?? null,

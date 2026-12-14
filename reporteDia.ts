@@ -4,6 +4,8 @@
    cierres lejos del punto, movimientos sin ruta, odómetros y placas que no cuadran.
    Solo informa con datos; nada se inventa. Lógica pura; probada en reporteDia.test.ts. */
 
+import { vigenteEn, rangoServicio } from "./functions/lib/fechasServicio.js";
+
 export type Nivel = "grave" | "revisar" | "info";
 export interface Hallazgo { nivel: Nivel; titulo: string; detalle: string; quien?: string; }
 export interface FilaPersona {
@@ -92,8 +94,8 @@ export function reporteDia({ dia, ahoraMs, choferes = [], jornadas = [], oficina
   if(sinRuta.length) add("revisar", `${sinRuta.length} chofer${sinRuta.length > 1 ? "es" : ""} sin ruta en el sistema`, `${sinRuta.map(f => f.nombre).join(", ")} trabajaron sin ruta asignada: no se puede saber qué hicieron.`);
   for(const s of servicios){
     const salida = ms(s.estadoTs?.["En ruta"]);
-    if(salida && fechaDe(salida) === dia && s.fechaServicio && s.fechaServicio !== dia)
-      add("grave", `Ruta ${s.folio} iniciada fuera de su fecha`, `estaba programada para el ${s.fechaServicio} y se inició hoy a las ${hhmm(salida)} (${s.empresa || ""}).`);
+    if(salida && fechaDe(salida) === dia && s.fechaServicio && !vigenteEn(s, dia))
+      add("grave", `Ruta ${s.folio} iniciada fuera de su fecha`, `estaba programada para el ${rangoServicio(s)} y se inició hoy a las ${hhmm(salida)} (${s.empresa || ""}).`);
   }
   const porTipo = (t: string) => alertas.filter(a => a.type === t);
   const cierres = porTipo("cierre_fuera_de_punto");

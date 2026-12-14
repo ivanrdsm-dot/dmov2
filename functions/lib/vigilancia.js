@@ -5,6 +5,7 @@
    - Asistencia: tiene ruta hoy y no hizo check-in a la hora; jornada abierta sin check-out.
    Umbrales: SUPUESTOS a confirmar con el director; viven juntos aquí para cambiarlos en un solo lugar. */
 import { distanciaM, coordenadaValida } from "./geo.js";
+import { vigenteEn } from "./fechasServicio.js";
 
 export const UMBRALES_CHOFER = {
   radioQuietoM: 150,            // moverse menos que esto = sigue en el mismo lugar
@@ -137,7 +138,7 @@ export const RUTA_SIN_INICIAR = { toleranciaMin: 60, sinHora: "10:00", hasta: "1
 export function alertasRutasSinIniciar({ servicios = [], pruebas = [] }, ahoraMs, R = RUTA_SIN_INICIAR){
   const hoy = fechaCDMX(ahoraMs);
   if(ahoraMs >= msDeHora(hoy, R.hasta)) return [];
-  return servicios.filter(s => s.fechaServicio === hoy && s.estado === "Asignada" && !s.historico && !s.eliminado && s.choferId && !pruebas.includes(s.choferId))
+  return servicios.filter(s => vigenteEn(s, hoy) && s.estado === "Asignada" && !s.historico && !s.eliminado && s.choferId && !pruebas.includes(s.choferId))
     .filter(s => { const h = /^\d{2}:\d{2}$/.test(String(s.horaServicio || "")) ? s.horaServicio : null;
       return ahoraMs >= (h ? msDeHora(hoy, h) + R.toleranciaMin * 60000 : msDeHora(hoy, R.sinHora)); })
     .map(s => ({ id: `chf-sininicio-${s.id}-${hoy}`, type: "ruta_sin_iniciar", folio: s.folio || "", choferId: s.choferId, choferNombre: s.choferNombre || "", servicioId: s.id,
@@ -206,7 +207,7 @@ export function alertasChoferes({ ubicaciones = {}, enRuta = [], conRutaHoy = []
     const conJornada = new Set(jornadas.filter(j => j.fecha === hoy).map(j => j.choferId));
     const avisados = new Set();
     for(const s of conRutaHoy){
-      if(s.fechaServicio !== hoy || !s.choferId || conJornada.has(s.choferId) || avisados.has(s.choferId) || s.estado === "En ruta") continue;
+      if(!vigenteEn(s, hoy) || !s.choferId || conJornada.has(s.choferId) || avisados.has(s.choferId) || s.estado === "En ruta") continue;
       avisados.add(s.choferId);
       add(`chf-asis-${s.choferId}-${hoy}`, "sin_checkin", s, `${s.choferNombre || "Un chofer"} tiene ruta hoy (${s.folio}) y no ha hecho check-in (hora límite ${U.horaCheckIn}).`);
     }
@@ -221,7 +222,7 @@ export function alertasChoferes({ ubicaciones = {}, enRuta = [], conRutaHoy = []
   }
   /* Trabajando sin ruta: 20 min después de su check-in no tiene ruta de hoy ni motivo registrado (o su "espera pedido" ya venció).
      Le llega a operaciones para que la registre. */
-  const conRutaHoyIds = new Set(conRutaHoy.filter(s => s.fechaServicio === hoy || s.estado === "En ruta").map(s => s.choferId));
+  const conRutaHoyIds = new Set(conRutaHoy.filter(s => vigenteEn(s, hoy) || s.estado === "En ruta").map(s => s.choferId));
   for(const j of jornadas){
     if(j.estado !== "Abierta" || j.fecha !== hoy || !(Number(j.checkInMs) > 0) || choferesEnRuta.has(j.choferId) || conRutaHoyIds.has(j.choferId)) continue;
     if(ahoraMs - j.checkInMs < 20 * 60000) continue;

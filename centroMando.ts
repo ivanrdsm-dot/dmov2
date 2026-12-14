@@ -8,6 +8,7 @@
    Nada se inventa: si un dato no está, no se muestra como si estuviera.
    Lógica pura: sin Firebase. Probada en centroMando.test.js.
    ═══════════════════════════════════════════════════════════════════════════ */
+import { vigenteEn, terminoAntesDe, etiquetaViaje } from "./functions/lib/fechasServicio.js";
 import { estadoSenal, type Senal } from "./despacho.ts";
 import { antiguedadPendientes, cancelada, type Factura } from "./finanzas.ts";
 import { ventasPorMes, gastosPorMes, puntoEquilibrio, oficinaYFinanciero, cierreParaMes, NOMBRE_TIPO, type Gasto } from "./informeSocios.ts";
@@ -37,15 +38,15 @@ const viva = (s: Doc) => t(s.estado) !== "Cancelada";
 export interface ChoferVivo {
   id: string; nombre: string; senal: Senal; minutos: number | null; lat: number | null; lng: number | null;
   turno: "Sin entrada" | "En turno" | "Salió"; entradaMs: number | null; tarde: number;
-  rutasHoy: { id: string; folio: string; empresa: string; estado: string }[]; enRuta: string;
+  rutasHoy: { id: string; folio: string; empresa: string; estado: string; viaje: string }[]; enRuta: string;
 }
 export function choferesEnVivo({ choferes, ubicaciones, servicios, jornadas, hoy, ahoraMs }:
   { choferes: Doc[]; ubicaciones: Record<string, Doc>; servicios: Doc[]; jornadas: Doc[]; hoy: string; ahoraMs: number }): ChoferVivo[] {
   return (choferes || []).filter(activo).map(c => {
     const id = t(c.id), u = ubicaciones?.[id], s = estadoSenal(u as any, ahoraMs);
     const j = (jornadas || []).find(x => t(x.choferId) === id && t(x.fecha) === hoy);
-    const rutas = (servicios || []).filter(x => viva(x) && t(x.fechaServicio) === hoy && (t(x.choferId) === id || t(x.segundoChoferId) === id))
-      .map(x => ({ id: t(x.id), folio: t(x.folio), empresa: t(x.empresa), estado: t(x.estado) }));
+    const rutas = (servicios || []).filter(x => viva(x) && vigenteEn(x, hoy) && (t(x.choferId) === id || t(x.segundoChoferId) === id))
+      .map(x => ({ id: t(x.id), folio: t(x.folio), empresa: t(x.empresa), estado: t(x.estado), viaje: etiquetaViaje(x, hoy) }));
     const turno = !j ? "Sin entrada" : t(j.estado) === "Cerrada" ? "Salió" : "En turno";
     return { id, nombre: t(c.nombre) || "Chofer", senal: s.senal, minutos: s.minutos,
       lat: Number.isFinite(Number(u?.lat)) && u?.lat !== null ? Number(u?.lat) : null, lng: Number.isFinite(Number(u?.lng)) && u?.lng !== null ? Number(u?.lng) : null,
@@ -177,7 +178,7 @@ export function cosasRaras({ vivos, oficina, dinero, servicios, cotizaciones, so
     }
   }
   /* Operación */
-  const atoradas = (servicios || []).filter(s => RUTA_ABIERTA.has(t(s.estado)) && t(s.fechaServicio) && t(s.fechaServicio) < hoy);
+  const atoradas = (servicios || []).filter(s => RUTA_ABIERTA.has(t(s.estado)) && terminoAntesDe(s, hoy));
   if(atoradas.length) r.push({ nivel: "ambar", grupo: "Operación", titulo: `${atoradas.length} ruta${atoradas.length > 1 ? "s" : ""} de días pasados sin cerrar`,
     detalle: atoradas.slice(0, 6).map(s => `${t(s.folio)} (${t(s.fechaServicio).slice(5)})`).join(", "), ir: "servicios" });
   const sinCotizar = (servicios || []).filter(s => t(s.estado) === "Entregada" && !t(s.cotizacionId) && t(s.fechaServicio).slice(0, 7) === hoy.slice(0, 7));

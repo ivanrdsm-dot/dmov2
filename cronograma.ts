@@ -2,6 +2,8 @@
    cuándo empezó, cada parada (hora pactada contra hora real), qué va tarde AHORA y qué sigue.
    Sin montos. Lógica pura; probada en cronograma.test.ts. */
 
+import { diaDelViaje, etiquetaViaje } from "./functions/lib/fechasServicio.js";
+
 export const TOLERANCIA_MIN = 15;     // minutos de gracia sobre la hora pactada (criterio; se muestra en pantalla)
 
 export type Semaforo = "a_tiempo" | "tarde" | "atrasada" | "pendiente" | "incidencia" | "quitada";
@@ -11,7 +13,7 @@ export interface ParadaCron {
   semaforo: Semaforo; retrasoMin: number | null;
 }
 export interface FilaCron {
-  servicioId: string; folio: string; empresa: string; chofer: string; placa: string; estado: string; foraneo: boolean;
+  servicioId: string; folio: string; empresa: string; chofer: string; placa: string; estado: string; foraneo: boolean; viaje: string;
   inicioMs: number | null; finMs: number | null; activa: boolean;
   paradas: ParadaCron[]; hechas: number; total: number; proxima: ParadaCron | null; atrasadas: number;
 }
@@ -51,14 +53,17 @@ export function armarCronograma({ servicios = [], paradas = {}, jornadas = [], d
     const hechas = vivas.filter(p => p.cerradaMs !== null || ["Entregada", "Incidencia"].includes(p.estado)).length;
     const j = jornadas.find(x => x.choferId && x.choferId === s.choferId);
     const salida = num(s.estadoTs?.["En ruta"]);
-    const inicioMs = salida ?? num(j?.checkInEn) ?? null;
+    /* Viaje de varios días: la línea de cada día empieza y acaba dentro de ese día (la salida fue otro día). */
+    const varios = diaDelViaje(s, dia) !== null, d0 = Date.parse(`${dia}T00:00:00-06:00`);
+    const enElDia = (x: number | null) => x === null || !varios ? x : Math.min(Math.max(x, d0), d0 + 86400000 - 60000);
+    const inicioMs = enElDia(salida ?? num(j?.checkInEn) ?? null);
     const terminada = ["Entregada", "Cerrada", "Conciliada", "Facturada", "Cobrada"].includes(s.estado);
     const ultimo = Math.max(0, ...vivas.map(p => p.cerradaMs ?? 0));
     const activa = s.estado === "En ruta";
-    const finMs = terminada ? (num(s.estadoTs?.Entregada) ?? (ultimo || null)) : activa ? ahoraMs : null;
+    const finMs = enElDia(terminada ? (num(s.estadoTs?.Entregada) ?? (ultimo || null)) : activa ? ahoraMs : null);
     const proxima = vivas.find(p => p.cerradaMs === null && !["Entregada", "Incidencia"].includes(p.estado)) ?? null;
     return { servicioId: s.id, folio: String(s.folio || ""), empresa: String(s.empresa || ""), chofer: String(s.choferNombre || "Sin chofer") + (s.segundoChoferNombre ? " y " + s.segundoChoferNombre : ""),
-      placa: String(s.unidadPlaca || ""), estado: String(s.estado || ""), foraneo: s.foraneo === true, inicioMs, finMs, activa,
+      placa: String(s.unidadPlaca || ""), estado: String(s.estado || ""), foraneo: s.foraneo === true, viaje: etiquetaViaje(s, dia), inicioMs, finMs, activa,
       paradas: ps, hechas, total: vivas.length, proxima, atrasadas: vivas.filter(p => p.semaforo === "atrasada").length };
   });
   /* Primero lo que necesita atención: atrasadas, luego en ruta, por salir y terminadas. */

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, Component, lazy, Suspense } from "react";
+import { suscribirServiciosDelDia } from "./serviciosDelDia.js";
 import { initializeApp } from "firebase/app";
 import { getStorage } from "firebase/storage";
 import {
@@ -4129,7 +4130,7 @@ function QueFaltaHoy({setView,alertasAbiertas=0}){
     const out={}, listo=()=>{if(["sol","cot","srv","fac"].every(k=>k in out)) setD({...out});};
     const u1=onSnapshot(query(collection(db,"solicitudes"),where("estado","in",["Nueva","En revisión"]),limit(300)),x=>{out.sol=x.docs.map(y=>y.data());listo();},()=>{out.sol=[];listo();});
     const u2=onSnapshot(query(collection(db,"cotizaciones_logistica"),where("estado","in",["Propuesta","Aprobada","Enviada"]),limit(300)),x=>{out.cot=x.docs.map(y=>y.data());listo();},()=>{out.cot=[];listo();});
-    const u3=onSnapshot(query(collection(db,"servicios"),where("fechaServicio","==",hoy),limit(300)),x=>{out.srv=x.docs.map(y=>y.data());listo();},()=>{out.srv=[];listo();});
+    const u3=suscribirServiciosDelDia(db,hoy,xs=>{out.srv=xs;listo();},()=>{out.srv=[];listo();});
     const u4=onSnapshot(query(collection(db,"servicios"),where("estado","in",["Entregada","Cerrada","Conciliada"]),limit(300)),x=>{out.fac=x.docs.map(y=>y.data()).filter(y=>!y.facturaId);listo();},()=>{out.fac=[];listo();});
     return()=>{u1();u2();u3();u4();};
   },[hoy]);

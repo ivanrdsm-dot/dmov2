@@ -197,6 +197,11 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny(['cotizacionId'])
         || ('cotizacionId' in resource.data && request.resource.data.diff(resource.data).affectedKeys().hasAny(['cotizacionFolio']));
     }
+    /* Viaje de varios días: el regreso (fechaFin) nunca es antes de la salida; diasServicio es la lista de días del rango (máx. 31). */
+    function fechasValidas(d) {
+      return (!('fechaFin' in d) || !(d.fechaFin is string) || d.fechaFin == '' || !('fechaServicio' in d) || !(d.fechaServicio is string) || d.fechaServicio == '' || d.fechaFin >= d.fechaServicio)
+        && (!('diasServicio' in d) || (d.diasServicio is list && d.diasServicio.size() <= 31));
+    }
     match /servicios/{id} {
       allow read: if esOficina() || (esChofer() && (resource.data.choferId == miChoferId() || resource.data.get('segundoChoferId', '') == miChoferId()));
       allow create: if esOficina()
@@ -207,14 +212,16 @@ service cloud.firestore {
         && request.resource.data.folio.matches('SRV-20[0-9]{2}-[0-9]{4,}')
         && folioRecienEmitido('servicios', request.resource.data.folio)
         && !request.resource.data.keys().hasAny(camposDeCostoServidor())
-        && !request.resource.data.keys().hasAny(camposDinero());
+        && !request.resource.data.keys().hasAny(camposDinero())
+        && fechasValidas(request.resource.data);
       allow update: if esOficina()
         && request.resource.data.folio == resource.data.folio
         && request.resource.data.creadoPor == resource.data.creadoPor
         && request.resource.data.creadoEn == resource.data.creadoEn
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDeCostoServidor())
         && !cambiaCotizacionLigada()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDinero());
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDinero())
+        && fechasValidas(request.resource.data);
       allow delete: if false;
       /* Costos reales: la oficina los captura; nadie los edita ni borra. Uno mal
          capturado se anula una sola vez, con motivo. El total lo escribe el servidor. */

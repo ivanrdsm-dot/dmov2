@@ -2,6 +2,7 @@
    El servidor las usa para registrar llegadas tarde, detectar a un chofer fuera de la Ciudad de México
    sin una ruta que lo explique y comparar los kilómetros del tablero contra el GPS. */
 import { distanciaM, coordenadaValida } from "./geo.js";
+import { finServicio } from "./fechasServicio.js";
 
 /* Zona metropolitana del Valle de México: círculo desde el Zócalo. 45 km cubre CDMX y municipios conurbados
    (Ecatepec, Naucalpan, Tlalnepantla, Nezahualcóyotl, Chalco, Cuautitlán); Toluca, Pachuca y Cuernavaca quedan fuera. */
@@ -41,13 +42,15 @@ export const DIAS_FORANEA_SIN_REGRESO = 7;
 export function rutaVigente(s, hoy){
   const fecha = String(s?.fechaServicio || "");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return s?.estado === "Asignada" || s?.estado === "En ruta";   // sin fecha: la oficina no la ha fechado, se muestra
-  if(fecha >= hoy) return s?.estado === "Asignada" || s?.estado === "En ruta";
+  /* Viaje de varios días (Del … al …): vigente hasta su último día, no solo el de salida. */
+  const fin = finServicio(s);
+  if(fin >= hoy) return s?.estado === "Asignada" || s?.estado === "En ruta";
   if(s?.estado !== "En ruta") return false;
   if(s?.foraneo === true){
-    const regreso = /^\d{4}-\d{2}-\d{2}$/.test(String(s?.regresoEstimado || "")) ? s.regresoEstimado : masDias(fecha, DIAS_FORANEA_SIN_REGRESO);
+    const regreso = fin > fecha ? fin : /^\d{4}-\d{2}-\d{2}$/.test(String(s?.regresoEstimado || "")) ? s.regresoEstimado : masDias(fecha, DIAS_FORANEA_SIN_REGRESO);
     return masDias(regreso, 1) >= hoy;
   }
-  return masDias(fecha, 1) >= hoy;
+  return masDias(fin, 1) >= hoy;
 }
 
 export const KM_MAX_DIA = 1500;

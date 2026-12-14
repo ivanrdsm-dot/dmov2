@@ -19,6 +19,7 @@ import { coleccionDeAlerta } from "./lib/avisosOficina.js";
 import { VERSION_AVISO, versionAviso } from "./lib/avisoPrivacidad.js";
 import { revisarFotoJornada, lineaDeTexto, lineaATexto } from "./lib/evidencia.js";
 import { generarCotizacionRuta } from "./cotizarRuta.js";
+import { esFecha, camposFechas, listaDias, rangoServicio, terminoAntesDe } from "./lib/fechasServicio.js";
 
 const OPC = { region: "us-central1", maxInstances: 5, memory: "256MiB", timeoutSeconds: 30 };
 const GOOGLE = defineSecret("GOOGLE_MAPS_KEY");
@@ -199,6 +200,11 @@ async function serviciosDe(choferId, filtro = q => q, lim = 20){
     filtro(db().collection("servicios").where("segundoChoferId", "==", choferId)).limit(lim).get()]);
   return [...new Map([...a.docs, ...b.docs].map(d => [d.id, d])).values()];
 }
+/** Sus servicios que tocan un día: los que salen ese día y los viajes de varios días que lo incluyen. */
+async function serviciosDelDiaDe(choferId, fecha, lim = 10){
+  const [a, b] = await Promise.all([serviciosDe(choferId, q => q.where("fechaServicio", "==", fecha), lim), serviciosDe(choferId, q => q.where("diasServicio", "array-contains", fecha), lim)]);
+  return [...new Map([...a, ...b].map(d => [d.id, d])).values()];
+}
 const esDeLaRuta = (s, choferId) => s.choferId === choferId || s.segundoChoferId === choferId;
 /** Su ruta "En ruta" de hoy (las de días que ya pasaron y quedaron abiertas no cuentan: la oficina las cierra). */
 async function enRutaVigente(choferId){
@@ -283,7 +289,7 @@ export const choferCheckIn = onCall(OPC_LUGAR, async req => {
   /* Hora de llegada: 7:00 (tolerancia 10 min); en ruta foránea, 9:00. Queda registrada si llegó tarde. */
   const [enRutaHoy, rutasHoy, lugar] = await Promise.all([
     enRutaVigente(chofer.id),
-    serviciosDe(chofer.id, q => q.where("fechaServicio", "==", fecha), 5),
+    serviciosDelDiaDe(chofer.id, fecha, 5),
     U.hay ? dondeEsta(pos) : ""]);
   const foraneo = enRutaHoy.length > 0 && enRutaHoy[0].data().foraneo === true;
   const ll = llegada(Date.now(), foraneo ? UMBRALES_CHOFER.horaCheckInForaneo : UMBRALES_CHOFER.horaCheckIn, UMBRALES_CHOFER.toleranciaEntradaMin);
@@ -339,7 +345,7 @@ export const choferIniciarRuta = onCall(OPC, async req => {
   if(servicio.estado !== "Asignada") throw falla("failed-precondition", `El servicio está en "${servicio.estado}" y no se puede iniciar`);
   /* Una ruta de otro día no se inicia antes: si se adelantó, la oficina le cambia la fecha (queda el rastro). */
   if(!rutaVigente(servicio, fechaCDMX()))
-    throw falla("failed-precondition", `Esta ruta era del ${servicio.fechaServicio}. Pide a la oficina que la cierre o que le cambie la fecha.`);
+    throw falla("failed-precondition", `Esta ruta era del ${rangoServicio(servicio)}. Pide a la oficina que la cierre o que le cambie la fecha.`);
   if(servicio.fechaServicio && servicio.fechaServicio > fechaCDMX())
     throw falla("failed-precondition", `Esta ruta es para el ${servicio.fechaServicio}. Si se adelantó, pide a la oficina que le cambie la fecha.`);
   await db().runTransaction(async tx => {
@@ -527,7 +533,7 @@ export const oficinaCerrarRutaVieja = onCall(OPC, async req => {
     if(!s.exists) throw falla("not-found", "Ruta no encontrada");
     const x = s.data();
     if(!["Asignada", "En ruta"].includes(x.estado)) throw falla("failed-precondition", `La ruta ya está en "${x.estado}"`);
-    if(!(String(x.fechaServicio || "") < fechaCDMX())) throw falla("failed-precondition", "Solo se cierran aquí rutas de días anteriores; las de hoy las cierra el chofer en su app");
+    if(!terminoAntesDe(x, fechaCDMX())) throw falla("failed-precondition", "Solo se cierran aquí rutas cuyo último día ya pasó; las de hoy las cierra el chofer en su app");
     const a = accion === "cancelar" ? "Cancelada" : "Entregada";
     tx.update(ref, { estado: a, ["estadoTs." + a]: ahora(), actualizadoEn: ahora(),
       cierreManual: { accion, motivo, por: of.nombre, porUid: of.uid, en: ahora(), estadoAntes: x.estado },
@@ -609,7 +615,7 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
     let kmGps = null, puntosGps = 0;
     try {
       const lotes = [...(await ref.collection("posiciones").get()).docs];
-      const srvs = await serviciosDe(chofer.id, q => q.where("fechaServicio", "==", r.fecha || fechaCDMX()), 5);
+      const srvs = await serviciosDelDiaDe(chofer.id, r.fecha || fechaCDMX(), 5);
       for(const sv of srvs) lotes.push(...(await sv.ref.collection("posiciones").get()).docs);
       const puntos = lotes.flatMap(l => l.data().puntos || []).filter(p => !r.desdeMs || p.tMs >= r.desdeMs);
       puntosGps = puntos.length; kmGps = kmDePuntos(puntos);
@@ -619,7 +625,7 @@ export const choferTerminarJornada = onCall(OPC_LUGAR, async req => {
     const dudaKm = puntosGps >= 20 ? dudaKilometros(r.kmRec, kmGps) : "";
     /* Km sin explicar: lo recorrido (tablero, o GPS si no hay tablero) contra lo que suman sus rutas del día (estimado del mapa). */
     try {
-      const rutasDia = await serviciosDe(chofer.id, q => q.where("fechaServicio", "==", r.fecha || fechaCDMX()), 10);
+      const rutasDia = await serviciosDelDiaDe(chofer.id, r.fecha || fechaCDMX(), 10);
       const kmRutas = rutasDia.filter(d => d.data().estado !== "Cancelada").reduce((s, d) => s + (Number(d.data().rutaKm) || 0), 0);
       const kmHechos = Number(r.kmRec) > 0 ? Number(r.kmRec) : Number(kmGps) || 0;
       const sobran = Math.round(kmHechos - kmRutas * 1.5);
@@ -973,8 +979,11 @@ export const oficinaPrepararRuta = onCall(OPC, async req => {
   try {
     const t = await trazarRuta(servicioId, null);
     clase = clasificarRuta(paradas, { duracionSeg: t.duracionSeg, fechaServicio: servicio.fechaServicio || fechaCDMX() });
+    /* Si la oficina ya capturó "Del … al …" (o corrigió los días fuera), eso manda sobre el estimado. */
+    const manual = servicio.diasFueraManual === true || (esFecha(servicio.fechaFin) && servicio.fechaFin > String(servicio.fechaServicio || ""));
+    const fechas = { ...servicio, foraneo: clase.foraneo, ...(manual ? {} : { regresoEstimado: clase.regresoEstimado }) };
     await refS.update({ foraneo: clase.foraneo, kmMaxDesdeBase: clase.kmMaxDesdeBase, horasEstimadas: clase.horasEstimadas, diasEstimados: clase.dias,
-      ...(servicio.diasFueraManual ? {} : { diasFuera: clase.dias, regresoEstimado: clase.regresoEstimado }) });
+      ...(manual ? {} : { diasFuera: clase.dias, regresoEstimado: clase.regresoEstimado }), ...camposFechas(fechas) });
   } catch(e){ console.warn("clasificar ruta", e?.message); }
   /* Pedido → ruta → cotización: el servidor arma la cotización con el tarifario y la liga al servicio.
      A operaciones solo se le regresa el folio (no ve montos); el precio lo aprueba el director. */
@@ -1001,7 +1010,10 @@ export const oficinaEditarRuta = onCall(OPC, async req => {
     if(!(dias >= 1 && dias <= 30)) throw falla("invalid-argument", "Los días fuera van de 1 a 30");
     if(!quitar.length && !agregar.length){
       const lote = db().batch(), base = s.data().fechaServicio || fechaCDMX();
-      lote.update(refS, { diasFuera: dias, diasFueraManual: true, regresoEstimado: fechaMasDias(base, dias - 1), actualizadoEn: ahora() });
+      /* El regreso corregido es también la fecha de fin del viaje: así aparece en la operación cada día. */
+      const regreso = fechaMasDias(base, dias - 1);
+      lote.update(refS, { diasFuera: dias, diasFueraManual: true, regresoEstimado: regreso,
+        ...(esFecha(s.data().fechaServicio) ? { fechaFin: regreso, diasServicio: listaDias(s.data().fechaServicio, regreso) } : {}), actualizadoEn: ahora() });
       lote.set(refS.collection("eventos").doc(), { tipo: "dias_fuera", de: s.data().diasFuera ?? null, a: dias, ...actorOficina(of), ts: ahora() });
       await lote.commit();
       return { ok: true, diasFuera: dias };

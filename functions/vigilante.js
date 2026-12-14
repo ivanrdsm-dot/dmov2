@@ -33,7 +33,7 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
   ]);
   /* Choferes: quién va en ruta, quién tiene ruta hoy, sus jornadas y su última ubicación. */
   const hoy = fechaCDMX(ahora);
-  const [enRutaQ, hoyQ, ubiQ, jorAbQ, jorHoyQ, sinRutaQ, ofiQ, empQ, chofQ] = await Promise.all([
+  const [enRutaQ, hoyQ, ubiQ, jorAbQ, jorHoyQ, sinRutaQ, ofiQ, empQ, chofQ, rangoQ] = await Promise.all([
     db.collection("servicios").where("estado", "==", "En ruta").limit(200).get(),
     db.collection("servicios").where("fechaServicio", "==", hoy).limit(300).get(),
     db.collection("ubicaciones").limit(500).get(),
@@ -43,6 +43,8 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
     db.collection("asistencia_oficina").where("fecha", "==", hoy).limit(50).get(),
     db.collection("sistema").doc("empresa").get(),
     db.collection("choferes").limit(300).get(),
+    /* Viajes de varios días que pasan por hoy (salieron antes). */
+    db.collection("servicios").where("diasServicio", "array-contains", hoy).limit(300).get(),
   ]);
   const enRuta = await Promise.all(enRutaQ.docs.map(async d => {
     const x = d.data(), ps = (await d.ref.collection("paradas").get()).docs.map(p => p.data()).filter(p => p.estado === "Pendiente");
@@ -53,7 +55,7 @@ export const vigilante = onSchedule({ schedule: "every 5 minutes", timeZone: "Am
   enRuta.push(...enRuta.filter(s => s.segundoChoferId).map(s => ({ ...s, choferId: s.segundoChoferId, choferNombre: s.segundoChoferNombre })));
   const ubicaciones = Object.fromEntries(ubiQ.docs.map(d => [d.id, d.data()]));
   const jornadas = [...new Map([...jorAbQ.docs, ...jorHoyQ.docs].map(d => [d.id, { id: d.id, ...d.data(), checkInMs: ms(d.data().checkInEn) }])).values()];
-  const conRutaHoy = hoyQ.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => ["Asignada", "En ruta"].includes(x.estado) && !x.historico)
+  const conRutaHoy = [...new Map([...hoyQ.docs, ...rangoQ.docs].map(d => [d.id, d])).values()].map(d => ({ id: d.id, ...d.data() })).filter(x => ["Asignada", "En ruta"].includes(x.estado) && !x.historico)
     .flatMap(x => x.segundoChoferId ? [x, { ...x, choferId: x.segundoChoferId, choferNombre: x.segundoChoferNombre || "" }] : [x]);   // hasta 2 choferes por ruta
   const sinRuta = sinRutaQ.docs.map(d => ({ ...d.data(), enMs: ms(d.data().en) }));
   const salidaOficina = /^\d{2}:\d{2}$/.test(empQ.data()?.horaSalidaOficina || "") ? empQ.data().horaSalidaOficina : "17:00";

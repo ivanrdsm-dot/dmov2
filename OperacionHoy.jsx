@@ -5,6 +5,8 @@
    NO ve números ni finanzas: gastos, montos e incentivos son solo del director (también lo bloquea el servidor).
    No puede cambiar ni borrar esos registros (lo impiden las reglas del servidor): solo el director (admin)
    da por atendida una alerta. Link directo: /operacion */
+import { suscribirServiciosDelDia } from "./serviciosDelDia.js";
+import { etiquetaViaje } from "./functions/lib/fechasServicio.js";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where, orderBy, limit, getDocs, doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
@@ -145,7 +147,7 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
       onSnapshot(query(collection(db, "jornadas"), where("fecha", "==", dia)), s => setJornadas(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => setJornadas([])),
       /* Entrada y salida de la oficina (Ilse): solo el director las ve. */
       ...(esAdmin ? [onSnapshot(query(collection(db, "asistencia_oficina"), where("fecha", "==", dia)), s => setOficinaAsis(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => setOficinaAsis([]))] : []),
-      onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", dia), limit(300)), s => setDelDia(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !x.historico)), () => setDelDia([])),
+      suscribirServiciosDelDia(db, dia, xs => setDelDia(xs.filter(x => !x.historico)), () => setDelDia([])),
       /* Rutas foráneas de varios días: siguen "En ruta" aunque su fecha sea de antes. */
     ];
     if(dia === hoyCDMX()) us.push(onSnapshot(query(collection(db, "servicios"), where("estado", "==", "En ruta"), limit(200)), s => setEnCurso(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.choferId)), () => setEnCurso([])));
@@ -318,7 +320,8 @@ export default function OperacionHoy({ db, app, usuario, mapboxToken, vistas = {
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <b style={{ fontFamily: MONO }}>{s.folio}</b><span style={{ color: s.choferNombre ? TEXT : ROSE }}>{s.choferNombre || "sin chofer"}</span><span style={{ color: MUTED }}>· {[s.unidadPlaca, s.empresa, s.creadoPorNombre && "registró " + s.creadoPorNombre].filter(Boolean).join(" · ")}</span>
               {s.cambioPendiente && (s.cambioPendiente.enteradoMs ? <Chip color={GREEN}>✓ Chofer enterado del cambio</Chip> : <Chip color={ROSE}>Chofer sin confirmar cambio</Chip>)}
-              {s.foraneo && <Chip color={A}>Foránea · {s.diasFuera || 1} días{s.regresoEstimado ? ` · regresa ${s.regresoEstimado}` : ""}</Chip>}
+              {etiquetaViaje(s, dia) ? <Chip color={A}>Foránea · {etiquetaViaje(s, dia)}</Chip>
+                : s.foraneo && <Chip color={A}>Foránea · {s.diasFuera || 1} días{s.regresoEstimado ? ` · regresa ${s.regresoEstimado}` : ""}</Chip>}
               <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
                 <Chip color={s.estado === "En ruta" ? BLUE : ["Entregada", "Cerrada"].includes(s.estado) ? GREEN : A}>{s.estado === "Asignada" ? "Por salir" : s.estado}</Chip>
                 <button onClick={() => verParadas(s.id)} style={{ ...boton(BLUE, false), padding: "4px 10px", minHeight: 30, fontSize: 12 }}>{abierto === s.id ? "Cerrar" : "Ver paradas y fotos"}</button></span>
