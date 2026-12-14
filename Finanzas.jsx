@@ -9,6 +9,7 @@ import { collection, onSnapshot, query, orderBy, limit, addDoc, updateDoc, doc, 
 import { resumenFacturacion, antiguedadPendientes, conciliacionContable, mismaEmpresa, claveEmpresa, pagada, fechaReferencia, MESES_CORTOS, antiguedadPorCliente, vencidasPorFecha, dso, TRAMOS } from "./finanzas.ts";
 import { C, CSS, num, pct, dinero, Apiladas, BarrasH, Dato } from "./graficasApple.jsx";
 import { porPagarPorTipo } from "./deudas.ts";
+import MargenReal from "./MargenReal.jsx";
 
 const hoyISO = () => new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
 const fechaCorta = f => f ? new Date(f + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -233,6 +234,7 @@ export default function Finanzas({ db, usuario, vista = "resumen" }){
       {!d.facturas || !d.cierre ? <div className="et">Cargando…</div>
         : vista === "clientes" ? <Clientes d={d}/>
         : vista === "cobranza" ? <Cobranza d={d} esAdmin={esAdmin} db={db}/>
+        : vista === "margen" ? (esAdmin ? <MargenReal db={db} usuario={usuario}/> : <div className="et">Solo el director ve los márgenes.</div>)
         : <Resumen d={d} anio={anio} setAnio={setAnio}/>}
     </div>
   </div>;
