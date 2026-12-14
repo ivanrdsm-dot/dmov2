@@ -62,7 +62,7 @@ export default function ImportarCfdi({ db, facturas, rfcDe, avisar }){
         style={{ border: "2px dashed " + BORDER, borderRadius: 14, padding: "26px 16px", textAlign: "center", cursor: "pointer", color: BLUE, fontWeight: 700, fontSize: 14 }}>
         Elegir archivos o soltarlos aquí
       </div>
-      {!archiveEnabled() && <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>Los PDF y XML todavía no se guardan como archivo (Storage está apagado). Se guardan todos los datos del XML.</p>}
+      {!archiveEnabled() && <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>Los PDF y XML todavía no se guardan como archivo (falta un permiso de Google Cloud que activa el director). Se guardan todos los datos del XML.</p>}
     </div>
     {plan && <div style={tarjeta}>
       {plan.avisos.length > 0 && <div role="alert" style={{ background: "#FFF7ED", border: "1px solid " + AMBER + "55", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
