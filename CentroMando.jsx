@@ -169,7 +169,7 @@ export default function CentroMando({ db, irA }){
   const oficina = useMemo(() => oficinaEnVivo({ oficina: vivo.oficina, servicios: vivo.servicios, puntos: vivo.puntos, cotizaciones: vivo.cotizaciones, bitacora: vivo.bitacora, hoy }), [vivo, hoy]);
   const dinero = useMemo(() => lento ? dineroDelMes({ ...lento, cotizaciones: vivo.cotizaciones, servicios: vivo.servicios, hoy }) : null, [lento, vivo.cotizaciones, vivo.servicios, hoy]);
   const raras = useMemo(() => cosasRaras({ vivos, oficina, dinero, servicios: vivo.servicios, cotizaciones: vivo.cotizaciones, solicitudes: vivo.solicitudes,
-    alertasDirector: vivo.ad, alertas: vivo.al, oficinaHoy: vivo.oficina, hoy, ahoraMs }), [vivos, oficina, dinero, vivo, hoy, ahoraMs]);
+    alertasDirector: vivo.ad, alertas: vivo.al, oficinaHoy: vivo.oficina, facturas: lento?.facturas, hoy, ahoraMs }), [vivos, oficina, dinero, vivo, lento, hoy, ahoraMs]);
 
   const rutasHoy = vivo.servicios.filter(s => vigenteEn(s, hoy) && s.estado !== "Cancelada");
   const entregadas = rutasHoy.filter(s => s.estado === "Entregada").length;

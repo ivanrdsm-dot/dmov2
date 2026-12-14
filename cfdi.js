@@ -52,8 +52,18 @@ export function parseCfdi(xml, Parser=globalThis.DOMParser) {
     if(!related.length)throw new Error('XML: relación sin UUID.');
     return {tipoRelacion:relation,uuids:related};
   });
+  /* Conceptos e impuestos (para importar la factura sin capturarla a mano). */
+  const conceptosNodo=children(root,ns,'Conceptos')[0];
+  const conceptos=conceptosNodo?children(conceptosNodo,ns,'Concepto').map(c=>({descripcion:attr(c,'Descripcion'),cantidad:attr(c,'Cantidad'),importe:attr(c,'Importe'),claveProdServ:attr(c,'ClaveProdServ')})):[];
+  const impuestosNodo=children(root,ns,'Impuestos')[0];
+  const traslados=impuestosNodo?children(children(impuestosNodo,ns,'Traslados')[0]||{childNodes:[]},ns,'Traslado'):[];
+  const iva=traslados.filter(t=>attr(t,'Impuesto')==='002').reduce((a,t)=>a+Number(attr(t,'Importe')||0),0);
   return {
     version,uuid:uuid(required(timbre,'UUID')),serie:attr(root,'Serie'),folio:attr(root,'Folio'),
+    metodoPago:attr(root,'MetodoPago'),formaPago:attr(root,'FormaPago'),usoCfdi:attr(receptor,'UsoCFDI'),
+    conceptos,descripcion:conceptos.map(c=>c.descripcion).filter(Boolean).join(' | '),
+    iva:impuestosNodo?(traslados.length?Math.round(iva*100)/100:Number(attr(impuestosNodo,'TotalImpuestosTrasladados')||0)):0,
+    retenciones:impuestosNodo?Number(attr(impuestosNodo,'TotalImpuestosRetenidos')||0):0,
     emisorRfc:rfc(required(emisor,'Rfc')),emisorNombre:attr(emisor,'Nombre'),
     receptorRfc:rfc(required(receptor,'Rfc')),receptorNombre:attr(receptor,'Nombre'),
     subtotal:decimal(root,'SubTotal'),descuento:attr(root,'Descuento')?decimal(root,'Descuento'):'0',
