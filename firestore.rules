@@ -143,6 +143,13 @@ service cloud.firestore {
              'intranetFolio','intranetFecha','intranetEstatus','intranetDirector','seguimiento','seguimientoFecha','cotizacionFolio','cotizacionId']));
       allow delete: if esAdmin() && (!('cfdiArchiveLocked' in resource.data) || resource.data.cfdiArchiveLocked != true) && conCopia('facturas', id);
     }
+    /* Corte semanal de facturación: lo arma el servidor; el director solo lo marca como enviado. */
+    match /cortesFacturacion/{id} {
+      allow read: if esAdmin();
+      allow update: if esAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado','enviadaEn','enviadaPor','notas','facturas','facturaIds','subtotal','total'])
+        && request.resource.data.estado in ['Por enviar','Enviada'];
+      allow create, delete: if false;
+    }
     match /pagos/{id}             { allow read, create, update: if esAdmin(); allow delete: if false; }
     match /pagosProveedores/{id}  { allow read, create, update: if esAdmin(); allow delete: if esAdmin() && conCopia('pagosProveedores', id); }
     match /presupuestos/{id}      { allow read, create, update: if esAdmin(); allow delete: if esAdmin() && conCopia('presupuestos', id); }

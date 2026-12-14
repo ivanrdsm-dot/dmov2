@@ -26,6 +26,9 @@ import {
 } from "lucide-react";
 import { KM_DIA, COMIDA, HOTEL, ADIC, AYUD, diasRuta, calcViaticos, calcFlota, genTrackingId, hashPin, buildEstadoResultados, generarAnalisisCFO, PL_ORDEN_DIRECTOS, PLANES, planPorNumero, etiquetaPlan, normalizarPlan, planDeFactura, planearNormalizacionPlanes, etapaFactura, ETAPAS_FACTURA, facturasLigadas, buscarCotizaciones, rangoPeriodo, etiquetaPeriodo, filasPorPeriodo, ingresosPorColumna, pctGuardado, kpisCierre, resumenEstimados, conciliarIngresos, conciliarCxC, coincideAlias, fechaLocalISO, mismaEmpresa, clienteIdCorrecto, catalogoPlanes, setCatalogoPlanes, fusionarCatalogoPlanes } from "./domain";
 import CfdiArchive from "./CfdiArchive.jsx";
+import PorFacturar from "./PorFacturar.jsx";
+import { porFacturar, DIAS_ALERTA } from "./functions/lib/porFacturar.js";
+import ImportarCfdi from "./ImportarCfdi.jsx";
 import { crearServiciosStore } from "./serviciosStore.js";
 import AvisoPrivacidad, { useAvisoAutorizado } from "./AvisoPrivacidad.jsx";
 import { VERSION_AVISO_OFICINA } from "./functions/lib/avisoPrivacidad.js";
@@ -2161,6 +2164,14 @@ function buildSolicitudWs(factura){
 }
 
 // Descarga una sola factura como XLSX individual
+/* RFC conocido del cliente de una factura (capturado, o del catálogo de clientes). */
+function rfcDeFactura(f){
+  if(f.rfc||f.rfcReceptor) return String(f.rfc||f.rfcReceptor);
+  const e=String(f.empresa||"").toLowerCase().trim();
+  const m=(f._clienteId&&CLIENTE_PLANES.find(cp=>cp.id===f._clienteId))||CLIENTE_PLANES.find(cp=>String(cp.empresa||"").toLowerCase().trim()===e);
+  return m?.rfc||"";
+}
+
 async function downloadSolicitudFacturaXLSX(factura){
   await ensureOfficeLibs();
   let result;
@@ -4120,7 +4131,7 @@ function PortalFinanciero({facts=[],viat=[],clientes=[],setView}){
 }
 
 /* INICIO · "¿Qué falta hoy?" en palabras simples, con un botón para cada cosa. */
-function QueFaltaHoy({setView,alertasAbiertas=0}){
+function QueFaltaHoy({setView,alertasAbiertas=0,facts=null}){
   const [d,setD]=useState(null);
   // "Hoy" cambia solo a medianoche aunque la pantalla se quede abierta.
   const [hoy,setHoy]=useState(()=>fechaLocalISO());
@@ -4131,19 +4142,20 @@ function QueFaltaHoy({setView,alertasAbiertas=0}){
     const u1=onSnapshot(query(collection(db,"solicitudes"),where("estado","in",["Nueva","En revisión"]),limit(300)),x=>{out.sol=x.docs.map(y=>y.data());listo();},()=>{out.sol=[];listo();});
     const u2=onSnapshot(query(collection(db,"cotizaciones_logistica"),where("estado","in",["Propuesta","Aprobada","Enviada"]),limit(300)),x=>{out.cot=x.docs.map(y=>y.data());listo();},()=>{out.cot=[];listo();});
     const u3=suscribirServiciosDelDia(db,hoy,xs=>{out.srv=xs;listo();},()=>{out.srv=[];listo();});
-    const u4=onSnapshot(query(collection(db,"servicios"),where("estado","in",["Entregada","Cerrada","Conciliada"]),limit(300)),x=>{out.fac=x.docs.map(y=>y.data()).filter(y=>!y.facturaId);listo();},()=>{out.fac=[];listo();});
+    const u4=onSnapshot(query(collection(db,"servicios"),where("estado","in",["Entregada","Cerrada","Conciliada"]),limit(300)),x=>{out.fac=x.docs.map(y=>({id:y.id,...y.data()}));listo();},()=>{out.fac=[];listo();});
     return()=>{u1();u2();u3();u4();};
   },[hoy]);
   if(!d||!FF_SERVICIOS) return null;
   const sinResp=(d.sol||[]).filter(x=>!x.primeraRespuestaEn).length;
   const porAprobar=(d.cot||[]).filter(x=>x.estado==="Propuesta").length, porEnviar=(d.cot||[]).filter(x=>x.estado==="Aprobada").length, esperando=(d.cot||[]).filter(x=>x.estado==="Enviada").length;
+  const pf=porFacturar(d.fac||[],facts||[],hoy), nFac=pf.listos.length+pf.faltaCotizacion.length, nAtr=pf.atrasados.length;
   const hoySrv=(d.srv||[]).filter(x=>x.estado!=="Cancelada"), sinChofer=hoySrv.filter(x=>["Solicitud","Cotizada","Confirmada"].includes(x.estado)).length;
   const tarjetas=[
     {n:sinResp,t:sinResp===1?"pedido por contestar":"pedidos por contestar",v:"solicitudes",c:sinResp?ROSE:GREEN},
     {n:porAprobar+porEnviar,t:(porAprobar+porEnviar===1?"cotización":"cotizaciones")+(porAprobar?" por aprobar":porEnviar?" por enviar":" por aprobar"),sub:[porAprobar&&porAprobar+" por aprobar",porEnviar&&porEnviar+" por enviar",esperando&&esperando+" esperando al cliente"].filter(Boolean).join(" · "),v:"cotizaciones",c:porAprobar+porEnviar?AMBER:GREEN},
     {n:hoySrv.length,t:hoySrv.length===1?"servicio para hoy":"servicios para hoy",sub:sinChofer?sinChofer+" todavía sin chofer":"",v:"servicios",c:sinChofer?ROSE:hoySrv.length?BLUE:GREEN},
     {n:alertasAbiertas,t:alertasAbiertas===1?"alerta sin atender":"alertas sin atender",v:"alertas",c:alertasAbiertas?ROSE:GREEN},
-    {n:(d.fac||[]).length,t:(d.fac||[]).length===1?"servicio entregado sin factura":"servicios entregados sin factura",sub:(d.fac||[]).length?"Pídela desde el servicio":"",v:"reportesOperacion",c:(d.fac||[]).length?AMBER:GREEN},
+    {n:nFac,t:nFac===1?"servicio terminado sin factura":"servicios terminados sin factura",sub:nAtr?nAtr+" con más de "+DIAS_ALERTA+" días":nFac?(facts?"Facturación → Por facturar":"Iván los pide a Katia"):"",v:facts?"facturas":"reportesOperacion",c:nAtr?ROSE:nFac?AMBER:GREEN},
   ];
   const todoBien=tarjetas.every(x=>!x.n);
   return(
@@ -4282,7 +4294,7 @@ function Dashboard({setView,cots,facts,rutas,entregas,viat=[],clientes=[],prospe
         <h1 style={{fontFamily:DISP,fontWeight:900,fontSize:28,color:TEXT,letterSpacing:"-0.03em"}}>Inicio</h1>
         <p style={{color:MUTED,fontSize:13,marginTop:3}}>{new Date().toLocaleDateString("es-MX",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</p>
       </div>
-      <QueFaltaHoy setView={setView} alertasAbiertas={alertasItems.filter(a=>!a.atendida).length}/>
+      <QueFaltaHoy setView={setView} alertasAbiertas={alertasItems.filter(a=>!a.atendida).length} facts={rol==="admin"?facts:null}/>
 
       {/* ── BANNER P&L REAL (conciliado con balanzas) ── */}
       {isAdmin&&(
@@ -7413,11 +7425,13 @@ function Facturas({rol="admin"}){
       </div>
 
       <div style={{display:"flex",gap:4,marginBottom:14,flexWrap:"wrap"}}>
-        {[["registros","Registros"],...(isAdmin?[["cartera","Cartera vencida"],["proyecciones","Proyecciones"]]:[])].map(([k,l])=>(
+        {[["registros","Registros"],...(isAdmin?[["porFacturar","Por facturar"],["importarCfdi","Importar CFDI"],["cartera","Cartera vencida"],["proyecciones","Proyecciones"]]:[])].map(([k,l])=>(
           <button key={k} onClick={()=>setTab(k)} className="btn" style={{padding:"7px 18px",borderRadius:10,border:"1.5px solid "+(tab===k?A:BD2),background:tab===k?A+"10":"#fff",color:tab===k?A:MUTED,fontWeight:tab===k?700:500,fontSize:13,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
 
+      {tab==="porFacturar"&&isAdmin&&<PorFacturar db={db} app={fbApp} facturas={items} uid={auth.currentUser?.uid} descargar={downloadTodasSolicitudesXLSX} avisar={showT}/>}
+      {tab==="importarCfdi"&&isAdmin&&<ImportarCfdi db={db} facturas={items} rfcDe={rfcDeFactura} avisar={showT}/>}
       {tab==="cartera"&&(()=>{
         const hoyMs = Date.now();
         const cart = items.filter(f=>facturaVencida(f,hoyMs))

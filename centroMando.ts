@@ -9,6 +9,7 @@
    Lógica pura: sin Firebase. Probada en centroMando.test.js.
    ═══════════════════════════════════════════════════════════════════════════ */
 import { vigenteEn, terminoAntesDe, etiquetaViaje } from "./functions/lib/fechasServicio.js";
+import { porFacturar, avisoPorFacturar } from "./functions/lib/porFacturar.js";
 import { estadoSenal, type Senal } from "./despacho.ts";
 import { antiguedadPendientes, cancelada, type Factura } from "./finanzas.ts";
 import { ventasPorMes, gastosPorMes, puntoEquilibrio, oficinaYFinanciero, cierreParaMes, NOMBRE_TIPO, type Gasto } from "./informeSocios.ts";
@@ -154,9 +155,9 @@ const ALERTAS_CHOFER: Record<string, { titulo: string; nivel: "rojo" | "ambar" }
 const conNombre = (a: Doc) => { const m = t(a.msg || a.message), q = t(a.choferNombre); return q && !m.toLowerCase().includes(q.toLowerCase().split(" ")[0]) ? (m ? `${q}: ${m}` : q) : m; };
 const RUTA_ABIERTA = new Set(["Asignada", "En ruta", "En curso", "Programada", "Solicitud"]);
 
-export function cosasRaras({ vivos, oficina, dinero, servicios, cotizaciones, solicitudes, alertasDirector, alertas, oficinaHoy, hoy, ahoraMs }:
+export function cosasRaras({ vivos, oficina, dinero, servicios, cotizaciones, solicitudes, alertasDirector, alertas, oficinaHoy, facturas, hoy, ahoraMs }:
   { vivos: ChoferVivo[]; oficina: PersonaOficina[]; dinero: Dinero | null; servicios: Doc[]; cotizaciones: Doc[]; solicitudes: Doc[];
-    alertasDirector: Doc[]; alertas: Doc[]; oficinaHoy: Doc[]; hoy: string; ahoraMs: number }): Rara[] {
+    alertasDirector: Doc[]; alertas: Doc[]; oficinaHoy: Doc[]; facturas?: Doc[]; hoy: string; ahoraMs: number }): Rara[] {
   const r: Rara[] = [], hora = horaCDMX(ahoraMs), habil = new Date(hoy + "T12:00:00Z").getUTCDay() % 6 !== 0;
   /* Choferes */
   for(const c of vivos){
@@ -184,6 +185,8 @@ export function cosasRaras({ vivos, oficina, dinero, servicios, cotizaciones, so
   const sinCotizar = (servicios || []).filter(s => t(s.estado) === "Entregada" && !t(s.cotizacionId) && t(s.fechaServicio).slice(0, 7) === hoy.slice(0, 7));
   if(sinCotizar.length) r.push({ nivel: "ambar", grupo: "Dinero", titulo: `${sinCotizar.length} servicio${sinCotizar.length > 1 ? "s" : ""} entregado${sinCotizar.length > 1 ? "s" : ""} sin cotización`,
     detalle: "Sin cotización no se cobra: " + sinCotizar.slice(0, 6).map(s => t(s.folio)).join(", "), ir: "servicios" });
+  const sinFactura = avisoPorFacturar(porFacturar(servicios || [], facturas || [], hoy));
+  if(sinFactura) r.push({ nivel: "rojo", grupo: "Dinero", titulo: sinFactura.titulo, detalle: sinFactura.detalle, ir: "facturas" });
   const porAprobar = (cotizaciones || []).filter(q => t(q.estado) === "Propuesta" && (ahoraMs - (ms(q.creadoEn) || ahoraMs)) > 12 * 3600000);
   if(porAprobar.length) r.push({ nivel: "ambar", grupo: "Dinero", titulo: `${porAprobar.length} cotizaci${porAprobar.length > 1 ? "ones" : "ón"} esperando tu precio`,
     detalle: porAprobar.slice(0, 6).map(q => `${t(q.folio)} ${t(q.empresa)}`).join(" · "), ir: "cotizaciones" });
