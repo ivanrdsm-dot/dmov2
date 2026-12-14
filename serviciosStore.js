@@ -5,6 +5,9 @@ import {
   collection, doc, onSnapshot, query, orderBy, limit, runTransaction, writeBatch, serverTimestamp, getDocs,
 } from "firebase/firestore";
 import { folioServicio, diffServicio, resumenRuta } from "./servicios.ts";
+import { camposFechas } from "./functions/lib/fechasServicio.js";
+/* Fechas: fin del viaje y cada día del rango (para que aparezca en la operación todos los días). */
+const conFechas = (cuerpo, antes = {}) => ("fechaServicio" in cuerpo || "fechaFin" in cuerpo || "foraneo" in cuerpo) ? { ...cuerpo, ...camposFechas({ ...antes, ...cuerpo }) } : cuerpo;
 import { billingFields } from "./billing.js";
 import { planDeFactura } from "./domain.ts";
 const MESES_FAC = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
@@ -64,7 +67,7 @@ export function crearServiciosStore(db){
       const anio = new Date().getFullYear();
       const refContador = doc(db, "contadores", "servicios-" + anio);
       const refServicio = doc(col);
-      const cuerpo = sinDinero(limpio(datos));
+      const cuerpo = conFechas(sinDinero(limpio(datos)));
       /* Los montos (precio de una cotización aceptada o precio propuesto) solo los guarda el director, aparte. */
       const dinero = usuario.rol === "admin" ? conDinero(datos) : {};
       const conPrecio = Number(dinero.precio) > 0;
@@ -91,8 +94,9 @@ export function crearServiciosStore(db){
       return { id: refServicio.id, folio };
     },
     async actualizar(usuario, antes, datos){
-      const cuerpo = sinDinero(limpio(datos));   // los montos se cambian aparte (aprobarPrecio), nunca en el servicio
-      const cambios = diffServicio(sinDinero(limpio(antes)), { ...sinDinero(limpio(antes)), ...cuerpo });
+      const capturado = sinDinero(limpio(datos));   // los montos se cambian aparte (aprobarPrecio), nunca en el servicio
+      const cambios = diffServicio(sinDinero(limpio(antes)), { ...sinDinero(limpio(antes)), ...capturado });
+      const cuerpo = conFechas(capturado, antes);   // + fin del viaje y días del rango (derivados de lo capturado)
       /* Precio propuesto: solo el director lo cambia, y se guarda aparte (el precio aprobado va por aprobarPrecio). */
       const prop = usuario.rol === "admin" && datos?.precioPropuesto !== undefined && datos.precioPropuesto !== "" && Number(datos.precioPropuesto) !== Number(antes.precioPropuesto) ? Number(datos.precioPropuesto) : null;
       if(cambios.length === 0 && prop === null) return 0;

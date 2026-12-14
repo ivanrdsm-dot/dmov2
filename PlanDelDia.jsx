@@ -3,6 +3,8 @@
    "Asignar ruta" abre la hoja con ESE chofer ya elegido; "Repetir su última ruta" la copia de un toque.
    Al mandarla se regresa solo al plan. Después de entrar, AvisoPlan sigue avisando arriba si algo falta.
    Lógica en planDia.ts. */
+import { suscribirServiciosDelDia } from "./serviciosDelDia.js";
+import { terminoAntesDe, rangoServicio } from "./functions/lib/fechasServicio.js";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where, limit } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
@@ -36,7 +38,7 @@ export function usePlanDelDia(db){
     const docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
     const us = [
       onSnapshot(query(collection(db, "choferes"), limit(300)), s => setChoferes(docs(s)), () => setChoferes([])),
-      onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", dia), limit(300)), s => setDelDia(docs(s)), () => {}),
+      suscribirServiciosDelDia(db, dia, setDelDia),
       onSnapshot(query(collection(db, "servicios"), where("estado", "==", "En ruta"), limit(200)), s => setEnRuta(docs(s)), () => {}),
       onSnapshot(query(collection(db, "servicios"), where("estado", "==", "Asignada"), limit(200)), s => setAsignadas(docs(s)), () => {}),
       onSnapshot(query(collection(db, "dia_sin_ruta"), where("fecha", "==", dia), limit(300)), s => setSinRuta(docs(s)), () => {}),
@@ -45,7 +47,7 @@ export function usePlanDelDia(db){
   }, [db, dia]);
   const p = useMemo(() => planDelDia({ choferes: choferes || [], servicios: [...delDia, ...enRuta], sinRuta, dia, ahoraMs }), [choferes, delDia, enRuta, sinRuta, dia, ahoraMs]);
   /* Rutas de días pasados que siguen abiertas: el chofer no las terminó o nunca salió. */
-  const atrasadas = useMemo(() => [...enRuta, ...asignadas].filter(s => s.fechaServicio && s.fechaServicio < dia && !s.historico && !s.eliminado)
+  const atrasadas = useMemo(() => [...enRuta, ...asignadas].filter(s => terminoAntesDe(s, dia) && !s.historico && !s.eliminado)
     .filter((s, i, xs) => xs.findIndex(x => x.id === s.id) === i).sort((a, b) => String(a.fechaServicio).localeCompare(String(b.fechaServicio))), [enRuta, asignadas, dia]);
   return { dia, choferes, plan: p, atrasadas, cargando: choferes === null };
 }
@@ -93,7 +95,7 @@ function Atrasadas({ lista }){
     {lista.map(s => <div key={s.id} style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 14, padding: "8px 0", borderTop: "1px solid " + LINEA }}>
       <b style={{ fontVariantNumeric: "tabular-nums" }}>{s.folio || s.id}</b>
       <span>{s.choferNombre || "Sin chofer"}</span>
-      <span style={{ color: GRIS }}>· del {fechaCorta(s.fechaServicio)} · {s.estado === "Asignada" ? "nunca salió" : "sigue en ruta"}</span>
+      <span style={{ color: GRIS }}>· del {rangoServicio(s) || fechaCorta(s.fechaServicio)} · {s.estado === "Asignada" ? "nunca salió" : "sigue en ruta"}</span>
     </div>)}
   </div>;
 }

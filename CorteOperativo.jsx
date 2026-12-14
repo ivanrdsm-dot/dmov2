@@ -3,6 +3,7 @@
    - Indicadores (solo el director): definiciones a la vista, base de cada número, tendencia mensual,
      periodo equivalente y "tiempo fuera del rango esperado" con los registros que lo explican.
    Tarjetas (sin tablas que se salgan de la pantalla del celular). Lógica en corteOperativo.ts. */
+import { suscribirServiciosDelDia } from "./serviciosDelDia.js";
 import { useEffect, useMemo, useState } from "react";
 import { collection, getDocs, onSnapshot, query, where, limit } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
@@ -64,7 +65,7 @@ function Corte({ db, app, esAdmin }){
     const us = [
       onSnapshot(query(collection(db, "choferes"), limit(300)), s => setChoferes(docs(s)), () => setChoferes([])),
       onSnapshot(query(collection(db, "jornadas"), where("fecha", "==", dia), limit(300)), s => setJornadas(docs(s)), () => setJornadas([])),
-      onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", dia), limit(300)), s => setDelDia(docs(s)), () => setDelDia([])),
+      suscribirServiciosDelDia(db, dia, setDelDia, () => setDelDia([])),
       onSnapshot(query(collection(db, "servicios"), where("estado", "==", "En ruta"), limit(200)), s => setEnRuta(docs(s)), () => setEnRuta([])),
       onSnapshot(query(collection(db, "dia_sin_ruta"), where("fecha", "==", dia), limit(300)), s => setSinRuta(docs(s)), () => setSinRuta([])),
       onSnapshot(query(collection(db, "servicios"), where("estado", "==", "Asignada"), limit(300)), s => setAsignadas(docs(s)), () => setAsignadas([])),

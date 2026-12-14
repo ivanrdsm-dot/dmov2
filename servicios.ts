@@ -7,6 +7,7 @@
    - El precio aprobado solo lo fija un admin (además lo exigen las reglas de Firestore).
    Lógica pura: sin Firebase, sin DOM. Probada en servicios.test.js.
    ═══════════════════════════════════════════════════════════════════════════ */
+import { vigenteEn, errorRangoFechas } from "./functions/lib/fechasServicio.js";
 
 export const ESTADOS_SERVICIO = [
   "Solicitud", "Cotizada", "Confirmada", "Asignada", "En ruta",
@@ -28,7 +29,9 @@ export interface Servicio {
   recibidaEn?: string;            // "YYYY-MM-DDTHH:mm" — cuándo llegó la solicitud
   empresa?: string; clienteId?: string; plan?: string; centroCostos?: string;
   solicitante?: string; solicitanteContacto?: string;
-  fechaServicio?: string;         // "YYYY-MM-DD"
+  fechaServicio?: string;         // "YYYY-MM-DD" · día de salida
+  fechaFin?: string;              // "YYYY-MM-DD" · último día (viaje foráneo de varios días); local = fechaServicio
+  diasServicio?: string[];        // cada día del rango (para buscar por día en Firestore)
   horaServicio?: string;
   origenes?: PuntoServicio[];
   destinos?: PuntoServicio[];
@@ -70,6 +73,7 @@ export function validarServicio(s: Servicio): { ok: boolean; errores: string[]; 
   if(_puntosConDireccion(s.destinos).length === 0) errores.push("Al menos un destino con dirección");
 
   if(!/^\d{4}-\d{2}-\d{2}$/.test(_txt(s.fechaServicio))) pendientes.push("Fecha del servicio");
+  else if(s.foraneo === true && errorRangoFechas(_txt(s.fechaServicio), _txt(s.fechaFin))) errores.push(errorRangoFechas(_txt(s.fechaServicio), _txt(s.fechaFin)));
   if(!_txt(s.mercancia)) pendientes.push("Tipo de mercancía");
   if(!(_num(s.cajas) > 0 || _num(s.tarimas) > 0 || _num(s.pesoKg) > 0 || _num(s.volumenM3) > 0)) pendientes.push("Cantidad: cajas, tarimas, peso o volumen");
   if(!_txt(s.solicitanteContacto)) pendientes.push("Correo o teléfono de quien solicita");
@@ -129,7 +133,7 @@ export interface CambioCampo { campo: string; antes: unknown; despues: unknown; 
 
 /** Diferencias campo a campo para la bitácora (compara por JSON; ignora campos internos). */
 export function diffServicio(antes: Servicio, despues: Servicio): CambioCampo[] {
-  const ignorar = new Set(["id", "estadoTs", "creadoEn", "creadoPor", "creadoPorNombre", "actualizadoEn", "folio", "estado"]);
+  const ignorar = new Set(["id", "estadoTs", "creadoEn", "creadoPor", "creadoPorNombre", "actualizadoEn", "folio", "estado", "diasServicio"]);
   const claves = new Set([...Object.keys(antes ?? {}), ...Object.keys(despues ?? {})]);
   const out: CambioCampo[] = [];
   for(const k of claves){
@@ -170,7 +174,7 @@ export function kpisServicios(lista: Servicio[], ahoraMs: number, hoyISO: string
       if(Number.isFinite(ini) && ahoraMs - ini > limite) sinCotizarVencidas++;
     }
     const i = ESTADOS_SERVICIO.indexOf(e as EstadoLineal);
-    if(e !== "Cancelada" && s.fechaServicio === hoyISO && i < ESTADOS_SERVICIO.indexOf("Entregada")) paraHoy++;
+    if(e !== "Cancelada" && vigenteEn(s, hoyISO) && i < ESTADOS_SERVICIO.indexOf("Entregada")) paraHoy++;
     if(e === "Cerrada" || e === "Conciliada") porFacturar++;
     if(!cerrado && validarServicio(s).pendientes.length > 0) conPendientes++;
     const m = minutosACotizacion(s);

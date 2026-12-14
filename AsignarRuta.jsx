@@ -4,6 +4,7 @@
    en el mapa), crea el servicio con folio, arma la ruta en el servidor (oficinaPrepararRuta,
    que ordena por cercanía) y lo pasa a "Asignada" dejando en la bitácora lo que falta
    (cotización, precio): nada se inventa. Al chofer le aparece solo en su celular. */
+import { suscribirServiciosDelDia } from "./serviciosDelDia.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, onSnapshot, query, where, limit, getDocs, orderBy } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
@@ -121,12 +122,10 @@ export default function AsignarRuta({ db, app, usuario, mapboxToken, onVer, inic
     return () => us.forEach(u => u());
   }, [db, !!choferesListos]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if(choferesListos){ setChoferes(choferesListos); setCargado(x => x.choferes ? x : { ...x, choferes: true }); } }, [choferesListos]);
-  useEffect(() => onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", fecha), limit(200)),
-    s => setDelDia(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.choferId)), () => setDelDia([])), [db, fecha]);
+  useEffect(() => suscribirServiciosDelDia(db, fecha, xs => setDelDia(xs.filter(x => x.choferId)), () => setDelDia([]), 200), [db, fecha]);
 
   useEffect(() => { setDiaLista(fecha); }, [fecha]);
-  useEffect(() => onSnapshot(query(collection(db, "servicios"), where("fechaServicio", "==", diaLista), limit(200)),
-    s => setLista(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.choferId && !x.eliminado)), () => setLista([])), [db, diaLista]);
+  useEffect(() => suscribirServiciosDelDia(db, diaLista, xs => setLista(xs.filter(x => x.choferId && !x.eliminado)), () => setLista([]), 200), [db, diaLista]);
 
   /* ↺ Repetir: copia al formulario una ruta ya hecha (mismas paradas, cliente, chofer y camioneta) para hoy. Nada se manda hasta tocar "Mandar". */
   const repetir = async s => {

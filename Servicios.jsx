@@ -9,6 +9,7 @@ import {
   validarServicio, evaluarCambioEstado, kpisServicios, resumenRuta, minutosACotizacion,
 } from "./servicios.ts";
 import { recomendarUnidades } from "./dimensionamiento.ts";
+import { errorRangoFechas, diasDelServicio, finServicio, finConfirmado } from "./functions/lib/fechasServicio.js";
 import { proveedorHabilitado, puntoListoParaRuta } from "./catalogos.ts";
 import { CONCEPTOS_COSTO, validarCosto, totalCostos, margenServicio } from "./costos.ts";
 import { etapasServicio, enQueVa } from "./seguimientoServicio.ts";
@@ -154,7 +155,18 @@ function Formulario({ inicial, clientes, choferes, unidades, puntos = [], provee
       <Puntos titulo="¿Dónde se entrega?" puntos={f.destinos} catalogo={puntos} onChange={x => setF(y => ({ ...y, destinos: x }))}/>
       <Seccion titulo="¿Cuándo y qué se mueve?">
         <div style={rejilla}>
-          <Campo label="Fecha del servicio" type="date" value={f.fechaServicio} onChange={s("fechaServicio")}/>
+          {/* Viaje foráneo de varios días (ej. Los Cabos): Del … al … · aparece en la operación cada día del viaje. */}
+          <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10, fontSize: 15, fontWeight: 600, cursor: "pointer", minHeight: 44 }}>
+            <input type="checkbox" checked={f.foraneo === true} style={{ width: 22, height: 22, accentColor: BLUE }}
+              onChange={e => { const si = e.target.checked; setF(x => ({ ...x, foraneo: si, fechaFin: si ? (x.fechaFin && x.fechaFin !== x.fechaServicio ? x.fechaFin : x.regresoEstimado || "") : x.fechaServicio })); }}/>
+            Viaje foráneo de varios días
+          </label>
+          {f.foraneo === true ? <>
+            <Campo label="Del (día que sale)" type="date" value={f.fechaServicio} onChange={s("fechaServicio")}/>
+            <div><Campo label="Al (día que regresa)" type="date" value={f.fechaFin || ""} min={f.fechaServicio || undefined} onChange={s("fechaFin")}/>
+              {errorRangoFechas(f.fechaServicio, f.fechaFin) ? <div style={{ fontSize: 12, color: ROSE, fontWeight: 700, marginTop: 4 }}>{errorRangoFechas(f.fechaServicio, f.fechaFin)}</div>
+                : f.fechaServicio && f.fechaFin > f.fechaServicio && <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>{diasDelServicio({ ...f, foraneo: true }).length} días · se verá en la operación cada día del viaje</div>}</div>
+          </> : <Campo label="Fecha del servicio" type="date" value={f.fechaServicio} onChange={s("fechaServicio")}/>}
           <Campo label="Hora o ventana" value={f.horaServicio} onChange={s("horaServicio")} placeholder="8:00 a 10:00"/>
           <Campo label="Tipo de mercancía" value={f.mercancia} onChange={s("mercancia")}/>
           <Campo label="Cajas" inputMode="numeric" value={f.cajas} onChange={s("cajas")}/>
@@ -328,7 +340,7 @@ function Detalle({ s, store, usuario, unidades, choferesApp = [], despacho = nul
       <Seguimiento s={s}/>
       <Seccion titulo="Solicitud">
         <div style={rejilla}>{dato("Solicita", s.solicitante)}{dato("Contacto", s.solicitanteContacto)}{dato("Plan o centro de costos", [s.plan, s.centroCostos].filter(Boolean).join(" · "))}
-          {dato("Fecha del servicio", [s.fechaServicio, s.horaServicio].filter(Boolean).join(" · "))}{dato("Mercancía", s.mercancia)}
+          {dato("Fecha del servicio", [finServicio(s) > s.fechaServicio ? `Del ${s.fechaServicio} al ${finServicio(s)}${finConfirmado(s) ? "" : " (regreso estimado)"}` : s.fechaServicio, s.horaServicio].filter(Boolean).join(" · "))}{dato("Mercancía", s.mercancia)}
           {dato("Cantidad", [s.cajas && s.cajas + " cajas", s.tarimas && s.tarimas + " tarimas", s.pesoKg && s.pesoKg + " kg", s.volumenM3 && s.volumenM3 + " m³"].filter(Boolean).join(" · "))}</div>
         <div style={{ marginTop: 12 }}><span style={etiqueta}>Orígenes</span>{(s.origenes || []).filter(p => p.direccion).map(punto)}</div>
         <div style={{ marginTop: 8 }}><span style={etiqueta}>Destinos</span>{(s.destinos || []).filter(p => p.direccion).map(punto)}</div>
@@ -455,7 +467,7 @@ export default function Servicios({ store, usuario, clientes = [], choferes = []
                 <td style={{ padding: "10px 12px" }}>{s.recibidaEn?.replace("T", " ")}<div style={{ fontSize: 11, color: MUTED }}>{s.canal}</div></td>
                 <td style={{ padding: "10px 12px" }}>{s.empresa}<div style={{ fontSize: 11, color: MUTED }}>{s.solicitante}</div></td>
                 <td style={{ padding: "10px 12px" }}>{resumenRuta(s)}</td>
-                <td style={{ padding: "10px 12px" }}>{s.fechaServicio || <span style={{ color: AMBER, fontWeight: 700 }}>PENDIENTE</span>}</td>
+                <td style={{ padding: "10px 12px" }}>{s.fechaServicio || <span style={{ color: AMBER, fontWeight: 700 }}>PENDIENTE</span>}{finServicio(s) > s.fechaServicio && <div style={{ fontSize: 11, color: MUTED }}>al {finServicio(s)}</div>}</td>
                 <td style={{ padding: "10px 12px" }}>{s.unidadPlaca || "—"}<div style={{ fontSize: 11, color: MUTED }}>{s.choferNombre || s.proveedor || ""}</div></td>
                 <td style={{ padding: "10px 12px", fontFamily: MONO }}>{s.precio ? dinero(s.precio) : <span style={{ color: MUTED }}>{s.precioPropuesto ? dinero(s.precioPropuesto) + " prop." : "—"}</span>}</td>
                 <td style={{ padding: "10px 12px" }}><Chip color={COLOR_ESTADO[s.estado] || MUTED}>{s.estado}</Chip>{pend > 0 && <div style={{ fontSize: 10, color: AMBER, fontWeight: 700, marginTop: 3 }}>{pend} pendiente(s)</div>}

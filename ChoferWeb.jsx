@@ -6,6 +6,7 @@
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorKmSalida, errorKmEntrada, rutaVigente } from "./functions/lib/jornadaReglas.js";
+import { etiquetaViaje } from "./functions/lib/fechasServicio.js";
 import { createPortal } from "react-dom";
 import { Camera, MapPin, Check, Truck, Gauge, Fuel, Flag, TriangleAlert, WifiOff, User, Users, Phone, Navigation, Map as Mapa, Package, Moon, Sun, Receipt, Plus,
   FileText, Bell, RefreshCw, Eye, EyeOff, Building2, CircleCheck, ScanFace, Siren, ThumbsUp, Route, UtensilsCrossed, Hotel, Wrench, File as Archivo, Ban } from "lucide-react";
@@ -761,7 +762,7 @@ function Servicio({ db, chofer, servicio, jornadaAbierta, llamar, subir, mandarA
         <div><div className="dm-et" style={{ margin: 0 }}>Tu ruta</div><h2 className="dm-titulo">{servicio.empresa || "Ruta"}</h2></div>
         <span className="dm-chip" style={{ background: enRuta ? "#e0f2fe" : "#fff7ed", color: enRuta ? "#0369a1" : "#c2410c" }}>{enRuta ? "En camino" : "Por salir"}</span>
       </div>
-      <p className="dm-sub">{[servicio.horaServicio && "Sale " + servicio.horaServicio, servicio.unidadPlaca && "Unidad " + servicio.unidadPlaca, servicio.folio].filter(Boolean).join(" · ")}</p>
+      <p className="dm-sub">{[etiquetaViaje(servicio, fechaCDMX()), servicio.horaServicio && "Sale " + servicio.horaServicio, servicio.unidadPlaca && "Unidad " + servicio.unidadPlaca, servicio.folio].filter(Boolean).join(" · ")}</p>
       {(servicio.indicaciones || servicio.notas) && <div className="dm-ind"><b>Indicaciones:</b> {servicio.indicaciones || servicio.notas}</div>}
       {paradas.length > 0 && <><div className="dm-barra"><i style={{ width: pct + "%" }}/></div>
         <div style={{ fontSize: 13, fontWeight: 600, color: GRIS }}>{hechas} de {paradas.length} paradas listas</div></>}

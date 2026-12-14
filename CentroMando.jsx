@@ -2,6 +2,7 @@
    choferes en vivo en el mapa, la oficina en vivo (Ilse), el dinero del mes contra el punto de equilibrio,
    los gastos y las "cosas raras". Lo operativo se actualiza solo (en vivo); el dinero cada 10 minutos.
    La lógica vive en centroMando.ts (probada en centroMando.test.js). Link directo: /c5 */
+import { vigenteEn } from "./functions/lib/fechasServicio.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, onSnapshot, query, where, orderBy, limit, getDocs, Timestamp } from "firebase/firestore";
 import { choferesEnVivo, oficinaEnVivo, dineroDelMes, cosasRaras, diaCDMX, fmt, dur } from "./centroMando.ts";
@@ -170,7 +171,7 @@ export default function CentroMando({ db, irA }){
   const raras = useMemo(() => cosasRaras({ vivos, oficina, dinero, servicios: vivo.servicios, cotizaciones: vivo.cotizaciones, solicitudes: vivo.solicitudes,
     alertasDirector: vivo.ad, alertas: vivo.al, oficinaHoy: vivo.oficina, hoy, ahoraMs }), [vivos, oficina, dinero, vivo, hoy, ahoraMs]);
 
-  const rutasHoy = vivo.servicios.filter(s => s.fechaServicio === hoy && s.estado !== "Cancelada");
+  const rutasHoy = vivo.servicios.filter(s => vigenteEn(s, hoy) && s.estado !== "Cancelada");
   const entregadas = rutasHoy.filter(s => s.estado === "Entregada").length;
   const transmitiendo = vivos.filter(v => v.senal === "en vivo" || v.senal === "con retraso").length;
   const rojas = raras.filter(r => r.nivel === "rojo").length;
@@ -248,7 +249,7 @@ export default function CentroMando({ db, irA }){
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.nombre}</span></div>
               <div style={{ fontSize: 12, color: c, fontWeight: 700, ...NUM }}>{v.senal}{v.minutos != null && v.senal !== "en vivo" ? ` · ${dur(v.minutos)}` : ""}</div>
               <div style={{ fontSize: 12, color: TENUE, gridColumn: "1 / -1" }}>
-                {v.turno}{v.entradaMs ? ` desde ${hhmm(v.entradaMs)}` : ""}{v.tarde ? ` (${v.tarde} min tarde)` : ""} · {v.rutasHoy.length ? v.rutasHoy.map(r => `${r.folio} ${r.empresa} (${r.estado})`).join(", ") : "sin ruta hoy"}
+                {v.turno}{v.entradaMs ? ` desde ${hhmm(v.entradaMs)}` : ""}{v.tarde ? ` (${v.tarde} min tarde)` : ""} · {v.rutasHoy.length ? v.rutasHoy.map(r => `${r.folio} ${r.empresa} (${r.estado}${r.viaje ? " · " + r.viaje : ""})`).join(", ") : "sin ruta hoy"}
               </div>
             </div>); })}
         </div>

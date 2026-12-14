@@ -3,9 +3,10 @@
    Por chofer: asistencia del día, su ruta, su última ubicación y si perdió señal.
    Lógica pura: sin Firebase. Probada en operacion.test.js.
    ═══════════════════════════════════════════════════════════════════════════ */
+import { vigenteEn } from "./functions/lib/fechasServicio.js";
 export interface ChoferOp { id: string; nombre?: string; }
 export interface JornadaOp { id?: string; choferId?: string; fecha?: string; estado?: string; checkInEn?: unknown; checkOutEn?: unknown; [k: string]: unknown; }
-export interface ServicioOp { id: string; folio?: string; choferId?: string; estado?: string; fechaServicio?: string; foraneo?: boolean; }
+export interface ServicioOp { id: string; folio?: string; choferId?: string; estado?: string; fechaServicio?: string; fechaFin?: string; regresoEstimado?: string; foraneo?: boolean; }
 export interface UbicacionOp { lat?: number; lng?: number; tMs?: number; jornadaCerrada?: boolean; }
 
 export const SIN_SENAL_MIN = { enRuta: 10, enJornada: 30 };
@@ -26,7 +27,7 @@ export function resumenOperacion({ choferes = [], jornadas = [], servicios = [],
   const despuesDeHora = ahoraMs >= Date.parse(`${dia}T${horaCheckIn}:00-06:00`);
   const filas = choferes.map(c => {
     const jornada = jornadas.find(j => j.choferId === c.id && j.fecha === dia);
-    const rutas = servicios.filter(s => s.choferId === c.id && s.estado !== "Cancelada" && (s.fechaServicio === dia || (esHoy && s.estado === "En ruta")));
+    const rutas = servicios.filter(s => s.choferId === c.id && s.estado !== "Cancelada" && (vigenteEn(s, dia) || (esHoy && s.estado === "En ruta")));
     const ruta = rutas.find(s => s.estado === "En ruta") || rutas.find(s => s.estado === "Asignada") || rutas[0] || null;
     const u = ubicaciones[c.id], ubicacion = u && Number.isFinite(u.lat) && Number.isFinite(u.lng) ? { lat: u.lat as number, lng: u.lng as number } : null;
     const minUbicacion = minutosDesde(u?.tMs, ahoraMs);

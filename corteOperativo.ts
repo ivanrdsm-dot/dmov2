@@ -3,6 +3,7 @@
    Los indicadores son neutrales: "tiempo fuera del rango esperado" con los registros que lo explican,
    nunca un calificativo sobre la persona. Lógica pura; probada en corteOperativo.test.ts. */
 
+import { vigenteEn, terminoAntesDe, diaDelViaje, etiquetaViaje, diasDelServicio, finServicio } from "./functions/lib/fechasServicio.js";
 export const ms = (v: unknown): number | null => {
   const x = v && typeof (v as any).toMillis === "function" ? (v as any).toMillis() : v && typeof (v as any).seconds === "number" ? (v as any).seconds * 1000 : Number(v);
   return Number.isFinite(x) && (x as number) > 0 ? (x as number) : null;
@@ -15,7 +16,7 @@ const finDe = (s: any) => s?.cierreManual ? null : FINALES.map(e => ms(s?.estado
 const delChofer = (s: any, id: string) => s?.choferId === id || s?.segundoChoferId === id;
 
 export type EstadoChofer = "pendiente" | "en ruta" | "ruta completada" | "incidencia" | "sin actividad";
-export interface RutaCorte { id: string; folio: string; cliente: string; placa: string; estado: string; fecha: string; deOtroDia: boolean; inicioMs: number | null; finMs: number | null; minutos: number | null; enCurso: boolean; incidencias: number; ubicacionPendiente: boolean; }
+export interface RutaCorte { id: string; folio: string; cliente: string; placa: string; estado: string; fecha: string; viaje: string; deOtroDia: boolean; inicioMs: number | null; finMs: number | null; minutos: number | null; enCurso: boolean; incidencias: number; ubicacionPendiente: boolean; }
 export interface FilaCorte {
   id: string; nombre: string; placas: string[]; estado: EstadoChofer;
   checkInMs: number | null; checkOutMs: number | null; tardeMin: number;
@@ -27,17 +28,18 @@ export interface FilaCorte {
 export function corteDelDia({ dia, ahoraMs, choferes = [], jornadas = [], servicios = [], sinRuta = [], paradasPorServicio = {} }:
   { dia: string; ahoraMs: number; choferes: any[]; jornadas: any[]; servicios: any[]; sinRuta?: any[]; paradasPorServicio?: Record<string, any[]> }){
   const esHoy = new Date(ahoraMs - 6 * 3600000).toISOString().slice(0, 10) === dia;
-  const delDia = servicios.filter(s => s.estado !== "Cancelada" && !s.historico && !s.eliminado && (s.fechaServicio === dia || (esHoy && s.estado === "En ruta")))
+  const delDia = servicios.filter(s => s.estado !== "Cancelada" && !s.historico && !s.eliminado && (vigenteEn(s, dia) || (esHoy && s.estado === "En ruta")))
     .filter((s, i, xs) => xs.findIndex(x => x.id === s.id) === i);
   const filas: FilaCorte[] = choferes.filter(vivo).map(c => {
     const j = jornadas.find(x => x.choferId === c.id && (x.fecha === dia || !x.fecha));
     const suyas = delDia.filter(s => delChofer(s, c.id));
     const rutas: RutaCorte[] = suyas.map(s => {
       const ini = inicioDe(s), fin = finDe(s), ps = paradasPorServicio[s.id] || [];
-      const enCurso = s.estado === "En ruta", deOtroDia = String(s.fechaServicio || "") < dia;   // ruta de un día anterior que sigue abierta
+      const enCurso = s.estado === "En ruta", deOtroDia = terminoAntesDe(s, dia);   // ruta de un día anterior que sigue abierta
+      const diaN = diaDelViaje(s, dia), posterior = !!diaN && diaN.n > 1;   // viaje de varios días: del 2º día en adelante no se mide el tiempo del día
       const incid = Number(s.paradasConProblema) || ps.filter(p => p.estado === "Incidencia").length;
-      return { id: s.id, folio: String(s.folio || s.id), cliente: String(s.empresa || ""), placa: normPlaca(s.unidadPlaca), estado: String(s.estado || ""), fecha: String(s.fechaServicio || ""), deOtroDia,
-        inicioMs: ini, finMs: fin, minutos: ini && !deOtroDia ? Math.max(0, Math.round(((fin ?? (enCurso && esHoy ? ahoraMs : ini)) - ini) / 60000)) : null, enCurso, incidencias: incid,
+      return { id: s.id, folio: String(s.folio || s.id), cliente: String(s.empresa || ""), placa: normPlaca(s.unidadPlaca), estado: String(s.estado || ""), fecha: String(s.fechaServicio || ""), viaje: etiquetaViaje(s, dia), deOtroDia,
+        inicioMs: ini, finMs: fin, minutos: ini && !deOtroDia && !posterior ? Math.max(0, Math.round(((fin ?? (enCurso && esHoy ? ahoraMs : ini)) - ini) / 60000)) : null, enCurso, incidencias: incid,
         ubicacionPendiente: ps.some(p => p.ubicacionPendiente === true) };
     }).sort((a, b) => (a.inicioMs ?? 9e15) - (b.inicioMs ?? 9e15));
     const checkInMs = ms(j?.checkInEn), checkOutMs = ms(j?.checkOutEn);
@@ -108,15 +110,15 @@ export interface Indicador { clave: string; nombre: string; valor: number | null
 export function indicadores({ desde, hasta, choferes = [], jornadas = [], servicios = [], hoy = fechaMs(Date.now()) }: { desde: string; hasta: string; choferes: any[]; jornadas: any[]; servicios: any[]; hoy?: string }){
   const ids = new Set(choferes.filter(vivo).map(c => c.id));
   const enPeriodo = (f: unknown) => typeof f === "string" && f >= desde && f <= hasta;
-  const srv = servicios.filter(s => enPeriodo(s.fechaServicio) && !s.historico && !s.eliminado && (ids.has(s.choferId) || ids.has(s.segundoChoferId)));
+  const srv = servicios.filter(s => diasDelServicio(s).some(enPeriodo) && !s.historico && !s.eliminado && (ids.has(s.choferId) || ids.has(s.segundoChoferId)));
   /* Lo de hoy que sigue en curso todavía no cuenta como "no completado". */
-  const vigentes = srv.filter(s => s.estado !== "Cancelada" && !(s.fechaServicio >= hoy && !FINALES.includes(s.estado))), canceladas = srv.filter(s => s.estado === "Cancelada");
+  const vigentes = srv.filter(s => s.estado !== "Cancelada" && !(finServicio(s) >= hoy && !FINALES.includes(s.estado))), canceladas = srv.filter(s => s.estado === "Cancelada");
   const completas = vigentes.filter(s => FINALES.includes(s.estado));
   const jor = jornadas.filter(j => enPeriodo(j.fecha) && ids.has(j.choferId));
   const cerrables = jor.filter(j => ms(j.checkInEn) && (ms(j.checkOutEn) || j.fecha < hoy));   // la jornada de hoy abierta aún no debe check-out
   const conHora = jor.filter(j => ms(j.checkInEn) && typeof j.llegoTarde === "boolean");     // puntualidad: solo entradas con hora esperada registrada
   /* Días-chofer programados: un día en que el chofer tuvo al menos una ruta asignada. */
-  const programados = new Set(vigentes.flatMap(s => [s.choferId, s.segundoChoferId].filter(x => ids.has(x)).map(x => `${x}|${s.fechaServicio}`)));
+  const programados = new Set(vigentes.flatMap(s => [s.choferId, s.segundoChoferId].filter(x => ids.has(x)).flatMap(x => diasDelServicio(s).filter(enPeriodo).map(d => `${x}|${d}`))));
   const conCheckIn = [...programados].filter(k => jor.some(j => `${j.choferId}|${j.fecha}` === k && ms(j.checkInEn)));
   const conCheckOut = cerrables.filter(j => ms(j.checkOutEn));
   const dur = completas.map(s => { const a = inicioDe(s), b = finDe(s); return a && b && b > a ? Math.round((b - a) / 60000) : NaN; }).filter(Number.isFinite);
@@ -124,7 +126,7 @@ export function indicadores({ desde, hasta, choferes = [], jornadas = [], servic
   const aInicio: number[] = [], entre: number[] = [], aCierre: number[] = [];
   for(const j of jor){
     const ini = ms(j.checkInEn), out = ms(j.checkOutEn);
-    const rs = vigentes.filter(s => delChofer(s, j.choferId) && s.fechaServicio === j.fecha && inicioDe(s)).sort((a, b) => inicioDe(a)! - inicioDe(b)!);
+    const rs = vigentes.filter(s => delChofer(s, j.choferId) && vigenteEn(s, j.fecha) && inicioDe(s)).sort((a, b) => inicioDe(a)! - inicioDe(b)!);
     if(ini && rs.length) aInicio.push(Math.round((inicioDe(rs[0])! - ini) / 60000));
     for(let i = 1; i < rs.length; i++){ const f = finDe(rs[i - 1]), n = inicioDe(rs[i]); if(f && n && n >= f) entre.push(Math.round((n - f) / 60000)); }
     const ult = [...rs].reverse().find(s => finDe(s));
@@ -190,7 +192,7 @@ export { fechaMs };
 
 /** Rutas de días anteriores que siguen abiertas (nunca salieron o no se cerraron), de la más vieja a la más nueva. */
 export function rutasAtrasadas(servicios: any[], dia: string){
-  return servicios.filter(s => ["Asignada", "En ruta"].includes(s.estado) && String(s.fechaServicio || "") < dia && !s.historico && !s.eliminado)
+  return servicios.filter(s => ["Asignada", "En ruta"].includes(s.estado) && terminoAntesDe(s, dia) && !s.historico && !s.eliminado)
     .filter((s, i, xs) => xs.findIndex(x => x.id === s.id) === i)
     .sort((a, b) => String(a.fechaServicio).localeCompare(String(b.fechaServicio)) || String(a.folio).localeCompare(String(b.folio)));
 }

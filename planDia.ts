@@ -2,6 +2,8 @@
    o tiene su ruta asignada, o se anota por qué no sale (espera pedido, taller, descanso, bodega, otro).
    Mientras falte alguno, no entra al sistema. Lógica pura; probada en planDia.test.ts. */
 
+import { vigenteEn } from "./functions/lib/fechasServicio.js";
+
 export const MOTIVOS = [
   { k: "sin_servicio", t: "Sin servicio hoy", sub: "no hay pedido para él" },
   { k: "espera_pedido", t: "Espera pedido", sub: "se asigna más tarde (te aviso en 2 h)" },
@@ -18,7 +20,7 @@ export interface FilaPlan { id: string; nombre: string; estado: EstadoPlan; ruta
 export function planDelDia({ choferes = [], servicios = [], sinRuta = [], dia, ahoraMs }:
   { choferes: any[]; servicios: any[]; sinRuta: any[]; dia: string; ahoraMs: number }){
   const vivos = choferes.filter(c => !c.baja && c.activo !== false && c.status !== "Inactivo" && !c.prueba);
-  const rutasDe = (id: string) => servicios.filter(s => s.estado !== "Cancelada" && !s.historico && (s.fechaServicio === dia || s.estado === "En ruta")
+  const rutasDe = (id: string) => servicios.filter(s => s.estado !== "Cancelada" && !s.historico && (vigenteEn(s, dia) || s.estado === "En ruta")
     && (s.choferId === id || s.segundoChoferId === id)).map(s => String(s.folio || s.id)).filter((f, i, xs) => xs.indexOf(f) === i);   // la de hoy que ya va en ruta llega dos veces
   const filas: FilaPlan[] = vivos.map(c => {
     const rutas = rutasDe(c.id), j = sinRuta.find(x => x.choferId === c.id && x.fecha === dia);
