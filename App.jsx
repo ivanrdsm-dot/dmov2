@@ -30,6 +30,7 @@ import PorFacturar from "./PorFacturar.jsx";
 import { porFacturar, DIAS_ALERTA } from "./functions/lib/porFacturar.js";
 import { vencidasPorFecha } from "./finanzas.ts";
 import ImportarCfdi from "./ImportarCfdi.jsx";
+import ImportarBalanza from "./ImportarBalanza.jsx";
 import { crearServiciosStore } from "./serviciosStore.js";
 import AvisoPrivacidad, { useAvisoAutorizado } from "./AvisoPrivacidad.jsx";
 import { VERSION_AVISO_OFICINA } from "./functions/lib/avisoPrivacidad.js";
@@ -8563,11 +8564,12 @@ function CierreContable(){
 
   return wrap(<>
     <div style={{display:"flex",gap:4,marginBottom:16,flexWrap:"wrap"}}>
-      {[["cierre","Cierre"],["conciliacion","Conciliación vs sistema"]].map(([t,l])=>(
+      {[["cierre","Cierre"],["conciliacion","Conciliación vs sistema"],["balanza","Importar balanza"]].map(([t,l])=>(
         <button key={t} onClick={()=>setTab(t)} className="btn" style={{padding:"7px 18px",borderRadius:10,border:"1.5px solid "+(tab===t?A:BD2),background:tab===t?A+"10":"#fff",color:tab===t?A:MUTED,fontWeight:tab===t?700:500,fontSize:13,cursor:"pointer"}}>{l}</button>
       ))}
     </div>
     {tab==="conciliacion"&&<ConciliacionCierre cierre={c} facts={facts||[]} pagos={pagos||[]} cargando={facts===null||pagos===null}/>}
+    {tab==="balanza"&&<ImportarBalanza db={db} usuario={auth.currentUser}/>}
     {tab==="cierre"&&<>
     {/* Tarjetas */}
     <div className="g4" style={{marginBottom:12}}>
