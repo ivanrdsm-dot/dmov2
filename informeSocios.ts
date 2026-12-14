@@ -65,7 +65,8 @@ export function gastosPorMes(gastos: Gasto[], anio: number) {
 /** El cierre contable más reciente con corte hasta el fin del mes (si no hay, el más viejo que exista, marcado). */
 export function cierreParaMes(cierres: { corte?: string; [k: string]: any }[], anio: number, mes: number) {
   const fin = new Date(Date.UTC(anio, mes + 1, 0)).toISOString().slice(0, 10);
-  const orden = [...(cierres || [])].filter(c => t(c.corte)).sort((a, b) => t(b.corte).localeCompare(t(a.corte)));
+  /* Los cierres que vienen solo de una balanza mensual (sin balance ni gastos de oficina) no cuentan aquí. */
+  const orden = [...(cierres || [])].filter(c => t(c.corte) && c.origen !== "balanza_mensual").sort((a, b) => t(b.corte).localeCompare(t(a.corte)));
   const antes = orden.find(c => t(c.corte) <= fin);
   return antes ? { cierre: antes, posterior: false } : orden.length ? { cierre: orden.at(-1)!, posterior: true } : { cierre: null, posterior: false };
 }
