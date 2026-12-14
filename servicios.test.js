@@ -30,6 +30,12 @@ describe("validarServicio", () => {
   it("acepta un servicio completo sin pendientes", () => {
     expect(validarServicio(base())).toEqual({ ok: true, errores: [], pendientes: [] });
   });
+  it("un viaje foráneo sin día de regreso queda pendiente (se exige al mandar la ruta)", () => {
+    const v = validarServicio({ ...base(), foraneo: true, fechaFin: "" });
+    expect(v.ok).toBe(true);
+    expect(v.pendientes).toContain("Día que regresa (viaje foráneo)");
+    expect(validarServicio({ ...base(), foraneo: true, fechaFin: base().fechaServicio }).pendientes).not.toContain("Día que regresa (viaje foráneo)");
+  });
   it("bloquea lo mínimo indispensable", () => {
     const v = validarServicio({});
     expect(v.ok).toBe(false);

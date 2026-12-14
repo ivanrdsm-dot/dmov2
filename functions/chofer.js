@@ -19,7 +19,7 @@ import { coleccionDeAlerta } from "./lib/avisosOficina.js";
 import { VERSION_AVISO, versionAviso } from "./lib/avisoPrivacidad.js";
 import { revisarFotoJornada, lineaDeTexto, lineaATexto } from "./lib/evidencia.js";
 import { generarCotizacionRuta } from "./cotizarRuta.js";
-import { esFecha, camposFechas, listaDias, rangoServicio, terminoAntesDe } from "./lib/fechasServicio.js";
+import { esFecha, camposFechas, listaDias, rangoServicio, terminoAntesDe, faltaRegreso, errorRangoFechas, finServicio, diasEntre } from "./lib/fechasServicio.js";
 
 const OPC = { region: "us-central1", maxInstances: 5, memory: "256MiB", timeoutSeconds: 30 };
 const GOOGLE = defineSecret("GOOGLE_MAPS_KEY");
@@ -838,6 +838,40 @@ export const choferLlegue = onCall(OPC, async req => {
   return { ok: true };
 });
 
+/** Viaje foráneo ya entregado: el día del regreso la app pregunta "¿Ya regresaste?".
+ *  - regrese: true  → se cierra el viaje (si volvió después de lo previsto, el fin del viaje es hoy).
+ *  - regrese: false → dice qué día cree regresar; la oficina recibe aviso. */
+export const choferConfirmarRegreso = onCall(OPC, async req => {
+  const { chofer } = await choferDe(req);
+  const { ref, servicio } = await servicioDelChofer(req.data?.servicioId, chofer);
+  if(servicio.foraneo !== true) throw falla("failed-precondition", "Este servicio no es un viaje foráneo");
+  if(servicio.regresoConfirmadoEn) return { ok: true, yaEstaba: true };
+  if(servicio.estado !== "Entregada") throw falla("failed-precondition", "Primero termina las entregas de este viaje");
+  const hoy = fechaCDMX(), ini = String(servicio.fechaServicio || ""), regrese = req.data?.regrese === true;
+  let cambios, evento, aviso;
+  if(regrese){
+    const fin = finServicio(servicio), finReal = fin && fin > hoy ? fin : hoy;
+    cambios = { regresoConfirmadoEn: ahora(), regresoConfirmadoPor: chofer.nombre || chofer.id, regresoReal: hoy, regresoPorConfirmar: false,
+      ...(esFecha(ini) && finReal !== fin ? { fechaFin: finReal, ...camposFechas({ ...servicio, fechaFin: finReal }) } : {}) };
+    evento = { tipo: "regreso_confirmado", regresoReal: hoy, finPrevisto: fin || null };
+    aviso = { type: "regreso_confirmado", informativa: true, atendida: true, msg: `${chofer.nombre || "El chofer"} regresó de ${servicio.folio || "su viaje"}${servicio.empresa ? " (" + servicio.empresa + ")" : ""}${fin && hoy > fin ? ` · ${diasEntre(fin, hoy)} día(s) después de lo previsto` : ""}` };
+  } else {
+    const nueva = txt(req.data?.fechaRegreso, 10);
+    if(!esFecha(nueva) || nueva <= hoy) throw falla("invalid-argument", "Elige un día a partir de mañana");
+    const err = errorRangoFechas(ini, nueva);
+    if(err) throw falla("invalid-argument", err);
+    cambios = { fechaFin: nueva, ...camposFechas({ ...servicio, fechaFin: nueva }), regresoPorConfirmar: false };
+    evento = { tipo: "regreso_reprogramado", de: finServicio(servicio) || null, a: nueva };
+    aviso = { type: "regreso_reprogramado", msg: `${chofer.nombre || "El chofer"} todavía no regresa de ${servicio.folio || "su viaje"}: dice que regresa el ${nueva}` };
+  }
+  const lote = db().batch();
+  lote.update(ref, { ...cambios, actualizadoEn: ahora() });
+  lote.set(ref.collection("eventos").doc(), { ...evento, ...actorChofer(chofer), ts: ahora() });
+  await lote.commit();
+  try { await alerta({ ...aviso, choferId: chofer.id, choferNombre: chofer.nombre || "", servicioId: servicio.id }); } catch(e){ console.warn("aviso regreso", e?.message); }
+  return { ok: true };
+});
+
 /** Botón de emergencia. No exige check-in ni servicio: siempre debe pasar. */
 export const choferSOS = onCall(OPC, async req => {
   const { chofer } = await choferDe(req, { exigirDispositivo: false });
@@ -962,6 +996,8 @@ export const oficinaPrepararRuta = onCall(OPC, async req => {
   paradas.splice(0, paradas.length, ...o.paradas.map((p, i) => ({ ...p, orden: i + 1 })));
   const existentes = await db().collection(`servicios/${servicioId}/paradas`).limit(1).get();
   if(!existentes.empty) throw falla("already-exists", "La ruta de este servicio ya está armada");
+  /* Viaje foráneo: la oficina dice el día de regreso antes de mandar la ruta (el chofer y la operación lo necesitan). */
+  if(faltaRegreso(servicio)) throw falla("failed-precondition", "Es un viaje foráneo: primero captura el día que regresa (Del … al …) en el servicio.");
   const lote = db().batch();
   for(const p of paradas) lote.set(db().collection(`servicios/${servicioId}/paradas`).doc("p" + String(p.orden).padStart(2, "0")), { ...p, creadaEn: ahora() });
   lote.update(refS, { choferId, choferNombre: c.data().nombre || servicio.choferNombre || "", segundoChoferId: segundo?.id || "", segundoChoferNombre: segundo?.nombre || "",
@@ -975,21 +1011,25 @@ export const oficinaPrepararRuta = onCall(OPC, async req => {
       msg: `${of.nombre} asignó ${servicio.folio || ""} · ${servicio.empresa || ""} · ${servicio.fechaServicio || "sin fecha"}${servicio.horaServicio ? " " + servicio.horaServicio : ""} · ${c.data().nombre || ""}${segundo ? " y " + segundo.nombre : ""}${servicio.unidadPlaca ? " · " + servicio.unidadPlaca : ""} · ${paradas.length} paradas` });
   } catch(e){ console.warn("aviso ruta asignada", e?.message); }
   /* Local o foránea, y cuántos días fuera (estimado; la oficina lo puede corregir). */
-  let clase = null;
+  let clase = null, porConfirmar = false;
   try {
     const t = await trazarRuta(servicioId, null);
     clase = clasificarRuta(paradas, { duracionSeg: t.duracionSeg, fechaServicio: servicio.fechaServicio || fechaCDMX() });
     /* Si la oficina ya capturó "Del … al …" (o corrigió los días fuera), eso manda sobre el estimado. */
     const manual = servicio.diasFueraManual === true || (esFecha(servicio.fechaFin) && servicio.fechaFin > String(servicio.fechaServicio || ""));
-    const fechas = { ...servicio, foraneo: clase.foraneo, ...(manual ? {} : { regresoEstimado: clase.regresoEstimado }) };
+    /* Si nació local, su fechaFin es el mismo día de salida: para un foráneo eso no es un regreso capturado. */
+    const fechas = { ...servicio, foraneo: clase.foraneo, ...(manual ? {} : { regresoEstimado: clase.regresoEstimado, ...(clase.foraneo ? { fechaFin: "" } : {}) }) };
+    porConfirmar = clase.foraneo && !manual;
     await refS.update({ foraneo: clase.foraneo, kmMaxDesdeBase: clase.kmMaxDesdeBase, horasEstimadas: clase.horasEstimadas, diasEstimados: clase.dias,
-      ...(manual ? {} : { diasFuera: clase.dias, regresoEstimado: clase.regresoEstimado }), ...camposFechas(fechas) });
+      ...(manual ? {} : { diasFuera: clase.dias, regresoEstimado: clase.regresoEstimado }), ...(porConfirmar ? { fechaFin: "" } : {}), ...camposFechas(fechas),
+      regresoPorConfirmar: porConfirmar });
   } catch(e){ console.warn("clasificar ruta", e?.message); }
   /* Pedido → ruta → cotización: el servidor arma la cotización con el tarifario y la liga al servicio.
      A operaciones solo se le regresa el folio (no ve montos); el precio lo aprueba el director. */
   let cot = null;
   try { cot = await generarCotizacionRuta(servicioId, of); } catch(e){ console.warn("cotización automática", e?.message); }
   return { ok: true, paradas: paradas.length, ordenada: ordenar, kmAntes: o.kmAntes, kmDespues: o.kmDespues, foraneo: clase?.foraneo ?? null, dias: clase?.dias ?? null,
+    faltaRegreso: porConfirmar, regresoEstimado: porConfirmar ? clase?.regresoEstimado || "" : "",
     cotizacionFolio: cot?.folio || null, cotizacionLigada: cot?.ligada === true };
 });
 
@@ -1001,6 +1041,20 @@ export const oficinaEditarRuta = onCall(OPC, async req => {
   if(!/^[A-Za-z0-9_-]{1,80}$/.test(servicioId)) throw falla("invalid-argument", "Servicio no válido");
   const refS = db().doc("servicios/" + servicioId), s = await refS.get();
   if(!s.exists) throw falla("not-found", "Servicio no encontrado");
+  /* Día de regreso de un viaje foráneo: la oficina lo confirma o lo corrige (también ya entregado, mientras no regrese). */
+  if(req.data?.fechaRegreso != null){
+    const sd = s.data(), fin = txt(req.data.fechaRegreso, 10), ini = String(sd.fechaServicio || "");
+    if(!["Asignada", "En ruta", "Entregada"].includes(sd.estado)) throw falla("failed-precondition", `El servicio está en "${sd.estado}": ya no se cambia su regreso`);
+    if(!esFecha(ini)) throw falla("failed-precondition", "El servicio no tiene fecha de salida");
+    if(!esFecha(fin)) throw falla("invalid-argument", "Elige el día que regresa");
+    const err = errorRangoFechas(ini, fin);
+    if(err) throw falla("invalid-argument", err);
+    const lote = db().batch();
+    lote.update(refS, { foraneo: true, fechaFin: fin, ...camposFechas({ ...sd, foraneo: true, fechaFin: fin }), regresoPorConfirmar: false, actualizadoEn: ahora() });
+    lote.set(refS.collection("eventos").doc(), { tipo: "fecha_regreso", de: sd.fechaFin || sd.regresoEstimado || null, a: fin, ...actorOficina(of), ts: ahora() });
+    await lote.commit();
+    return { ok: true, fechaFin: fin };
+  }
   if(!["Asignada", "En ruta"].includes(s.data().estado)) throw falla("failed-precondition", `El servicio está en "${s.data().estado}": su ruta ya no se puede cambiar`);
   const quitar = [...new Set((Array.isArray(req.data?.quitar) ? req.data.quitar : []).map(x => txt(x, 80)).filter(Boolean))].slice(0, 50);
   const agregar = (Array.isArray(req.data?.agregar) ? req.data.agregar : []).slice(0, 50);
@@ -1012,7 +1066,7 @@ export const oficinaEditarRuta = onCall(OPC, async req => {
       const lote = db().batch(), base = s.data().fechaServicio || fechaCDMX();
       /* El regreso corregido es también la fecha de fin del viaje: así aparece en la operación cada día. */
       const regreso = fechaMasDias(base, dias - 1);
-      lote.update(refS, { diasFuera: dias, diasFueraManual: true, regresoEstimado: regreso,
+      lote.update(refS, { diasFuera: dias, diasFueraManual: true, regresoEstimado: regreso, regresoPorConfirmar: false,
         ...(esFecha(s.data().fechaServicio) ? { fechaFin: regreso, diasServicio: listaDias(s.data().fechaServicio, regreso) } : {}), actualizadoEn: ahora() });
       lote.set(refS.collection("eventos").doc(), { tipo: "dias_fuera", de: s.data().diasFuera ?? null, a: dias, ...actorOficina(of), ts: ahora() });
       await lote.commit();

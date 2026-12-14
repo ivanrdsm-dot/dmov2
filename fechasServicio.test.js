@@ -90,3 +90,38 @@ describe("vistas del día con un viaje de varios días", () => {
     expect(c.filas[0].viaje).toBe("10 al 15 dic · día 3 de 6");
   });
 });
+
+describe("regreso de viajes foráneos", () => {
+  it("falta el regreso si es foráneo y no hay fin capturado (o el fin es el mismo día porque nació local)", async () => {
+    const { faltaRegreso } = await import("./functions/lib/fechasServicio.js");
+    expect(faltaRegreso({ foraneo: false, fechaServicio: "2026-12-14" })).toBe(false);
+    expect(faltaRegreso({ foraneo: true, fechaServicio: "2026-12-14", regresoEstimado: "2026-12-19" })).toBe(true);
+    expect(faltaRegreso({ foraneo: true, fechaServicio: "2026-12-14", fechaFin: "2026-12-14" })).toBe(true);
+    expect(faltaRegreso({ foraneo: true, fechaServicio: "2026-12-14", fechaFin: "2026-12-14", diasFueraManual: true })).toBe(false);
+    expect(faltaRegreso({ foraneo: true, fechaServicio: "2026-12-14", fechaFin: "2026-12-19" })).toBe(false);
+  });
+
+  it("la app pregunta '¿ya regresaste?' desde el día de regreso, ya entregado y sin confirmar", async () => {
+    const { preguntarRegreso } = await import("./functions/lib/fechasServicio.js");
+    const s = { foraneo: true, estado: "Entregada", fechaServicio: "2026-12-14", fechaFin: "2026-12-17" };
+    expect(preguntarRegreso(s, "2026-12-16")).toBe(false);
+    expect(preguntarRegreso(s, "2026-12-17")).toBe(true);
+    expect(preguntarRegreso(s, "2026-12-20")).toBe(true);
+    expect(preguntarRegreso(s, "2026-12-24")).toBe(true);
+    expect(preguntarRegreso(s, "2026-12-25")).toBe(false);   // más de 7 días: ya lo ve la oficina
+    expect(preguntarRegreso({ ...s, estado: "En ruta" }, "2026-12-17")).toBe(false);
+    expect(preguntarRegreso({ ...s, regresoConfirmadoEn: 1 }, "2026-12-17")).toBe(false);
+    expect(preguntarRegreso({ ...s, foraneo: false }, "2026-12-17")).toBe(false);
+    /* Sin fin capturado usa el regreso estimado. */
+    expect(preguntarRegreso({ foraneo: true, estado: "Entregada", fechaServicio: "2026-12-14", regresoEstimado: "2026-12-18" }, "2026-12-18")).toBe(true);
+  });
+
+  it("al reclasificar un servicio que nació local como foráneo, el fin del mismo día no se toma como regreso", async () => {
+    const { camposFechas, diasDelServicio } = await import("./functions/lib/fechasServicio.js");
+    const nacioLocal = { fechaServicio: "2026-12-14", fechaFin: "2026-12-14" };
+    const f = camposFechas({ ...nacioLocal, foraneo: true, regresoEstimado: "2026-12-19", fechaFin: "" });
+    expect(f.fechaFin).toBeUndefined();
+    expect(f.diasServicio).toEqual(diasDelServicio({ foraneo: true, fechaServicio: "2026-12-14", regresoEstimado: "2026-12-19" }));
+    expect(f.diasServicio).toHaveLength(6);
+  });
+});

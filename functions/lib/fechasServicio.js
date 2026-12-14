@@ -100,3 +100,21 @@ export function camposFechas(s){
   const fin = finServicio(s);
   return { fechaFin: fin, diasServicio: listaDias(ini, fin), regresoEstimado: fin, diasFuera: diasEntre(ini, fin) + 1, diasFueraManual: true };
 }
+
+/** Viaje foráneo al que la oficina todavía no le confirma el día de regreso.
+ *  (Un servicio que nació local trae fechaFin = salida; si luego resulta foráneo, ese fin no cuenta.) */
+export function faltaRegreso(s){
+  if(s?.foraneo !== true) return false;
+  if(!esFecha(s?.fechaFin)) return true;
+  return s.fechaFin <= String(s.fechaServicio || "") && s.diasFueraManual !== true;
+}
+
+/** Hasta cuántos días después del regreso previsto se le sigue preguntando (después lo ve la oficina). */
+export const DIAS_PREGUNTA_REGRESO = 7;
+/** ¿La app del chofer le pregunta hoy si ya regresó? Foráneo con las entregas hechas, sin regreso confirmado,
+ *  y ya es (o pasó, hasta DIAS_PREGUNTA_REGRESO) su día de regreso. */
+export function preguntarRegreso(s, hoy){
+  if(s?.foraneo !== true || s?.estado !== "Entregada" || s?.regresoConfirmadoEn) return false;
+  const fin = finServicio(s);
+  return !!fin && esFecha(hoy) && hoy >= fin && diasEntre(fin, hoy) <= DIAS_PREGUNTA_REGRESO;
+}

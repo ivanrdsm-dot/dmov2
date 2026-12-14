@@ -28,6 +28,7 @@ import { KM_DIA, COMIDA, HOTEL, ADIC, AYUD, diasRuta, calcViaticos, calcFlota, g
 import CfdiArchive from "./CfdiArchive.jsx";
 import PorFacturar from "./PorFacturar.jsx";
 import { porFacturar, DIAS_ALERTA } from "./functions/lib/porFacturar.js";
+import { faltaRegreso } from "./functions/lib/fechasServicio.js";
 import { vencidasPorFecha } from "./finanzas.ts";
 import ImportarCfdi from "./ImportarCfdi.jsx";
 import ImportarBalanza from "./ImportarBalanza.jsx";
@@ -4146,7 +4147,8 @@ function QueFaltaHoy({setView,alertasAbiertas=0,facts=null}){
     const u2=onSnapshot(query(collection(db,"cotizaciones_logistica"),where("estado","in",["Propuesta","Aprobada","Enviada"]),limit(300)),x=>{out.cot=x.docs.map(y=>y.data());listo();},()=>{out.cot=[];listo();});
     const u3=suscribirServiciosDelDia(db,hoy,xs=>{out.srv=xs;listo();},()=>{out.srv=[];listo();});
     const u4=onSnapshot(query(collection(db,"servicios"),where("estado","in",["Entregada","Cerrada","Conciliada"]),limit(300)),x=>{out.fac=x.docs.map(y=>({id:y.id,...y.data()}));listo();},()=>{out.fac=[];listo();});
-    return()=>{u1();u2();u3();u4();};
+    const u5=onSnapshot(query(collection(db,"servicios"),where("foraneo","==",true),limit(200)),x=>{out.for=x.docs.map(y=>({id:y.id,...y.data()}));listo();},()=>{out.for=[];listo();});
+    return()=>{u1();u2();u3();u4();u5();};
   },[hoy]);
   if(!d||!FF_SERVICIOS) return null;
   const sinResp=(d.sol||[]).filter(x=>!x.primeraRespuestaEn).length;
@@ -4154,10 +4156,12 @@ function QueFaltaHoy({setView,alertasAbiertas=0,facts=null}){
   const pf=porFacturar(d.fac||[],facts||[],hoy), nFac=pf.listos.length+pf.faltaCotizacion.length, nAtr=pf.atrasados.length;
   const venc=facts?vencidasPorFecha(facts,[],hoy):[];
   const hoySrv=(d.srv||[]).filter(x=>x.estado!=="Cancelada"), sinChofer=hoySrv.filter(x=>["Solicitud","Cotizada","Confirmada"].includes(x.estado)).length;
+  const sinRegreso=(d.for||[]).filter(x=>["Asignada","En ruta"].includes(x.estado)&&faltaRegreso(x));
   const tarjetas=[
     {n:sinResp,t:sinResp===1?"pedido por contestar":"pedidos por contestar",v:"solicitudes",c:sinResp?ROSE:GREEN},
     {n:porAprobar+porEnviar,t:(porAprobar+porEnviar===1?"cotización":"cotizaciones")+(porAprobar?" por aprobar":porEnviar?" por enviar":" por aprobar"),sub:[porAprobar&&porAprobar+" por aprobar",porEnviar&&porEnviar+" por enviar",esperando&&esperando+" esperando al cliente"].filter(Boolean).join(" · "),v:"cotizaciones",c:porAprobar+porEnviar?AMBER:GREEN},
     {n:hoySrv.length,t:hoySrv.length===1?"servicio para hoy":"servicios para hoy",sub:sinChofer?sinChofer+" todavía sin chofer":"",v:"servicios",c:sinChofer?ROSE:hoySrv.length?BLUE:GREEN},
+    ...(sinRegreso.length?[{n:sinRegreso.length,t:sinRegreso.length===1?"viaje foráneo sin día de regreso":"viajes foráneos sin día de regreso",sub:sinRegreso.slice(0,3).map(x=>x.folio).join(" · ")+" · confírmalo en el servicio",v:"servicios",c:ROSE}]:[]),
     {n:alertasAbiertas,t:alertasAbiertas===1?"alerta sin atender":"alertas sin atender",v:"alertas",c:alertasAbiertas?ROSE:GREEN},
     ...(facts?[{n:venc.length,t:venc.length===1?"factura vencida sin cobrar":"facturas vencidas sin cobrar",sub:venc.length?venc.slice(0,3).map(x=>x.folio+" "+x.atraso+" d").join(" · "):"",v:"cobranza",c:venc.length?ROSE:GREEN}]:[]),
     {n:nFac,t:nFac===1?"servicio terminado sin factura":"servicios terminados sin factura",sub:nAtr?nAtr+" con más de "+DIAS_ALERTA+" días":nFac?(facts?"Facturación → Por facturar":"Iván los pide a Katia"):"",v:facts?"facturas":"reportesOperacion",c:nAtr?ROSE:nFac?AMBER:GREEN},

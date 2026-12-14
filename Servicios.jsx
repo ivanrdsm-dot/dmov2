@@ -9,7 +9,8 @@ import {
   validarServicio, evaluarCambioEstado, kpisServicios, resumenRuta, minutosACotizacion,
 } from "./servicios.ts";
 import { recomendarUnidades } from "./dimensionamiento.ts";
-import { errorRangoFechas, diasDelServicio, finServicio, finConfirmado } from "./functions/lib/fechasServicio.js";
+import { errorRangoFechas, diasDelServicio, finServicio, finConfirmado, faltaRegreso } from "./functions/lib/fechasServicio.js";
+import ConfirmarRegreso from "./ConfirmarRegreso.jsx";
 import { proveedorHabilitado, puntoListoParaRuta } from "./catalogos.ts";
 import { CONCEPTOS_COSTO, validarCosto, totalCostos, margenServicio } from "./costos.ts";
 import { etapasServicio, enQueVa } from "./seguimientoServicio.ts";
@@ -229,6 +230,7 @@ function ChoferYRuta({ s, store, usuario, unidades, choferesApp, despacho, avisa
       await store.actualizar(usuario, s, { ...s, unidadPlaca: placa, choferNombre: chofer.nombre || "", asignacionTipo: s.asignacionTipo || "Flota propia" });
       const r = await despacho.prepararRuta(s.id, chofer.id, ordenar);
       if(s.estado === "Confirmada") await store.cambiarEstado(usuario, { ...s, unidadPlaca: placa, choferNombre: chofer.nombre || "" }, "Asignada", {});
+      if(r?.faltaRegreso){ avisar(`Ruta mandada. Salió foránea: confirma abajo el día que regresa (estimado ${r.regresoEstimado || "—"}).`); return; }
       avisar("Listo: " + (chofer.nombre || "el chofer") + " ya tiene la ruta en su app" + (r?.ordenada && r.kmDespues !== null && r.kmDespues < r.kmAntes ? ` (ordenada por cercanía: ${r.kmAntes} → ${r.kmDespues} km en línea recta)` : ""));
     } catch(e){
       const m = String(e?.message || e);
@@ -356,6 +358,8 @@ function Detalle({ s, store, usuario, unidades, choferesApp = [], despacho = nul
           <button onClick={aprobar} disabled={ocupado} style={boton(GREEN)}>Aprobar precio</button></div>}
       </Seccion>
       <ChoferYRuta s={s} store={store} usuario={usuario} unidades={unidades} choferesApp={choferesApp} despacho={despacho} avisar={avisar}/>
+      {despacho?.llamar && faltaRegreso(s) && ["Asignada", "En ruta", "Entregada"].includes(s.estado) && <Seccion titulo="Día de regreso">
+        <ConfirmarRegreso s={s} llamar={despacho.llamar} onListo={f => avisar("Listo: el viaje termina el " + f)}/></Seccion>}
       <LinkCliente s={s} despacho={despacho} avisar={avisar}/>
       <FacturaServicio s={s} store={store} usuario={usuario} avisar={avisar}/>
       <CostosServicio s={s} store={store} usuario={usuario} avisar={avisar}/>

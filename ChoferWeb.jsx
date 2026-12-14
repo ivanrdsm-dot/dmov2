@@ -6,7 +6,7 @@
    ubicación mientras esta pantalla está abierta; por eso se pide mantenerla encendida. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorKmSalida, errorKmEntrada, rutaVigente } from "./functions/lib/jornadaReglas.js";
-import { etiquetaViaje } from "./functions/lib/fechasServicio.js";
+import { etiquetaViaje, preguntarRegreso } from "./functions/lib/fechasServicio.js";
 import { createPortal } from "react-dom";
 import { Camera, MapPin, Check, Truck, Gauge, Fuel, Flag, TriangleAlert, WifiOff, User, Users, Phone, Navigation, Map as Mapa, Package, Moon, Sun, Receipt, Plus,
   FileText, Bell, RefreshCw, Eye, EyeOff, Building2, CircleCheck, ScanFace, Siren, ThumbsUp, Route, UtensilsCrossed, Hotel, Wrench, File as Archivo, Ban } from "lucide-react";
@@ -664,6 +664,32 @@ function Entregar({ chofer, servicio, parada, llamar, subir, mandarAhora, onCerr
 }
 
 /* "hoy", "ayer" o "el 4 dic": para que un aviso de otro día no parezca de hoy. */
+/* Viaje foráneo ya entregado: el día del regreso se le pregunta si ya volvió. Con eso se cierra el viaje
+   (o avisa a la oficina qué día regresa). Lo guarda el servidor (choferConfirmarRegreso). */
+function RegresoForaneo({ s, llamar, avisar }){
+  const [paso, setPaso] = useState("pregunta"), [fecha, setFecha] = useState(""), [ocupado, setOcupado] = useState(false);
+  const manana = fechaCDMX(Date.now() + 86400000);
+  const mandar = async datos => {
+    setOcupado(true);
+    try { await llamar("choferConfirmarRegreso", { servicioId: s.id, ...datos }); avisar(datos.regrese ? "Listo: viaje cerrado. Bienvenido de regreso." : "Listo: la oficina ya sabe que regresas el " + datos.fechaRegreso); }
+    catch(e){ avisar(mensaje(e), true); }
+    finally { setOcupado(false); }
+  };
+  return <div className="dm-card" style={{ borderLeft: "5px solid " + NARANJA }}>
+    <b style={{ fontSize: 18 }}>¿Ya regresaste a la base?</b>
+    <p className="dm-sub" style={{ margin: "4px 0 12px" }}>Viaje {s.folio || ""}{s.empresa ? " · " + s.empresa : ""}. Ya entregaste todo; hoy era el día de regreso.</p>
+    {paso === "pregunta" ? <>
+      <button disabled={ocupado} onClick={() => mandar({ regrese: true })} className="dm-btn dm-azul" style={{ marginBottom: 8 }}><Check size={19}/> {ocupado ? "Guardando…" : "Sí, ya regresé"}</button>
+      <button disabled={ocupado} onClick={() => { setFecha(manana); setPaso("fecha"); }} className="dm-btn dm-linea">Todavía no</button>
+    </> : <>
+      <div className="dm-et">¿Qué día regresas?</div>
+      <input className="dm-in" type="date" value={fecha} min={manana} onChange={e => setFecha(e.target.value)} aria-label="Día que regresas" style={{ marginBottom: 10 }}/>
+      <button disabled={ocupado || !fecha} onClick={() => mandar({ regrese: false, fechaRegreso: fecha })} className="dm-btn dm-azul" style={{ marginBottom: 8 }}>{ocupado ? "Guardando…" : "Avisar a la oficina"}</button>
+      <button disabled={ocupado} onClick={() => setPaso("pregunta")} className="dm-btn dm-linea">Regresar</button>
+    </>}
+  </div>;
+}
+
 const cuandoFue = fecha => { const hoy = fechaCDMX(); if(!fecha || fecha === hoy) return "hoy"; if(fecha === fechaCDMX(Date.now() - 86400000)) return "ayer";
   return "el " + new Date(fecha + "T12:00:00Z").toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }); };
 
@@ -993,6 +1019,16 @@ export default function ChoferWeb({ db, auth, app }){
     return () => { u1(); u2(); u3(); u4(); };
   }, [db, chofer, vuelta]);
 
+  /* Viajes foráneos ya entregados a los que les toca la pregunta "¿Ya regresaste?". */
+  const [foraneos, setForaneos] = useState([]);
+  useEffect(() => {
+    if(!chofer) return;
+    const partes = { a: [], b: [] }, juntar = () => setForaneos([...new Map([...partes.a, ...partes.b].map(x => [x.id, x])).values()]);
+    const u1 = onSnapshot(query(collection(db, "servicios"), where("choferId", "==", chofer.id), where("foraneo", "==", true)), s => { partes.a = s.docs.map(d => ({ id: d.id, ...d.data() })); juntar(); }, () => {});
+    const u2 = onSnapshot(query(collection(db, "servicios"), where("segundoChoferId", "==", chofer.id), where("foraneo", "==", true)), s => { partes.b = s.docs.map(d => ({ id: d.id, ...d.data() })); juntar(); }, () => {});
+    return () => { u1(); u2(); };
+  }, [db, chofer, vuelta]);
+  const regresos = foraneos.filter(s => preguntarRegreso(s, fechaCDMX()));
   const enRuta = (servicios || []).find(s => s.estado === "En ruta");
   const jornadaAbierta = jornada?.estado === "Abierta";
   /* App nativa: recordatorio en el celular a las 17:15 para cerrar el día (1 de cada 3 jornadas se quedaba sin salida).
@@ -1211,6 +1247,7 @@ export default function ChoferWeb({ db, auth, app }){
             {cola.filter(x => x.error).map(x => <EntregaConError key={x.id} x={x} onQuitar={() => { quitarDeCola(almacenLocal(), x.id); setCola(leerCola(almacenLocal())); }}/>)}
             <button onClick={() => sincronizar(true)} className="dm-btn dm-linea" style={{ marginTop: 10 }}>Intentar mandar otra vez</button></div>}
           <UbicacionesPendientes chofer={chofer} llamar={llamar}/>
+          {regresos.map(s => <RegresoForaneo key={"regreso-" + s.id} s={s} llamar={llamar} avisar={avisar}/>)}
           {servicios.map(s => <Servicio key={s.id} db={db} chofer={chofer} servicio={s} jornadaAbierta={jornadaAbierta} llamar={llamar} subir={subir} mandarAhora={mandarAhora} avisar={avisar}
             enCola={cola.map(x => x.id)} onEnCola={() => setCola(leerCola(almacenLocal()))}
             onPaso={(id, v) => setAvance(x => ({ ...x, [id]: v }))}/>)}

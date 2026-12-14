@@ -9,6 +9,7 @@ export function crearDespachoStore(db, app){
   const llamar = (nombre, datos) => httpsCallable(fn, nombre)(datos).then(r => r.data);
   const lista = (q, cb, mapa = d => ({ id: d.id, ...d.data() })) => onSnapshot(q, s => cb(s.docs.map(mapa)), () => cb([]));
   return {
+    llamar,
     suscribirChoferes: cb => lista(query(collection(db, "choferes"), limit(300)), cb),
     suscribirUbicaciones: cb => lista(query(collection(db, "ubicaciones"), limit(300)), x => cb(Object.fromEntries(x.map(u => [u.id, u])))),
     suscribirServicios: cb => lista(query(collection(db, "servicios"), where("estado", "in", ["Asignada", "En ruta"]), limit(100)), cb),
