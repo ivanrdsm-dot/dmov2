@@ -33,6 +33,7 @@ describe("informe mensual a socios", () => {
   it("usa el cierre con corte hasta el fin del mes", () => {
     expect(cierreParaMes([CIERRE, { corte: "2026-12-31" }], 2026, 9).cierre).toBe(CIERRE);
     expect(cierreParaMes([CIERRE], 2026, 5)).toMatchObject({ cierre: CIERRE, posterior: true });
+    expect(cierreParaMes([CIERRE, { corte: "2026-10-31", origen: "balanza_mensual" }], 2026, 9).cierre).toBe(CIERRE);
   });
   it("oficina e intereses: real si viene en la balanza, si no promedio del cierre", () => {
     expect(oficinaYFinanciero({ gastosAdministracion: 7, gastosFinancieros: 3 }, CIERRE)).toMatchObject({ admin: 7, financiero: 3, real: true });

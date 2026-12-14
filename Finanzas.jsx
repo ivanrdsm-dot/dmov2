@@ -24,7 +24,8 @@ function useDatos(db){
       onSnapshot(query(collection(db, "pagos"), limit(3000)), set("pagos"), () => {}),
       onSnapshot(query(collection(db, "pagosProveedores"), limit(3000)), set("proveedores"), () => {}),
       onSnapshot(collection(db, "cuentas"), set("cuentas"), () => {}),
-      onSnapshot(query(collection(db, "cierresContables"), orderBy("corte", "desc"), limit(1)), s => setD(x => ({ ...x, cierre: s.docs[0]?.data() || {} })), () => setD(x => ({ ...x, cierre: {} }))),
+      /* El cierre completo más reciente (los de una sola balanza mensual no traen balance ni cuentas por cobrar). */
+      onSnapshot(query(collection(db, "cierresContables"), orderBy("corte", "desc"), limit(24)), s => setD(x => ({ ...x, cierre: s.docs.map(y => y.data()).find(c => c.origen !== "balanza_mensual") || {} })), () => setD(x => ({ ...x, cierre: {} }))),
       onSnapshot(query(collection(db, "servicios"), limit(2000)), set("servicios"), () => {}),
     ];
     return () => us.forEach(u => u());
