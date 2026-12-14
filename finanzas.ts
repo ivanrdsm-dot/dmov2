@@ -148,3 +148,68 @@ export function estadoResultados(l: LineasER) {
     neta, bruta, operacion,
   };
 }
+
+/* ── COBRANZA POR CLIENTE · saldos con antigüedad, vencidas por fecha y DSO ── */
+export interface Pago { facturaId?: string; monto?: number | string; fecha?: string; [k: string]: unknown; }
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const diasEntre = (a: string, b: string) => Math.floor((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
+
+/** Lo que queda por cobrar de una factura (total menos abonos registrados). */
+export function saldoDe(f: Factura, pagos: Pago[]): number {
+  const abonos = (pagos || []).filter(p => t(p.facturaId) && t(p.facturaId) === t(f.id)).reduce((s, p) => s + n(p.monto), 0);
+  return r2(Math.max(0, n(f.total) - abonos));
+}
+
+/**
+ * Saldos por cliente en cuatro tramos de antigüedad (desde la emisión: 0-30, 31-60, 61-90, más de 90),
+ * cuántas facturas ya pasaron su fecha de vencimiento y cuántas no tienen fecha de vencimiento.
+ */
+export function antiguedadPorCliente(facturas: Factura[], pagos: Pago[], hoyISO: string) {
+  const clientes: Record<string, { empresa: string; tramos: number[]; total: number; vencido: number; nVencidas: number; nSinVenc: number; masAntigua: number | null; facturas: { id: string; folio: string; saldo: number; dias: number | null; vence: string; atraso: number | null }[] }> = {};
+  for(const f of (facturas || []).filter(pendiente)){
+    const saldo = saldoDe(f, pagos);
+    if(saldo <= 0.5) continue;
+    const ref = fechaReferencia(f), dias = ref ? Math.max(0, diasEntre(ref, hoyISO)) : null;
+    const i = dias === null ? 3 : dias <= 30 ? 0 : dias <= 60 ? 1 : dias <= 90 ? 2 : 3;
+    const vence = /^\d{4}-\d{2}-\d{2}/.test(t(f.fechaVenc)) ? t(f.fechaVenc).slice(0, 10) : "";
+    const atraso = vence ? diasEntre(vence, hoyISO) : null;
+    const k = claveEmpresa(f.empresa) || "SIN CLIENTE";
+    const c = clientes[k] ||= { empresa: t(f.empresa) || "Sin cliente", tramos: [0, 0, 0, 0], total: 0, vencido: 0, nVencidas: 0, nSinVenc: 0, masAntigua: null, facturas: [] };
+    c.tramos[i] += saldo; c.total += saldo;
+    if(atraso !== null && atraso > 0){ c.vencido += saldo; c.nVencidas++; }
+    if(!vence) c.nSinVenc++;
+    if(dias !== null && (c.masAntigua === null || dias > c.masAntigua)) c.masAntigua = dias;
+    c.facturas.push({ id: t(f.id), folio: t(f.cfdiFolio) || t(f.folio), saldo, dias, vence, atraso });
+  }
+  const filas = Object.values(clientes).map(c => ({ ...c, tramos: c.tramos.map(r2), total: r2(c.total), vencido: r2(c.vencido),
+    facturas: c.facturas.sort((a, b) => (b.dias ?? 9999) - (a.dias ?? 9999)) })).sort((a, b) => b.total - a.total);
+  const totales = [0, 1, 2, 3].map(i => r2(filas.reduce((s, c) => s + c.tramos[i], 0)));
+  return { filas, tramos: TRAMOS.map((nombre, i) => ({ nombre, total: totales[i] })), total: r2(filas.reduce((s, c) => s + c.total, 0)),
+    vencido: r2(filas.reduce((s, c) => s + c.vencido, 0)), nVencidas: filas.reduce((s, c) => s + c.nVencidas, 0) };
+}
+
+/** Facturas por cobrar que ya pasaron su fecha de vencimiento, la más atrasada primero. */
+export function vencidasPorFecha(facturas: Factura[], pagos: Pago[], hoyISO: string) {
+  return (facturas || []).filter(pendiente).map(f => {
+    const vence = /^\d{4}-\d{2}-\d{2}/.test(t(f.fechaVenc)) ? t(f.fechaVenc).slice(0, 10) : "";
+    return { id: t(f.id), folio: t(f.cfdiFolio) || t(f.folio), empresa: t(f.empresa), vence, atraso: vence ? diasEntre(vence, hoyISO) : 0, saldo: saldoDe(f, pagos) };
+  }).filter(x => x.vence && x.atraso > 0 && x.saldo > 0.5).sort((a, b) => b.atraso - a.atraso);
+}
+
+/**
+ * DSO (días de venta en la calle) = por cobrar hoy ÷ lo facturado en los últimos `dias` × `dias`.
+ * Días reales de cobro = promedio de (fecha de pago − emisión) de las pagadas en los últimos 12 meses que tienen las dos fechas.
+ */
+export function dso(facturas: Factura[], pagos: Pago[], hoyISO: string, dias = 90) {
+  const desde = new Date(Date.parse(hoyISO + "T12:00:00Z") - dias * 86400000).toISOString().slice(0, 10);
+  const emitidas = (facturas || []).filter(f => !cancelada(f));
+  const porCobrar = r2(emitidas.filter(pendiente).reduce((s, f) => s + saldoDe(f, pagos), 0));
+  const ventas = r2(emitidas.filter(f => { const r = fechaReferencia(f); return r && r > desde && r <= hoyISO; }).reduce((s, f) => s + n(f.total), 0));
+  const hace12 = new Date(Date.parse(hoyISO + "T12:00:00Z") - 365 * 86400000).toISOString().slice(0, 10);
+  const cobradas = emitidas.filter(f => pagada(f) && /^\d{4}-\d{2}-\d{2}/.test(t(f.fechaEmision)) && /^\d{4}-\d{2}-\d{2}/.test(t(f.fechaPago)) && t(f.fechaPago) >= hace12)
+    .map(f => diasEntre(t(f.fechaEmision).slice(0, 10), t(f.fechaPago).slice(0, 10))).filter(d => d >= 0);
+  return {
+    dias, porCobrar, ventas, dso: ventas > 0 ? Math.round(porCobrar / ventas * dias) : null,
+    diasRealesCobro: cobradas.length ? Math.round(cobradas.reduce((a, b) => a + b, 0) / cobradas.length) : null, nCobradas: cobradas.length,
+  };
+}

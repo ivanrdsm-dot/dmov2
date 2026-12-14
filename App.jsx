@@ -28,6 +28,7 @@ import { KM_DIA, COMIDA, HOTEL, ADIC, AYUD, diasRuta, calcViaticos, calcFlota, g
 import CfdiArchive from "./CfdiArchive.jsx";
 import PorFacturar from "./PorFacturar.jsx";
 import { porFacturar, DIAS_ALERTA } from "./functions/lib/porFacturar.js";
+import { vencidasPorFecha } from "./finanzas.ts";
 import ImportarCfdi from "./ImportarCfdi.jsx";
 import { crearServiciosStore } from "./serviciosStore.js";
 import AvisoPrivacidad, { useAvisoAutorizado } from "./AvisoPrivacidad.jsx";
@@ -4149,12 +4150,14 @@ function QueFaltaHoy({setView,alertasAbiertas=0,facts=null}){
   const sinResp=(d.sol||[]).filter(x=>!x.primeraRespuestaEn).length;
   const porAprobar=(d.cot||[]).filter(x=>x.estado==="Propuesta").length, porEnviar=(d.cot||[]).filter(x=>x.estado==="Aprobada").length, esperando=(d.cot||[]).filter(x=>x.estado==="Enviada").length;
   const pf=porFacturar(d.fac||[],facts||[],hoy), nFac=pf.listos.length+pf.faltaCotizacion.length, nAtr=pf.atrasados.length;
+  const venc=facts?vencidasPorFecha(facts,[],hoy):[];
   const hoySrv=(d.srv||[]).filter(x=>x.estado!=="Cancelada"), sinChofer=hoySrv.filter(x=>["Solicitud","Cotizada","Confirmada"].includes(x.estado)).length;
   const tarjetas=[
     {n:sinResp,t:sinResp===1?"pedido por contestar":"pedidos por contestar",v:"solicitudes",c:sinResp?ROSE:GREEN},
     {n:porAprobar+porEnviar,t:(porAprobar+porEnviar===1?"cotización":"cotizaciones")+(porAprobar?" por aprobar":porEnviar?" por enviar":" por aprobar"),sub:[porAprobar&&porAprobar+" por aprobar",porEnviar&&porEnviar+" por enviar",esperando&&esperando+" esperando al cliente"].filter(Boolean).join(" · "),v:"cotizaciones",c:porAprobar+porEnviar?AMBER:GREEN},
     {n:hoySrv.length,t:hoySrv.length===1?"servicio para hoy":"servicios para hoy",sub:sinChofer?sinChofer+" todavía sin chofer":"",v:"servicios",c:sinChofer?ROSE:hoySrv.length?BLUE:GREEN},
     {n:alertasAbiertas,t:alertasAbiertas===1?"alerta sin atender":"alertas sin atender",v:"alertas",c:alertasAbiertas?ROSE:GREEN},
+    ...(facts?[{n:venc.length,t:venc.length===1?"factura vencida sin cobrar":"facturas vencidas sin cobrar",sub:venc.length?venc.slice(0,3).map(x=>x.folio+" "+x.atraso+" d").join(" · "):"",v:"cobranza",c:venc.length?ROSE:GREEN}]:[]),
     {n:nFac,t:nFac===1?"servicio terminado sin factura":"servicios terminados sin factura",sub:nAtr?nAtr+" con más de "+DIAS_ALERTA+" días":nFac?(facts?"Facturación → Por facturar":"Iván los pide a Katia"):"",v:facts?"facturas":"reportesOperacion",c:nAtr?ROSE:nFac?AMBER:GREEN},
   ];
   const todoBien=tarjetas.every(x=>!x.n);
@@ -7106,7 +7109,7 @@ const planConfirmado=f=>normalizarPlan(f?.plan)||normalizarPlan(f?.planOverride)
 /* Campos que se pueden editar aunque la factura tenga un CFDI archivado
    (cfdiArchiveLocked): seguimiento y cobranza, nada que cambie el documento
    fiscal. Debe coincidir con la regla de `facturas` en firestore.rules. */
-const CAMPOS_SEGUIMIENTO_FACTURA=["notas","status","fechaPago","fechaVenc","emailCliente","intranetFolio","intranetFecha","intranetEstatus","intranetDirector","seguimiento","seguimientoFecha","cotizacionFolio","cotizacionId"];
+const CAMPOS_SEGUIMIENTO_FACTURA=["notas","status","fechaPago","referenciaPago","fechaVenc","emailCliente","intranetFolio","intranetFecha","intranetEstatus","intranetDirector","seguimiento","seguimientoFecha","cotizacionFolio","cotizacionId"];
 /* ── Facturación: semáforo de etapa, texto de plan y facturas ligadas ───────
    La lógica vive en domain.ts (etapaFactura / PLANES / facturasLigadas). */
 const ETAPA_COLOR = {Solicitada:VIOLET,Emitida:BLUE,"En intranet":AMBER,Pagada:GREEN,Vencida:ROSE,Cancelada:MUTED};
@@ -7338,7 +7341,7 @@ function Facturas({rol="admin"}){
   const pagosDe=f=>pagos.filter(p=>p.facturaId===f.id);
   const pagadoDe=f=>pagosDe(f).reduce((a,p)=>a+(Number(p.monto)||0),0);
   const saldoDe=f=>Math.max(0,(Number(f.total)||0)-pagadoDe(f));
-  const abrirPago=f=>{setPagoForm({monto:String(saldoDe(f)||""),fecha:fechaLocalISO(),metodo:"Transferencia",notas:""});setPagoModal(f);};
+  const abrirPago=f=>{setPagoForm({monto:String(saldoDe(f)||""),fecha:fechaLocalISO(),metodo:"Transferencia",referencia:"",notas:""});setPagoModal(f);};
   const registrarPago=async()=>{
     const f=pagoModal; if(!f) return;
     const monto=parseFloat(pagoForm.monto)||0;
@@ -7346,12 +7349,12 @@ function Facturas({rol="admin"}){
     try{
       await addDoc(collection(db,"pagos"),{
         facturaId:f.id, folio:f.folio||"", clienteId:f.clienteId||"", empresa:f.empresa||f.cliente||"",
-        monto, fecha:pagoForm.fecha, metodo:pagoForm.metodo, notas:pagoForm.notas||"",
+        monto, fecha:pagoForm.fecha, metodo:pagoForm.metodo, referencia:String(pagoForm.referencia||"").trim(), notas:pagoForm.notas||"",
         createdAt:serverTimestamp(),
       });
       const nuevoSaldo=saldoDe(f)-monto;
       if(nuevoSaldo<=0.5){ // tolerancia de centavos
-        await updateDoc(doc(db,"facturas",f.id),{status:"Pagada",fechaPago:pagoForm.fecha});
+        await updateDoc(doc(db,"facturas",f.id),{status:"Pagada",fechaPago:pagoForm.fecha,...(String(pagoForm.referencia||"").trim()?{referenciaPago:String(pagoForm.referencia).trim()}:{})});
         showT("✓ Pago registrado — factura PAGADA");
       }else{
         showT("✓ Abono registrado — saldo restante "+fmt(nuevoSaldo));
@@ -7715,6 +7718,7 @@ function Facturas({rol="admin"}){
           <Inp label="Monto del pago (MXN)" type="number" value={pagoForm.monto} onChange={e=>setPagoForm(f=>({...f,monto:e.target.value}))}/>
           <Inp label="Fecha real del cobro" type="date" value={pagoForm.fecha} onChange={e=>setPagoForm(f=>({...f,fecha:e.target.value}))}/>
           <Sel label="Método" options={["Transferencia","Efectivo","Cheque","Tarjeta","Otro"]} value={pagoForm.metodo} onChange={e=>setPagoForm(f=>({...f,metodo:e.target.value}))}/>
+          <Inp label="Referencia del depósito (SPEI, cheque…)" value={pagoForm.referencia||""} onChange={e=>setPagoForm(f=>({...f,referencia:e.target.value}))}/>
           <Inp label="Notas (opcional)" value={pagoForm.notas} onChange={e=>setPagoForm(f=>({...f,notas:e.target.value}))}/>
           <button onClick={registrarPago} className="btn" style={{padding:"12px 0",borderRadius:11,background:"linear-gradient(135deg,"+GREEN+",#10b981)",color:"#fff",fontWeight:800,fontSize:14}}>Registrar pago</button>
         </div>
@@ -7883,6 +7887,7 @@ function Facturas({rol="admin"}){
           <Inp label="Email cliente (para envío)" value={form.emailCliente||""} onChange={sf("emailCliente")} type="email" placeholder="contacto@cliente.com"/>
           {form.status==="Pagada"&&<div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,alignItems:"end"}}>
             <Inp label="Fecha de pago (cobro real)" type="date" value={form.fechaPago||""} onChange={sf("fechaPago")}/>
+            <Inp label="Referencia del pago" value={form.referenciaPago||""} onChange={sf("referenciaPago")} placeholder="SPEI, cheque, complemento…"/>
             <div style={{fontSize:11.5,color:form.fechaPago?MUTED:AMBER,fontWeight:form.fechaPago?400:600,paddingBottom:10}}>{form.fechaPago?"Se usa en flujo de efectivo y en la conciliación contra el cierre contable.":"Sin fecha de pago: la conciliación no puede saber si se cobró antes o después del corte."}</div>
           </div>}
           <div style={{gridColumn:"1/-1"}}><Inp label="Servicio / Descripción" value={form.servicio} onChange={sf("servicio")} placeholder="Ej: Distribución masiva Monterrey — Ruta Norte"/></div>

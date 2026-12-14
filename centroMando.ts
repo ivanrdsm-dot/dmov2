@@ -11,7 +11,7 @@
 import { vigenteEn, terminoAntesDe, etiquetaViaje } from "./functions/lib/fechasServicio.js";
 import { porFacturar, avisoPorFacturar } from "./functions/lib/porFacturar.js";
 import { estadoSenal, type Senal } from "./despacho.ts";
-import { antiguedadPendientes, cancelada, type Factura } from "./finanzas.ts";
+import { antiguedadPendientes, cancelada, vencidasPorFecha, type Factura } from "./finanzas.ts";
 import { ventasPorMes, gastosPorMes, puntoEquilibrio, oficinaYFinanciero, cierreParaMes, NOMBRE_TIPO, type Gasto } from "./informeSocios.ts";
 
 type Doc = { id?: string; [k: string]: any };
@@ -185,6 +185,9 @@ export function cosasRaras({ vivos, oficina, dinero, servicios, cotizaciones, so
   const sinCotizar = (servicios || []).filter(s => t(s.estado) === "Entregada" && !t(s.cotizacionId) && t(s.fechaServicio).slice(0, 7) === hoy.slice(0, 7));
   if(sinCotizar.length) r.push({ nivel: "ambar", grupo: "Dinero", titulo: `${sinCotizar.length} servicio${sinCotizar.length > 1 ? "s" : ""} entregado${sinCotizar.length > 1 ? "s" : ""} sin cotización`,
     detalle: "Sin cotización no se cobra: " + sinCotizar.slice(0, 6).map(s => t(s.folio)).join(", "), ir: "servicios" });
+  const vencidas = vencidasPorFecha((facturas || []) as Factura[], [], hoy);
+  if(vencidas.length) r.push({ nivel: "rojo", grupo: "Dinero", titulo: `${vencidas.length} factura${vencidas.length > 1 ? "s" : ""} vencida${vencidas.length > 1 ? "s" : ""} sin cobrar · ${fmt(vencidas.reduce((s2, v) => s2 + v.saldo, 0))}`,
+    detalle: vencidas.slice(0, 5).map(v => `${v.folio} ${v.empresa} (${v.atraso} d)`).join(" · "), ir: "cobranza" });
   const sinFactura = avisoPorFacturar(porFacturar(servicios || [], facturas || [], hoy));
   if(sinFactura) r.push({ nivel: "rojo", grupo: "Dinero", titulo: sinFactura.titulo, detalle: sinFactura.detalle, ir: "facturas" });
   const porAprobar = (cotizaciones || []).filter(q => t(q.estado) === "Propuesta" && (ahoraMs - (ms(q.creadoEn) || ahoraMs)) > 12 * 3600000);
