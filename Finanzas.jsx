@@ -6,7 +6,7 @@
    Reglas de "emitida / por cobrar": cobranza.ts (las mismas de todo el sistema). */
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, orderBy, limit, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
-import { resumenFacturacion, antiguedadPendientes, conciliacionContable, mismaEmpresa, claveEmpresa, pagada, fechaReferencia, MESES_CORTOS } from "./finanzas.ts";
+import { resumenFacturacion, antiguedadPendientes, conciliacionContable, mismaEmpresa, claveEmpresa, pagada, fechaReferencia, MESES_CORTOS, antiguedadPorCliente, vencidasPorFecha, dso, TRAMOS } from "./finanzas.ts";
 import { C, CSS, num, pct, dinero, Apiladas, BarrasH, Dato } from "./graficasApple.jsx";
 import { porPagarPorTipo } from "./deudas.ts";
 
@@ -43,8 +43,8 @@ function RegistrarCobro({ db, factura, pagado, onListo }){
     setEstado("Guardando…");
     try {
       await addDoc(collection(db, "pagos"), { facturaId: factura.id, folio: factura.folio || "", clienteId: factura.clienteId || "", empresa: factura.empresa || "",
-        monto, fecha: f.fecha, metodo: f.metodo, notas: f.notas.trim(), origen: "Finanzas · Cobranza", createdAt: serverTimestamp() });
-      if(saldo - monto <= 0.5) await updateDoc(doc(db, "facturas", factura.id), { status: "Pagada", fechaPago: f.fecha });
+        monto, fecha: f.fecha, metodo: f.metodo, referencia: f.notas.trim(), notas: f.notas.trim(), origen: "Finanzas · Cobranza", createdAt: serverTimestamp() });
+      if(saldo - monto <= 0.5) await updateDoc(doc(db, "facturas", factura.id), { status: "Pagada", fechaPago: f.fecha, ...(f.notas.trim() ? { referenciaPago: f.notas.trim() } : {}) });
       onListo(saldo - monto <= 0.5 ? "✓ Cobro registrado: la factura quedó pagada." : `✓ Abono registrado. Saldo: ${dinero(saldo - monto, false)}.`);
     } catch(e){ setEstado("No se pudo: " + e.message); }
   };
@@ -143,7 +143,8 @@ function Clientes({ d }){
 }
 
 function Cobranza({ d, esAdmin, db }){
-  const [cobrando, setCobrando] = useState(""), [aviso, setAviso] = useState(""), [ver, setVer] = useState("pendientes");
+  const [cobrando, setCobrando] = useState(""), [aviso, setAviso] = useState(""), [ver, setVer] = useState("antiguedad");
+  const hoy = hoyISO(), porCli = antiguedadPorCliente(d.facturas, d.pagos, hoy), venc = vencidasPorFecha(d.facturas, d.pagos, hoy), ind = dso(d.facturas, d.pagos, hoy);
   const pagadoDe = id => d.pagos.filter(p => p.facturaId === id).reduce((s, p) => s + num(p.monto), 0);
   const ant = antiguedadPendientes(d.facturas, hoyISO());
   const porCliente = {};
@@ -158,12 +159,35 @@ function Cobranza({ d, esAdmin, db }){
   };
   return <>
     <Titulo t="Cobranza" sub="Lo que nos deben, cuánto tiempo lleva, y cómo cuadra contra la contabilidad del despacho."/>
-    <div className="rej">{ant.tramos.map(t => <Dato key={t.nombre} valor={dinero(t.total)} etiqueta={t.nombre} color={t.nombre.startsWith("Más") && t.total ? C.rojo : C.texto} nota={`${t.n} facturas`}/>)}</div>
+    <div className="rej">
+      <Dato valor={dinero(porCli.total)} etiqueta="Por cobrar" nota={`${porCli.filas.length} clientes · saldo después de abonos`}/>
+      <Dato valor={dinero(porCli.vencido)} etiqueta="Vencido" color={porCli.vencido ? C.rojo : C.texto} nota={`${porCli.nVencidas} facturas pasaron su fecha de vencimiento`}/>
+      <Dato valor={ind.dso === null ? "sin datos" : ind.dso + " días"} etiqueta="DSO (días en la calle)" nota={`Por cobrar ÷ facturado en ${ind.dias} días (${dinero(ind.ventas)}) × ${ind.dias}`}/>
+      <Dato valor={ind.diasRealesCobro === null ? "sin datos" : ind.diasRealesCobro + " días"} etiqueta="Tardan en pagarnos" nota={`Promedio de emisión a pago, ${ind.nCobradas} facturas de los últimos 12 meses con las dos fechas`}/>
+    </div>
     {aviso && <div className="card" style={{ marginTop: 12, color: C.verde, fontWeight: 600 }}>{aviso}</div>}
     <div style={{ display: "flex", gap: 6, margin: "18px 0 10px", flexWrap: "wrap" }}>
-      {[["pendientes", `Por cliente (${clientes.length})`], ["conciliacion", "Contra la contabilidad"], ["sinfecha", `Pagadas sin fecha (${sinFecha.length})`]].map(([k, l]) =>
+      {[["antiguedad", "Antigüedad por cliente"], ["vencidas", `Vencidas (${venc.length})`], ["pendientes", `Por cliente (${clientes.length})`], ["conciliacion", "Contra la contabilidad"], ["sinfecha", `Pagadas sin fecha (${sinFecha.length})`]].map(([k, l]) =>
         <button key={k} className="boton" style={ver === k ? { background: C.texto, color: "#fff" } : {}} onClick={() => setVer(k)}>{l}</button>)}
     </div>
+    {ver === "antiguedad" && <div className="card" style={{ overflowX: "auto" }}>
+      <b>Saldo por cliente según los días desde que se emitió la factura</b>
+      <p className="fuente" style={{ marginTop: 4 }}>Sin fecha de emisión se cuenta desde el último día de su mes de operación. "Vencido" usa la fecha de vencimiento de cada factura; las que no la tienen no cuentan como vencidas.</p>
+      <table><thead><tr><th style={{ textAlign: "left" }}>Cliente</th>{TRAMOS.map(x => <th key={x}>{x}</th>)}<th>Total</th><th>Vencido</th></tr></thead>
+        <tbody>{porCli.filas.map(c => <tr key={c.empresa}>
+          <td style={{ textAlign: "left" }}>{c.empresa}<div className="et" style={{ margin: "2px 0 0", fontSize: 12 }}>{c.facturas.length} facturas{c.nSinVenc ? ` · ${c.nSinVenc} sin fecha de vencimiento` : ""}</div></td>
+          {c.tramos.map((v, i) => <td key={i} style={{ fontVariantNumeric: "tabular-nums", color: v && i === 3 ? C.rojo : v && i === 2 ? C.naranja : C.texto, fontWeight: v && i >= 2 ? 700 : 400 }}>{v ? dinero(v, false) : "—"}</td>)}
+          <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{dinero(c.total, false)}</td>
+          <td style={{ color: c.vencido ? C.rojo : C.gris, fontVariantNumeric: "tabular-nums" }}>{c.vencido ? dinero(c.vencido, false) : "—"}</td></tr>)}
+          <tr style={{ fontWeight: 700 }}><td style={{ textAlign: "left" }}>Total</td>{porCli.tramos.map(x => <td key={x.nombre}>{dinero(x.total, false)}</td>)}<td>{dinero(porCli.total, false)}</td><td>{dinero(porCli.vencido, false)}</td></tr></tbody></table>
+    </div>}
+    {ver === "vencidas" && <div className="card">
+      <b>Facturas que ya pasaron su fecha de vencimiento</b>
+      {venc.length ? <table style={{ marginTop: 8 }}><thead><tr><th>Folio</th><th style={{ textAlign: "left" }}>Cliente</th><th>Vencía</th><th>Días de atraso</th><th>Saldo</th></tr></thead>
+        <tbody>{venc.map(x => <tr key={x.id}><td>{x.folio}</td><td style={{ textAlign: "left" }}>{x.empresa}</td><td>{fechaCorta(x.vence)}</td>
+          <td style={{ color: x.atraso > 30 ? C.rojo : C.naranja, fontWeight: 700 }}>{x.atraso}</td><td style={{ fontVariantNumeric: "tabular-nums" }}>{dinero(x.saldo, false)}</td></tr>)}</tbody></table>
+        : <p className="fuente">Ninguna factura con fecha de vencimiento está atrasada.</p>}
+    </div>}
     {ver === "pendientes" && clientes.map(c => { const ec = estadoCuenta(c), mail = correoDe(c.fs);
       return <div key={c.empresa} className="card" style={{ marginBottom: 12 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>

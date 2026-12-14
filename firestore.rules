@@ -139,7 +139,7 @@ service cloud.firestore {
       allow read, create: if esAdmin();
       allow update: if esAdmin() && (
         !('cfdiArchiveLocked' in resource.data) || resource.data.cfdiArchiveLocked != true
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notas','status','fechaPago','fechaVenc','emailCliente',
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notas','status','fechaPago','referenciaPago','fechaVenc','emailCliente',
              'intranetFolio','intranetFecha','intranetEstatus','intranetDirector','seguimiento','seguimientoFecha','cotizacionFolio','cotizacionId']));
       allow delete: if esAdmin() && (!('cfdiArchiveLocked' in resource.data) || resource.data.cfdiArchiveLocked != true) && conCopia('facturas', id);
     }
